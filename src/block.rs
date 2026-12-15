@@ -213,3 +213,32 @@ pub fn transformed_palette(palette: &[Block], rotation: i32, flip: BVec3) -> Vec
         .map(|block| block.transformed(rotation, flip))
         .collect()
 }
+
+impl<'de> serde::Deserialize<'de> for BlockStates {
+    /// Deserializes a JSON object of string states, keeping the order of the keys (gdpc builds
+    /// the states `dict` from the server's JSON, which keeps the order).
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct StatesVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for StatesVisitor {
+            type Value = BlockStates;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("an object of block states")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<BlockStates, A::Error> {
+                let mut states = BlockStates::new();
+                while let Some((key, value)) = map.next_entry::<String, String>()? {
+                    states.insert(key, value);
+                }
+                Ok(states)
+            }
+        }
+
+        deserializer.deserialize_map(StatesVisitor)
+    }
+}

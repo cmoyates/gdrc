@@ -248,3 +248,47 @@ counts are code points.
 
 Preserved quirks: the 100-page book limit is never applied (`pages_left` is never decremented);
 centered (`\c`) and right-aligned (`\r`) lines lose their last character.
+
+## interface
+
+gdpc's module-level functions take `retries`, `timeout` and `host` on every call; gdrc puts
+them in a `Client` (`Client::new(host).with_retries(n).with_timeout(Some(d))`, `Default` uses
+`DEFAULT_HOST`).
+
+| gdpc | gdrc (`Client` methods) |
+|---|---|
+| `getBlocks(position, size, dimension, includeState, includeData)` | `get_blocks(...) -> Vec<(IVec3, Block)>` |
+| `getBiomes` | `get_biomes -> Vec<(IVec3, String)>` |
+| `placeBlocks(blocks, dimension, doBlockUpdates, spawnDrops, customFlags)` | `place_blocks(blocks, dimension, &BlockUpdates) -> Vec<Result<i64, String>>` (gdpc: `(success, status \| message)`) |
+| `runCommand` | `run_command -> Vec<CommandResult { success, message }>` |
+| `getBuildArea` | `get_build_area -> Box` |
+| `getChunks(..., asBytes)` | `get_chunks_text` / `get_chunks_bytes` |
+| `placeStructure(structureData: bytes \| NBTFile, position, mirror, rotate, pivot, includeEntities, dimension, <updates>)` | `place_structure(&[u8], position, &StructurePlacement) -> Value` (for an `NbtFile`, pass `file.to_bytes()`, as gdpc does) |
+| `getStructure(..., returnCompressed)` | `get_structure(position, size, dimension, include_entities, compressed: bool)` |
+| `getHeightmap(position, size, heightmapType, blocks, yMin, yMax, dimension)` | `get_heightmap(&HeightmapRequest) -> Array2<i32>` |
+| `placeEntities`, `updateEntities`, `removeEntities`, `getEntities`, `getPlayers` | snake_case; JSON in/out as `serde_json::Value` |
+| `getVersion` | `get_version -> String` |
+| `InterfaceConnectionError`, `InterfaceInternalError`, `BuildAreaNotSetError` | `InterfaceError::{Connection, Internal, BuildAreaNotSet}`; malformed responses (gdpc: `JSONDecodeError`/`KeyError`/`TypeError`) are `InvalidResponse`; other `requests` errors are `Http` |
+
+Tests: the fixture is recorded by running gdpc against a local HTTP server with canned responses
+(gdpc `tests/cases_interface.py`). Each Rust `fixture_*` test (15, 46 cases) replays the
+same responses with mockito and checks the result or error and the request: method, path with
+query string, `Accept`, `Accept-Encoding` and body. Named tests map one-to-one.
+
+Matched exactly: query parameter order and encoding (`urlencode`/`quote_plus`, `None`
+dropped, booleans as `True`/`False`); `Accept-Encoding: gzip, deflate` on every request
+(`requests`' default) and transparent `gzip`/`deflate` response decoding; the `placeBlocks`
+body byte for byte; connection errors retried `retries` times, 3 s apart, with a warning
+logged.
+
+Deliberate differences:
+- Entity request bodies are compact `serde_json` with sorted keys instead of `json.dumps`
+  (same JSON, different whitespace/key order; tests compare them parsed).
+- Response text is decoded as UTF-8 (`requests` guesses the charset).
+- Block states keep the server's order, but must be strings; biome IDs must be strings; statuses
+  must be integers or booleans (Python would `str()`/`int()` other values).
+- A non-rectangular heightmap is an `InvalidResponse` error (numpy: `ValueError`).
+
+Preserved quirks: `get_structure(compressed: false)` still accepts gzip; block data is sent as
+a Python `repr` string, so the `placeBlocks` body is not strict JSON; mirroring on both axes
+becomes a rotation by 2.

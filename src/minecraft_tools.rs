@@ -35,7 +35,7 @@ fn font_width(word: &[char]) -> i64 {
 }
 
 /// Python's `json.dumps` of a string (with the default `ensure_ascii=True`).
-fn python_json_string(value: &str) -> String {
+pub(crate) fn python_json_string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
     for c in value.chars() {

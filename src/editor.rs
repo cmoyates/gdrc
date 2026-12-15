@@ -3,7 +3,7 @@
 //! The editor talks to the GDMC HTTP interface, with a local coordinate system, block buffering
 //! and caching, multithreaded buffer flushing and a cached [`WorldSlice`].
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{HashMap, VecDeque};
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::panic::{self, AssertUnwindSafe};
@@ -21,7 +21,7 @@ use crate::block_state_tools::InvalidRotationStateError;
 use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::interface::{BlockUpdates, Client, DEFAULT_HOST, InterfaceError};
 use crate::transform::Transform;
-use crate::vector_tools::{self, Rect, VectorToolsError, drop_y};
+use crate::vector_tools::{self, Rect, Rotation, VectorToolsError, drop_y};
 use crate::world_slice::{WorldSlice, WorldSliceError, numpy_index};
 
 /// An error from an [`Editor`] operation.
@@ -200,64 +200,122 @@ impl OwnedBlockOrPalette {
     }
 }
 
+/// The most entries [`OrderedBlocks::presize`] makes room for: gdpc's default cache limit.
+const PRESIZE_LIMIT: usize = 8192;
+
 /// Blocks by position, in insertion order; re-inserting a position moves it to the end.
+///
+/// `slots` holds the entries in order, with `None` for re-inserted (moved) ones; `index` maps
+/// each position to its slot's sequence number, where the front slot has number `head`.
 #[derive(Debug, Default)]
 struct OrderedBlocks {
-    entries: HashMap<IVec3, (u64, Block)>,
-    order: BTreeMap<u64, IVec3>,
-    next_sequence: u64,
+    slots: VecDeque<Option<(IVec3, Arc<Block>)>>,
+    index: HashMap<IVec3, usize>,
+    head: usize,
 }
 
 impl OrderedBlocks {
     fn len(&self) -> usize {
-        self.entries.len()
+        self.index.len()
     }
 
     fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.index.is_empty()
     }
 
     fn get(&self, position: IVec3) -> Option<&Block> {
-        self.entries.get(&position).map(|(_, block)| block)
+        let sequence = *self.index.get(&position)?;
+        let (_, block) = self.slots.get(sequence.wrapping_sub(self.head))?.as_ref()?;
+        Some(block)
     }
 
-    fn insert_last(&mut self, position: IVec3, block: Block) -> Result<(), OverflowError> {
-        let sequence = self.next_sequence;
-        self.next_sequence = sequence.try_add(1)?;
-        if let Some((old_sequence, _)) = self.entries.insert(position, (sequence, block)) {
-            self.order.remove(&old_sequence);
+    /// Before the first insert, makes room for `limit` entries (at most [`PRESIZE_LIMIT`]), so a
+    /// buffer or cache filling up to its limit is not rehashed on the way.
+    fn presize(&mut self, limit: usize) {
+        if self.index.capacity() == 0 {
+            let capacity = limit.min(PRESIZE_LIMIT);
+            self.index.reserve(capacity);
+            self.slots.reserve(capacity);
         }
-        self.order.insert(sequence, position);
+    }
+
+    fn insert_last(&mut self, position: IVec3, block: Arc<Block>) -> Result<(), OverflowError> {
+        let sequence = self.head.try_add(self.slots.len())?;
+        if let Some(old_sequence) = self.index.insert(position, sequence) {
+            if let Some(slot) = self.slots.get_mut(old_sequence.wrapping_sub(self.head)) {
+                *slot = None;
+            }
+        }
+        self.slots.push_back(Some((position, block)));
+        // Keep the moved-entry holes at most as many as the entries.
+        if self.slots.len() > self.index.len().saturating_mul(2).saturating_add(16) {
+            self.compact()?;
+        }
+        Ok(())
+    }
+
+    /// Drops the holes, renumbering the slots.
+    fn compact(&mut self) -> Result<(), OverflowError> {
+        self.slots.retain(Option::is_some);
+        for (offset, (position, _)) in self.slots.iter().flatten().enumerate() {
+            if let Some(sequence) = self.index.get_mut(position) {
+                *sequence = self.head.try_add(offset)?;
+            }
+        }
         Ok(())
     }
 
     fn pop_first(&mut self) {
-        if let Some((_, position)) = self.order.pop_first() {
-            self.entries.remove(&position);
+        while let Some(slot) = self.slots.pop_front() {
+            self.head = self.head.wrapping_add(1);
+            if let Some((position, _)) = slot {
+                self.index.remove(&position);
+                return;
+            }
         }
     }
 
     fn clear(&mut self) {
-        self.entries.clear();
-        self.order.clear();
+        self.slots.clear();
+        self.index.clear();
+        self.head = 0;
     }
 
     fn iter(&self) -> impl Iterator<Item = (IVec3, &Block)> {
-        self.order
-            .values()
-            .filter_map(|&position| self.get(position).map(|block| (position, block)))
+        self.slots
+            .iter()
+            .flatten()
+            .map(|(position, block)| (*position, &**block))
     }
 
-    fn take(&mut self) -> Vec<(IVec3, Block)> {
-        let mut entries = std::mem::take(&mut self.entries);
-        std::mem::take(&mut self.order)
-            .into_values()
-            .filter_map(|position| {
-                entries
-                    .remove(&position)
-                    .map(|(_, block)| (position, block))
-            })
-            .collect()
+    fn take(&mut self) -> Vec<(IVec3, Arc<Block>)> {
+        let slots = std::mem::take(&mut self.slots);
+        self.clear();
+        slots.into_iter().flatten().collect()
+    }
+}
+
+/// A block or palette with a shared copy of each block, so that buffering and caching a placed
+/// block need no copy of it.
+struct SharedBlocks<'b> {
+    blocks: BlockOrPalette<'b>,
+    /// The (first) block.
+    first: Arc<Block>,
+    /// The palette's other blocks, in order.
+    rest: Vec<Arc<Block>>,
+}
+
+impl<'b> SharedBlocks<'b> {
+    fn new(blocks: BlockOrPalette<'b>) -> Self {
+        let (first, rest) = match blocks {
+            BlockOrPalette::Block(block) => (block, [].as_slice()),
+            BlockOrPalette::Palette(palette) => (palette.first(), palette.rest),
+        };
+        Self {
+            blocks,
+            first: Arc::new(first.clone()),
+            rest: rest.iter().map(|block| Arc::new(block.clone())).collect(),
+        }
     }
 }
 
@@ -922,7 +980,14 @@ impl Editor {
     pub fn get_block(&mut self, position: IVec3) -> Result<Block, EditorError> {
         let mut block = self.get_block_global(self.transform.apply(position)?)?;
         let inverse = self.transform.inverted()?;
-        block.transform(inverse.rotation(), inverse.flip())?;
+        // Without rotation or flip, `Block::transform` changes only a "rotation" state
+        // (normalizing it, or failing on a non-integer one).
+        if inverse.rotation() != Rotation::Zero
+            || inverse.flip().any()
+            || block.states.get("rotation").is_some()
+        {
+            block.transform(inverse.rotation(), inverse.flip())?;
+        }
         Ok(block)
     }
 
@@ -954,7 +1019,7 @@ impl Editor {
                 .ok_or_else(|| InterfaceError::InvalidResponse("no block returned".to_owned()))?,
         };
         if self.caching {
-            self.cache_insert(position, block.clone())?;
+            self.cache_insert(position, Arc::new(block.clone()))?;
         }
         Ok(block)
     }
@@ -1006,7 +1071,7 @@ impl Editor {
     ) -> Result<bool, EditorError> {
         let blocks = block.into().transformed(&self.transform)?;
         let position = self.transform.apply(position)?;
-        self.place_single_block_global(position, blocks.borrowed(), replace)
+        self.place_single_block_global(position, &SharedBlocks::new(blocks.borrowed()), replace)
     }
 
     /// Places `block` at each local position, buffering while doing so. Palette blocks are
@@ -1043,7 +1108,7 @@ impl Editor {
         block: impl Into<BlockOrPalette<'b>>,
         replace: Option<&[&str]>,
     ) -> Result<bool, EditorError> {
-        self.place_single_block_global(position, block.into(), replace)
+        self.place_single_block_global(position, &SharedBlocks::new(block.into()), replace)
     }
 
     /// [`place_blocks`](Self::place_blocks), ignoring the transform.
@@ -1070,9 +1135,10 @@ impl Editor {
     ) -> Result<bool, EditorError> {
         let old_buffering = self.buffering;
         self.set_buffering(true)?;
+        let block = SharedBlocks::new(block);
         let mut success = true;
         for position in positions {
-            success &= self.place_single_block_global(position?, block, replace)?;
+            success &= self.place_single_block_global(position?, &block, replace)?;
         }
         self.set_buffering(old_buffering)?;
         Ok(success)
@@ -1081,7 +1147,7 @@ impl Editor {
     fn place_single_block_global(
         &mut self,
         position: IVec3,
-        block: BlockOrPalette<'_>,
+        block: &SharedBlocks<'_>,
         replace: Option<&[&str]>,
     ) -> Result<bool, EditorError> {
         if let Some(replace) = replace {
@@ -1103,10 +1169,11 @@ impl Editor {
             if self.buffer.len() >= self.buffer_limit {
                 self.flush_buffer()?;
             }
-            self.buffer.insert_last(position, block.clone())?;
+            self.buffer.presize(self.buffer_limit);
+            self.buffer.insert_last(position, Arc::clone(&block))?;
         } else {
             let results = self.client.place_blocks(
-                [(position, block)],
+                [(position, &*block)],
                 self.dimension.as_deref(),
                 &BlockUpdates::Flags {
                     do_block_updates: self.updates.do_block_updates,
@@ -1120,7 +1187,7 @@ impl Editor {
         }
 
         if self.caching {
-            self.cache_insert(position, block.clone())?;
+            self.cache_insert(position, block)?;
         }
         self.mark_decayed(position)?;
         Ok(true)
@@ -1154,7 +1221,7 @@ impl Editor {
                             &client,
                             dimension,
                             &updates,
-                            blocks.iter().map(|(p, b)| (*p, b)),
+                            blocks.iter().map(|(p, b)| (*p, &**b)),
                         )?;
                     }
                     if !commands.is_empty() {
@@ -1272,14 +1339,25 @@ impl Editor {
     }
 
     /// gdpc: `random.choice` for palettes.
-    fn pick<'b>(&mut self, block: BlockOrPalette<'b>) -> &'b Block {
-        match block {
-            BlockOrPalette::Block(block) => block,
-            BlockOrPalette::Palette(palette) => (self.palette_picker)(palette),
+    fn pick(&mut self, blocks: &SharedBlocks<'_>) -> Arc<Block> {
+        let palette = match blocks.blocks {
+            BlockOrPalette::Block(_) => return Arc::clone(&blocks.first),
+            BlockOrPalette::Palette(palette) => palette,
+        };
+        let picked = (self.palette_picker)(palette);
+        if std::ptr::eq(picked, palette.first()) {
+            return Arc::clone(&blocks.first);
         }
+        palette
+            .rest
+            .iter()
+            .position(|block| std::ptr::eq(block, picked))
+            .and_then(|index| blocks.rest.get(index))
+            .map_or_else(|| Arc::new(picked.clone()), Arc::clone)
     }
 
-    fn cache_insert(&mut self, position: IVec3, block: Block) -> Result<(), OverflowError> {
+    fn cache_insert(&mut self, position: IVec3, block: Arc<Block>) -> Result<(), OverflowError> {
+        self.cache.presize(self.cache_limit);
         self.cache.insert_last(position, block)?;
         self.evict_cache();
         Ok(())

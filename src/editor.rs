@@ -420,10 +420,10 @@ impl Drop for FlushPool {
 ///
 /// | | mixed scene, 30k blocks | solid 64×24×64 cuboid, 98k blocks |
 /// | --- | ---: | ---: |
-/// | `Blocks` | 1.40 s | 2.09 s |
-/// | `Structure` | 169 ms (76 ms without block updates) | 146 ms (88 ms) |
-/// | `Fill` | 595 ms (505 ms) | 80 ms (12 ms) |
-/// | `Auto` | 73 ms (48 ms) | about as `Fill` |
+/// | `Blocks` | 966 ms | 2.1 s |
+/// | `Structure` | 75 ms (49 ms without block updates) | 146 ms (88 ms) |
+/// | `Fill` | 343 ms (326 ms) | 80 ms (12 ms) |
+/// | `Auto` | 77 ms (49 ms) | about as `Fill` |
 ///
 /// All four produced the same world in that test. The bulk methods report no per-block results:
 /// the server's errors are logged per request.

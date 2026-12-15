@@ -124,23 +124,61 @@ fn ceil_log2(n: usize) -> usize {
     usize::try_from(bits).unwrap_or(0)
 }
 
+/// Where a section's palettes are in the slice's NBT, as entry and item indices (validated when
+/// the slice is built; the NBT is not modified afterwards). Indexing instead of cloning the
+/// palettes keeps `from_nbt` from copying every palette entry.
+#[derive(Debug, Clone, Copy)]
+struct PalettePaths {
+    /// Index of the chunk in the `Chunks` list.
+    chunk: usize,
+    /// Entry index of `sections` in the chunk.
+    sections_entry: usize,
+    /// Index of the section in `sections`.
+    section: usize,
+    /// Entry indices of `block_states` in the section and of `palette` in it.
+    block: (usize, usize),
+}
+
 /// A 16x16x16 chunk section.
 #[derive(Debug, Clone)]
 struct ChunkSection {
-    block_palette: Vec<Tag>,
+    paths: PalettePaths,
     block_states: Option<BitArray>,
-    biome_palette: Vec<Tag>,
+    /// The biome palette's IDs (`""` for a non-string entry). Biome palettes are short, so they
+    /// are copied: cheaper lookups than following [`PalettePaths`].
+    biome_palette: Vec<String>,
     biomes: Option<BitArray>,
 }
 
 impl ChunkSection {
-    fn block_state_tag(&self, index: usize) -> Result<Option<&Compound>, WorldSliceError> {
+    /// The palette at `(compound entry, palette entry)` in this section of `chunks`.
+    fn palette<'a>(&self, chunks: &'a [Tag], (compound, palette): (usize, usize)) -> &'a [Tag] {
+        let paths = &self.paths;
+        chunks
+            .get(paths.chunk)
+            .and_then(Tag::as_compound)
+            .and_then(|chunk| chunk.entry(paths.sections_entry))
+            .and_then(Tag::as_list)
+            .and_then(|sections| sections.items.get(paths.section))
+            .and_then(Tag::as_compound)
+            .and_then(|section| section.entry(compound))
+            .and_then(Tag::as_compound)
+            .and_then(|compound| compound.entry(palette))
+            .and_then(Tag::as_list)
+            .map_or(&[], |list| list.items.as_slice())
+    }
+
+    fn block_state_tag<'a>(
+        &self,
+        chunks: &'a [Tag],
+        index: usize,
+    ) -> Result<Option<&'a Compound>, WorldSliceError> {
         let palette_index = match &self.block_states {
             Some(bits) => bits.get(index)?,
             None => 0,
         };
         let tag = self
-            .block_palette
+            .palette(chunks, self.paths.block)
             .get(palette_index)
             .ok_or_else(|| invalid(format!("block palette index {palette_index} out of range")))?;
         Ok(tag.as_compound())
@@ -151,11 +189,11 @@ impl ChunkSection {
             Some(bits) => bits.get(index)?,
             None => 0,
         };
-        let tag = self
+        let biome = self
             .biome_palette
             .get(palette_index)
             .ok_or_else(|| invalid(format!("biome palette index {palette_index} out of range")))?;
-        Ok(tag.as_str().unwrap_or_default().to_owned())
+        Ok(biome.clone())
     }
 }
 
@@ -170,6 +208,8 @@ pub struct WorldSlice {
     rect: Rect,
     chunk_rect: Rect,
     nbt: NbtFile,
+    /// Entry index of `Chunks` in the NBT root.
+    chunks_entry: usize,
     heightmaps: Vec<(String, Array2<i32>)>,
     /// Per loaded chunk (index `z * chunk_rect.size.x + x`), its sections sorted by y index.
     sections: Vec<Vec<(i32, ChunkSection)>>,
@@ -254,9 +294,9 @@ impl WorldSlice {
     ) -> Result<Self, WorldSliceError> {
         let heightmap_types = heightmap_types.unwrap_or(&DEFAULT_HEIGHTMAP_TYPES);
         let chunk_rect = chunk_rect_of(rect)?;
-        let chunks = nbt
-            .root
-            .get("Chunks")
+        let chunks_entry = nbt.root.position("Chunks");
+        let chunks = chunks_entry
+            .and_then(|entry| nbt.root.entry(entry))
             .and_then(Tag::as_list)
             .ok_or_else(|| invalid("missing Chunks list"))?;
         let first_chunk = chunks
@@ -284,6 +324,7 @@ impl WorldSlice {
             rect,
             chunk_rect,
             heightmaps,
+            chunks_entry: chunks_entry.unwrap_or(0),
             sections: Vec::new(),
             block_entities: HashMap::new(),
             y_begin,
@@ -375,40 +416,53 @@ impl WorldSlice {
         chunk: &Compound,
         chunk_index: usize,
     ) -> Result<(), WorldSliceError> {
-        for section in &list_tag(chunk, "sections")?.items {
+        let (sections_entry, sections) = indexed(chunk, "sections", Tag::as_list)
+            .ok_or_else(|| invalid("missing list sections"))?;
+        for (section_index, section) in sections.items.iter().enumerate() {
             let section = section
                 .as_compound()
                 .ok_or_else(|| invalid("section is not a compound"))?;
             let y = int_tag(section, "Y")?;
-            let Some(states) = section.get("block_states").and_then(Tag::as_compound) else {
+            let Some((states_entry, states)) = indexed(section, "block_states", Tag::as_compound)
+            else {
                 continue;
             };
             if states.is_empty() {
                 continue;
             }
-            let block_palette = list_tag(states, "palette")?.items.clone();
+            let (block_palette_entry, block_palette) = indexed(states, "palette", Tag::as_list)
+                .ok_or_else(|| invalid("missing list palette"))?;
             let block_states = match states.get("data").and_then(Tag::as_long_array) {
                 Some(data) => Some(BitArray::new(
-                    palette_bits(block_palette.len(), 4)?,
+                    palette_bits(block_palette.items.len(), 4)?,
                     4096,
                     data,
                 )?),
                 None => None,
             };
             let biomes_tag = compound_tag(section, "biomes")?;
-            let biome_palette = list_tag(biomes_tag, "palette")?.items.clone();
+            let biome_palette = list_tag(biomes_tag, "palette")?;
             let biomes = match biomes_tag.get("data").and_then(Tag::as_long_array) {
                 Some(data) => Some(BitArray::new(
-                    palette_bits(biome_palette.len(), 1)?,
+                    palette_bits(biome_palette.items.len(), 1)?,
                     64,
                     data,
                 )?),
                 None => None,
             };
             let section = ChunkSection {
-                block_palette,
+                paths: PalettePaths {
+                    chunk: chunk_index,
+                    sections_entry,
+                    section: section_index,
+                    block: (states_entry, block_palette_entry),
+                },
                 block_states,
-                biome_palette,
+                biome_palette: biome_palette
+                    .items
+                    .iter()
+                    .map(|tag| tag.as_str().unwrap_or_default().to_owned())
+                    .collect(),
                 biomes,
             };
             let Some(chunk_sections) = self.sections.get_mut(chunk_index) else {
@@ -533,6 +587,15 @@ impl WorldSlice {
         self.get_chunk_section_position_global(self.to_global(block_position)?)
     }
 
+    /// The items of the NBT's `Chunks` list, which the sections' palette paths index.
+    fn chunk_tags(&self) -> &[Tag] {
+        self.nbt
+            .root
+            .entry(self.chunks_entry)
+            .and_then(Tag::as_list)
+            .map_or(&[], |chunks| chunks.items.as_slice())
+    }
+
     fn to_global(&self, position: IVec3) -> Result<IVec3, OverflowError> {
         position.try_add(add_y(self.rect.offset, 0))
     }
@@ -577,7 +640,7 @@ impl WorldSlice {
         let Some(section) = self.chunk_section_global(position)? else {
             return Ok(None);
         };
-        section.block_state_tag(section_index(position)?)
+        section.block_state_tag(self.chunk_tags(), section_index(position)?)
     }
 
     /// The block state compound tag at local `position`, or `None` if it is not loaded.
@@ -737,6 +800,16 @@ fn palette_bits(palette_len: usize, minimum: usize) -> Result<usize, WorldSliceE
         return Err(invalid("empty palette"));
     }
     Ok(ceil_log2(palette_len).max(minimum))
+}
+
+/// The entry index and value of the first tag named `name`, if it has the type `as_type` selects.
+fn indexed<'a, T: ?Sized>(
+    compound: &'a Compound,
+    name: &str,
+    as_type: impl FnOnce(&'a Tag) -> Option<&'a T>,
+) -> Option<(usize, &'a T)> {
+    let entry = compound.position(name)?;
+    Some((entry, as_type(compound.entry(entry)?)?))
 }
 
 fn int_tag(compound: &Compound, name: &str) -> Result<i32, WorldSliceError> {

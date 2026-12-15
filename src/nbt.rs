@@ -151,6 +151,16 @@ impl Compound {
             .map(|(_, tag)| tag)
     }
 
+    /// The entry index (in file order) of the first tag named `name`.
+    pub(crate) fn position(&self, name: &str) -> Option<usize> {
+        self.entries.iter().position(|(key, _)| key == name)
+    }
+
+    /// The tag at entry index `index` (in file order).
+    pub(crate) fn entry(&self, index: usize) -> Option<&Tag> {
+        self.entries.get(index).map(|(_, tag)| tag)
+    }
+
     /// Whether a tag named `name` exists.
     #[must_use]
     pub fn contains_key(&self, name: &str) -> bool {

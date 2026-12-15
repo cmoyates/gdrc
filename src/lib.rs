@@ -4,6 +4,7 @@
 pub mod block;
 pub mod block_state_tools;
 pub mod editor;
+pub mod geometry;
 pub mod interface;
 pub mod lookup;
 pub mod minecraft_tools;

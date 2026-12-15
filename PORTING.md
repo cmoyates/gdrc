@@ -392,3 +392,36 @@ Preserved quirks:
   command buffer only after its own request.
 - More than one worker logs gdpc's warning; 0 workers panics when multithreading starts
   (gdpc `ValueError`).
+
+## geometry
+
+| gdpc | gdrc |
+|---|---|
+| `placeCuboid[Hollow\|Wireframe](editor, first, last, block, replace)` | `place_cuboid[_hollow\|_wireframe](&mut Editor, first, last, impl Into<BlockOrPalette>, Option<&[&str]>)` |
+| `placeBox[Hollow\|Wireframe](editor, box, ...)`, `placeRect[Outline](editor, rect, y, ...)` | `place_box[_hollow\|_wireframe]`, `place_rect[_outline]` |
+| `placeCheckered{Cuboid,Box}`, `placeStriped{Cuboid,Box}` (`block2=None`) | `place_checkered_*`, `place_striped_*` (`block2: Option<BlockOrPalette>`, `axis: usize`) |
+| `placeLine`, `placeLineSequence(points: Iterable)` | `place_line`, `place_line_sequence(&[IVec3])` |
+| `placeCylinder(diameters: Vec2 \| int)`, `placeFittingCylinder`, `placeSphere`, `placeFittingSphere`, `placeEllipsoid`, `placeFittingEllipsoid` | snake_case; `diameters: IVec2` (`IVec2::splat(d)` for the int form) |
+| return `None` | `Result<(), InterfaceError>` |
+
+Tests: gdpc `tests/cases_geometry.py` runs 44 calls covering every function (palettes, replace,
+zero and negative sizes, open/closed sequences, tube/hollow cylinders) through the editor scenario
+runner, once with the identity transform and once rotated, flipped and translated. Each call is
+followed by a flush, so each call's blocks arrive in one request. `fixture_identity` and
+`fixture_transformed` replay both scenarios. Shapes that gdrc yields in a different order than
+gdpc's sets (cylinders, lines wider than 1; see vector_tools) are marked `unordered`, use single
+blocks, and are compared as multisets of placed blocks.
+
+Preserved quirks:
+- Shapes built from corners (`place_cuboid*`, `place_box*`, `place_rect*`, `place_line`,
+  `place_fitting_*`) transform only the corners and build the shape in global space. The others
+  (`place_line_sequence`, `place_cylinder`, `place_sphere`, `place_ellipsoid`, checkered and
+  striped patterns) build in local space and transform every point.
+- `place_box*` skip boxes with a zero size component, but a negative size places the box between
+  `offset` and `end - 1` (`test_place_box_with_negative_size_places_mirrored_box`). Checkered and
+  striped boxes with negative sizes place nothing
+  (`test_checkered_box_with_negative_size_places_nothing`).
+- Checkered and striped patterns are placed block by block (each its own request without
+  buffering).
+- `axis > 2` in striped patterns panics on the first block (gdpc `IndexError`,
+  `test_striped_box_with_invalid_axis_raises`).

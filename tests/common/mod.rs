@@ -12,6 +12,8 @@ use std::path::PathBuf;
 use glam::{BVec2, BVec3, IVec2, IVec3};
 use serde_json::{Value, json};
 
+pub(crate) mod scenario;
+
 /// Loads `tests/fixtures/<module>.json`.
 pub(crate) fn load_fixture(module: &str) -> Value {
     let path =

@@ -74,7 +74,7 @@ impl<'a> From<&'a Vec<Block>> for BlockOrPalette<'a> {
 
 impl BlockOrPalette<'_> {
     /// gdpc: `transformedBlockOrPalette`.
-    fn transformed(self, transform: &Transform) -> OwnedBlockOrPalette {
+    pub(crate) fn transformed(self, transform: &Transform) -> OwnedBlockOrPalette {
         let (rotation, flip) = (transform.rotation(), transform.flip());
         match self {
             Self::Block(block) => OwnedBlockOrPalette::Block(block.transformed(rotation, flip)),
@@ -88,13 +88,13 @@ impl BlockOrPalette<'_> {
     }
 }
 
-enum OwnedBlockOrPalette {
+pub(crate) enum OwnedBlockOrPalette {
     Block(Block),
     Palette(Vec<Block>),
 }
 
 impl OwnedBlockOrPalette {
-    fn borrowed(&self) -> BlockOrPalette<'_> {
+    pub(crate) fn borrowed(&self) -> BlockOrPalette<'_> {
         match self {
             Self::Block(block) => BlockOrPalette::Block(block),
             Self::Palette(palette) => BlockOrPalette::Palette(palette),

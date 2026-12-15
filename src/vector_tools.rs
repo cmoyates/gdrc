@@ -2005,10 +2005,11 @@ impl<const N: usize> Grid<N> {
         Ok(coords)
     }
 
-    /// numpy's `argwhere`: coordinates of the nonzero cells, in C order.
-    fn argwhere(&self) -> Result<Vec<[i64; N]>, OverflowError> {
+    /// numpy's `argwhere` plus `offset`: the coordinates of the nonzero cells, in C order,
+    /// translated by `offset` and converted to `i32` (overflow if a nonzero cell's does not fit).
+    fn argwhere_global(&self, offset: [i64; N]) -> Result<Vec<[i32; N]>, OverflowError> {
         let mut found = Vec::new();
-        let Some(&row_len) = self.dims.last() else {
+        let (Some(&row_len), Some(&offset_last)) = (self.dims.last(), offset.last()) else {
             return Ok(found);
         };
         if row_len == 0 {
@@ -2023,10 +2024,20 @@ impl<const N: usize> Grid<N> {
         for row in self.cells.chunks_exact(row_len) {
             // A cheap scan skips empty rows (most of a thickened line's grid).
             if row.iter().any(|&cell| cell != 0) {
-                for (index, _) in row.iter().enumerate().filter(|&(_, &cell)| cell != 0) {
-                    let mut point = coords;
+                // The outer coordinates; the last one is set per cell.
+                let mut row_global = [0_i32; N];
+                for ((global, &coord), &o) in row_global
+                    .iter_mut()
+                    .zip(&coords)
+                    .zip(&offset)
+                    .take(N.saturating_sub(1))
+                {
+                    *global = i32::try_from(coord.try_add(o)?)?;
+                }
+                for (index, _) in (0_i64..).zip(row).filter(|&(_, &cell)| cell != 0) {
+                    let mut point = row_global;
                     if let Some(last) = point.last_mut() {
-                        *last = i64::try_from(index)?;
+                        *last = i32::try_from(offset_last.try_add(index)?)?;
                     }
                     found.push(point);
                 }
@@ -2191,18 +2202,6 @@ fn local_coords<const N: usize>(point: [i32; N], offset: [i32; N]) -> [i64; N] {
     local
 }
 
-/// `coords + offset`, converted back to `i32`.
-fn global_coords<const N: usize>(
-    coords: [i64; N],
-    offset: [i64; N],
-) -> Result<[i32; N], OverflowError> {
-    let mut global = [0; N];
-    for ((g, &c), &o) in global.iter_mut().zip(&coords).zip(&offset) {
-        *g = i32::try_from(c.try_add(o)?)?;
-    }
-    Ok(global)
-}
-
 /// The shared body of [`filled_2d`] and [`filled_3d`].
 fn filled_points<const N: usize>(
     points: &[[i32; N]],
@@ -2228,12 +2227,7 @@ fn filled_points<const N: usize>(
             *cell = cell.saturating_sub(point);
         }
     }
-    let offset = offset.map(i64::from);
-    Ok(filled
-        .argwhere()?
-        .into_iter()
-        .map(|coords| global_coords(coords, offset))
-        .collect::<Result<_, _>>()?)
+    Ok(filled.argwhere_global(offset.map(i64::from))?)
 }
 
 /// Fills the shape outlined by `points`, starting at `seed_point`, and returns the resulting
@@ -2349,11 +2343,7 @@ fn line_points<const N: usize>(
     for (o, &m) in offset.iter_mut().zip(&min_point) {
         *o = i64::from(m).try_sub(width)?;
     }
-    Ok(grid
-        .argwhere()?
-        .into_iter()
-        .map(|coords| global_coords(coords, offset))
-        .collect::<Result<_, _>>()?)
+    Ok(grid.argwhere_global(offset)?)
 }
 
 /// Returns the points on the line between `begin` and `end` (inclusive).
@@ -2953,4 +2943,22 @@ pub fn neighbors_3d(
         }
     }
     Ok(neighbors)
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::IVec3;
+
+    use super::line_3d;
+
+    /// A thick line whose grid offset (`min - width`) lies below `i32::MIN` while every point of
+    /// the line fits: only the points are converted back to `i32`, so this is not an overflow.
+    #[test]
+    fn wide_line_grid_offset_below_i32_min_is_not_an_overflow() {
+        for axis in [IVec3::X, IVec3::Z] {
+            let begin = axis * (i32::MIN + 2);
+            let points = line_3d(begin, axis * (i32::MIN + 4), 3).unwrap();
+            assert_eq!(points.iter().map(|p| p.min_element()).min(), Some(i32::MIN));
+        }
+    }
 }

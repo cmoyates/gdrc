@@ -940,15 +940,39 @@ fn place_blocks_body<'b>(blocks: impl IntoIterator<Item = (IVec3, &'b Block)>) -
             write_block_fields(&mut fields, block);
             previous = Some(block);
         }
-        let _ = write!(
-            body,
-            "{{\"x\":{},\"y\":{},\"z\":{},",
-            position.x, position.y, position.z
-        );
+        body.push_str("{\"x\":");
+        push_decimal(&mut body, position.x);
+        body.push_str(",\"y\":");
+        push_decimal(&mut body, position.y);
+        body.push_str(",\"z\":");
+        push_decimal(&mut body, position.z);
+        body.push(',');
         body.push_str(&fields);
     }
     body.push(']');
     body
+}
+
+/// Appends `value` in decimal, as `Display` writes it, without the formatting machinery.
+fn push_decimal(out: &mut String, value: i32) {
+    if value < 0 {
+        out.push('-');
+    }
+    let mut remaining = value.unsigned_abs();
+    // `u32::MAX` has 10 digits.
+    let mut digits = ['0'; 10];
+    let mut last = 0;
+    for (index, digit) in digits.iter_mut().enumerate() {
+        *digit = char::from_digit(remaining % 10, 10).unwrap_or('0');
+        remaining /= 10;
+        if remaining == 0 {
+            last = index;
+            break;
+        }
+    }
+    for digit in digits.iter().take(last.saturating_add(1)).rev() {
+        out.push(*digit);
+    }
 }
 
 /// The part of a `PUT /blocks` entry after the position: ID, states, data and the closing `}`.

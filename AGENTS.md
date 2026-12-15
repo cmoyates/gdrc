@@ -10,6 +10,7 @@ Project skills live in `.agents/skills/` (symlinked into `.claude/skills/`), pin
 - `rust-review`: reviewing Rust code.
 - `rust-port`: porting other languages to Rust.
 - `blazing-rust`: performance work; measure first, using `--release`.
+- `perf-hunt` (local, adapted from imranbarbhuiya/skills, MIT): the optimization-pass process for gdrc (benches, fixtures as the correctness oracle, one change at a time). Not in `skills-lock.json`.
 
 ## Before handing back code
 

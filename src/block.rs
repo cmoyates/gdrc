@@ -5,7 +5,8 @@ use std::fmt;
 use glam::BVec3;
 
 use crate::block_state_tools::{
-    InvalidRotationStateError, transform_axis, transform_facing, transform_half, transform_rotation,
+    InvalidRotationStateError, rotated_axis, transformed_facing, transformed_half,
+    transformed_rotation,
 };
 use crate::nbt::{Compound, Tag};
 use crate::nbt_tools::nbt_to_snbt;
@@ -38,6 +39,19 @@ impl BlockStates {
         match self.0.iter_mut().find(|(k, _)| *k == key) {
             Some(entry) => entry.1 = value,
             None => self.0.push((key, value)),
+        }
+    }
+
+    /// Sets the existing state `key` to `update(value)` if that returns a new value; does nothing
+    /// if `key` is absent. Same result as [`insert`](Self::insert) for an existing key, but
+    /// reuses the value's buffer.
+    fn update(&mut self, key: &str, update: impl FnOnce(&str) -> Option<&'static str>) {
+        if let Some((_, value)) = self.0.iter_mut().find(|(k, _)| k == key)
+            && let Some(new_value) = update(value)
+            && new_value != value.as_str()
+        {
+            value.clear();
+            value.push_str(new_value);
         }
     }
 
@@ -133,23 +147,16 @@ impl Block {
         let block_rotation = self
             .states
             .get("rotation")
-            .map(|block_rotation| transform_rotation(block_rotation, rotation, flip))
+            .map(|block_rotation| transformed_rotation(block_rotation, rotation, flip))
             .transpose()?;
-        if let Some(axis) = self.states.get("axis") {
-            let axis = transform_axis(axis, rotation);
-            self.states.insert("axis", axis);
-        }
-        if let Some(facing) = self.states.get("facing") {
-            let facing = transform_facing(facing, rotation, flip);
-            self.states.insert("facing", facing);
-        }
-        if let Some(block_rotation) = block_rotation {
-            self.states.insert("rotation", block_rotation);
-        }
-        if let Some(half) = self.states.get("half") {
-            let half = transform_half(half, flip);
-            self.states.insert("half", half);
-        }
+        self.states
+            .update("axis", |axis| rotated_axis(axis, rotation));
+        self.states.update("facing", |facing| {
+            transformed_facing(facing, rotation, flip)
+        });
+        self.states.update("rotation", |_| block_rotation);
+        self.states
+            .update("half", |half| transformed_half(half, flip));
         Ok(())
     }
 
@@ -172,15 +179,29 @@ impl Block {
     /// none.
     #[must_use]
     pub fn state_string(&self) -> String {
-        if self.states.is_empty() {
-            return String::new();
+        let mut out = String::new();
+        // Writing into a `String` cannot fail.
+        let _ = self.write_state_string(&mut out);
+        out
+    }
+
+    /// Writes [`state_string`](Self::state_string) to `out` without intermediate strings.
+    fn write_state_string(&self, out: &mut impl fmt::Write) -> fmt::Result {
+        let mut states = self.states.iter();
+        let Some((key, value)) = states.next() else {
+            return Ok(());
+        };
+        out.write_char('[')?;
+        out.write_str(key)?;
+        out.write_char('=')?;
+        out.write_str(value)?;
+        for (key, value) in states {
+            out.write_char(',')?;
+            out.write_str(key)?;
+            out.write_char('=')?;
+            out.write_str(value)?;
         }
-        let states: Vec<String> = self
-            .states
-            .iter()
-            .map(|(k, v)| format!("{k}={v}"))
-            .collect();
-        format!("[{}]", states.join(","))
+        out.write_char(']')
     }
 
     /// Whether this is a "nothing" block (no ID).
@@ -223,12 +244,9 @@ impl fmt::Display for Block {
         let Some(id) = self.id.as_deref().filter(|id| !id.is_empty()) else {
             return Ok(());
         };
-        write!(
-            f,
-            "{id}{}{}",
-            self.state_string(),
-            self.data.as_deref().unwrap_or_default()
-        )
+        f.write_str(id)?;
+        self.write_state_string(f)?;
+        f.write_str(self.data.as_deref().unwrap_or_default())
     }
 }
 

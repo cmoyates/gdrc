@@ -202,3 +202,27 @@ NBT reading safety (gdrc addition): nesting deeper than `nbt::MAX_DEPTH` (512, M
 is rejected with `NbtError::TooDeep` instead of overflowing the stack. The decompressed size of
 gzip NBT is not limited, because structure files can be large; the data comes from local files
 or the local GDMC server.
+
+## lookup (deprecated upstream)
+
+The 602 constants are generated, not transcribed: gdpc `tests/generate_lookup_rs.py` writes
+`src/lookup/data.rs` and `tests/lookup_generated/mod.rs` (run `cargo fmt` afterwards).
+
+| gdpc | gdrc |
+|---|---|
+| `set[str]` constants (561) | `&[&str]`, sorted |
+| sets containing `None` (25, e.g. `SAND_TYPES`) | `&[Option<&str>]`, `None` first |
+| `dict` constants | `&[(K, V)]` in insertion order; `BLOCK_TO_COLOR` and `CONTAINER_BLOCK_TO_INVENTORY_SIZE` sorted by key (their Python order depends on string hashing) |
+| color ints, `BOOK_*` ints | `u32` |
+| `ivec2` keys/values | `glam::IVec2` |
+| `variate(variations, extensions, isPrefix, separator, namespace)` | `variate(impl IntoIterator<Item = impl Into<Option<&str>>>, Extensions, bool, &str, Option<&str>) -> BTreeSet<String>` |
+
+Tests: `test_fixtures_up_to_date` → `fixture_variate` (13 cases) plus a check of every constant
+against the fixture; named tests map one-to-one.
+
+Deliberate differences: membership checks are linear scans of the slices (fine for a deprecated
+module); the module-level loop variables gdpc leaks (`hexval`, `bid`, `size`, `ids`) are not
+ported.
+
+Preserved quirks: with no extensions, a `None` variation becomes `"None"`; a `None` variation
+with a `None` extension panics (gdpc: `TypeError`).

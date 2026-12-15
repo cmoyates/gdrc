@@ -3,6 +3,7 @@
 
 pub mod block;
 pub mod block_state_tools;
+pub mod lookup;
 pub mod nbt;
 pub mod nbt_tools;
 pub mod transform;

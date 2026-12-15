@@ -307,6 +307,24 @@ impl Reader<'_> {
         Ok(bytes)
     }
 
+    /// Number of unread bytes.
+    const fn remaining(&self) -> usize {
+        self.data.len().saturating_sub(self.position)
+    }
+
+    /// `len` big-endian `N`-byte values, read in one bounds-checked slice.
+    fn array<T, const N: usize>(
+        &mut self,
+        len: usize,
+        from_be_bytes: fn([u8; N]) -> T,
+    ) -> Result<Vec<T>, NbtError> {
+        let bytes = self.slice(len.checked_mul(N).ok_or(NbtError::UnexpectedEof)?)?;
+        Ok(bytes
+            .chunks_exact(N)
+            .map(|chunk| from_be_bytes(chunk.try_into().unwrap_or([0; N])))
+            .collect())
+    }
+
     fn u8(&mut self) -> Result<u8, NbtError> {
         Ok(self.take::<1>()?[0])
     }
@@ -368,9 +386,13 @@ impl Reader<'_> {
                 let element_type = self.u8()?;
                 let len = self.length()?;
                 let items = self.nested(|reader| {
-                    (0..len)
-                        .map(|_| reader.payload(element_type))
-                        .collect::<Result<Vec<_>, _>>()
+                    // Every element takes at least one byte, so the remaining data bounds the
+                    // capacity (the length prefix is untrusted).
+                    let mut items = Vec::with_capacity(len.min(reader.remaining()));
+                    for _ in 0..len {
+                        items.push(reader.payload(element_type)?);
+                    }
+                    Ok(items)
                 })?;
                 Tag::List(List {
                     element_type,
@@ -380,19 +402,11 @@ impl Reader<'_> {
             10 => Tag::Compound(self.compound()?),
             11 => {
                 let len = self.length()?;
-                Tag::IntArray(
-                    (0..len)
-                        .map(|_| Ok(i32::from_be_bytes(self.take()?)))
-                        .collect::<Result<_, NbtError>>()?,
-                )
+                Tag::IntArray(self.array(len, i32::from_be_bytes)?)
             }
             12 => {
                 let len = self.length()?;
-                Tag::LongArray(
-                    (0..len)
-                        .map(|_| Ok(i64::from_be_bytes(self.take()?)))
-                        .collect::<Result<_, NbtError>>()?,
-                )
+                Tag::LongArray(self.array(len, i64::from_be_bytes)?)
             }
             other => return Err(NbtError::InvalidTagType(other)),
         })

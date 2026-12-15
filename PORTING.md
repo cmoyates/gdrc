@@ -122,7 +122,7 @@ default (3) because gdpc's API takes bool flags.
 | `rotateRotation`, `flipRotation`, `transformRotation` | snake_case |
 | `invertHalf`, `flipHalf`, `transformHalf` | snake_case |
 
-Tests: `test_fixtures_up_to_date` → 19 `fixture_*` tests (3,214 cases) plus the constants check in
+Tests: `test_fixtures_up_to_date` → 19 `fixture_*` tests (1,958 cases) plus the constants check in
 `test_fixtures_up_to_date`; named tests map one-to-one.
 
 Deliberate differences:
@@ -173,7 +173,7 @@ Deliberate differences:
 | `fromBlockStateTag` | `Block::from_block_state_tag` → `Option<Block>` (`None` without a string `Name`) |
 | `transformedBlockOrPalette` | `Block::transformed` for one block, `block::transformed_palette` for a palette |
 
-Tests: `test_fixtures_up_to_date` → 4 `fixture_*` tests (1,180 cases); named tests map
+Tests: `test_fixtures_up_to_date` → 4 `fixture_*` tests (604 cases); named tests map
 one-to-one.
 
 Deliberate differences: `__repr__` (an `eval`-able Python string used for model dumps) is not

@@ -459,9 +459,16 @@ pub struct Editor {
     flush_pool: Option<FlushPool>,
     updates: UpdateFlags,
     buffer_do_block_updates: bool,
-    world_slice: Option<WorldSlice>,
-    world_slice_decay: Option<Array3<bool>>,
+    /// The cached world slice and its decay grid: both or neither.
+    world_slice: Option<CachedWorldSlice>,
     palette_picker: PalettePicker,
+}
+
+/// A cached world slice with, for each of its blocks, whether it is outdated.
+struct CachedWorldSlice {
+    slice: WorldSlice,
+    /// Indexed `[x, y, z]` from the slice's bounding box offset; the shape of its bounding box.
+    decay: Array3<bool>,
 }
 
 impl fmt::Debug for Editor {
@@ -475,10 +482,7 @@ impl fmt::Debug for Editor {
             .field("caching", &self.caching)
             .field("cached_blocks", &self.cache.len())
             .field("multithreading", &self.multithreading())
-            .field(
-                "world_slice",
-                &self.world_slice.as_ref().map(WorldSlice::rect),
-            )
+            .field("world_slice", &self.world_slice().map(WorldSlice::rect))
             .finish_non_exhaustive()
     }
 }
@@ -524,7 +528,6 @@ impl Editor {
             },
             buffer_do_block_updates: true,
             world_slice: None,
-            world_slice_decay: None,
             palette_picker: Box::new(|palette| {
                 palette
                     .get(rand::random_range(0..palette.len().get()))
@@ -598,7 +601,6 @@ impl Editor {
             self.flush_buffer()?;
             self.cache.clear();
             self.world_slice = None;
-            self.world_slice_decay = None;
         }
         self.dimension = dimension.map(str::to_owned);
         Ok(())
@@ -795,7 +797,6 @@ impl Editor {
             self.await_buffer_flushes(None);
             self.cache.clear();
             self.world_slice = None;
-            self.world_slice_decay = None;
         }
         self.client = Client::new(host)
             .with_retries(self.client.retries())
@@ -805,16 +806,16 @@ impl Editor {
 
     /// The cached world slice (see [`cache_world_slice`](Self::cache_world_slice)).
     #[must_use]
-    pub const fn world_slice(&self) -> Option<&WorldSlice> {
-        self.world_slice.as_ref()
+    pub fn world_slice(&self) -> Option<&WorldSlice> {
+        self.world_slice.as_ref().map(|cached| &cached.slice)
     }
 
     /// Whether each block of the cached world slice is outdated, indexed `[x, y, z]` from the
     /// slice's bounding box offset (so the lowest layer is `y = 0`). `None` without a cached
     /// slice.
     #[must_use]
-    pub const fn world_slice_decay(&self) -> Option<&Array3<bool>> {
-        self.world_slice_decay.as_ref()
+    pub fn world_slice_decay(&self) -> Option<&Array3<bool>> {
+        self.world_slice.as_ref().map(|cached| &cached.decay)
     }
 
     /// Runs one or more commands (separated by newlines, without the leading `/`).
@@ -1220,11 +1221,11 @@ impl Editor {
         let slice = self.load_world_slice(rect, heightmap_types)?;
         let size = slice.bounding_box().size;
         let extent = |n: i32| usize::try_from(n).unwrap_or(0);
-        self.world_slice_decay = Some(Array3::from_elem(
-            (extent(size.x), extent(size.y), extent(size.z)),
-            false,
-        ));
-        Ok(self.world_slice.insert(slice))
+        let decay = Array3::from_elem((extent(size.x), extent(size.y), extent(size.z)), false);
+        Ok(&self
+            .world_slice
+            .insert(CachedWorldSlice { slice, decay })
+            .slice)
     }
 
     /// Reloads the cached world slice, for the same rect and heightmaps.
@@ -1234,10 +1235,7 @@ impl Editor {
     /// Returns [`EditorError::NoWorldSliceCached`] if no slice is cached, or another error if
     /// loading fails.
     pub fn update_world_slice(&mut self) -> Result<&WorldSlice, EditorError> {
-        let slice = self
-            .world_slice
-            .as_ref()
-            .ok_or(EditorError::NoWorldSliceCached)?;
+        let slice = self.world_slice().ok_or(EditorError::NoWorldSliceCached)?;
         let rect = slice.rect();
         let names: Vec<String> = slice
             .heightmaps()
@@ -1290,7 +1288,7 @@ impl Editor {
 
     /// The cached world slice, if it covers `position` and the block there is not outdated.
     fn valid_world_slice(&self, position: IVec3) -> Result<Option<&WorldSlice>, OverflowError> {
-        let (Some(slice), Some(decay)) = (&self.world_slice, &self.world_slice_decay) else {
+        let Some(CachedWorldSlice { slice, decay }) = &self.world_slice else {
             return Ok(None);
         };
         let bounds = slice.bounding_box();
@@ -1309,7 +1307,7 @@ impl Editor {
     /// Marks `position` outdated in the cached world slice. Like gdpc, only checks the columns:
     /// below the slice, y wraps around numpy-style; above it, this fails.
     fn mark_decayed(&mut self, position: IVec3) -> Result<(), EditorError> {
-        let (Some(slice), Some(decay)) = (&self.world_slice, &mut self.world_slice_decay) else {
+        let Some(CachedWorldSlice { slice, decay }) = &mut self.world_slice else {
             return Ok(());
         };
         if !slice.rect().contains(drop_y(position)) {

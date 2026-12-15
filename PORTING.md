@@ -75,6 +75,9 @@ built, and every function taking it is infallible on that account:
   `lectern_data`/`lectern_block`/`place_lectern`.
 - `true_mod_2d/3d` take a `NonZeroI32` modulus and are infallible (gdpc: `ZeroDivisionError` on
   0). `ellipsoid`'s zero-diameter error is the more specific `VectorToolsError::ZeroDiameter`.
+- Internally, the editor keeps its cached world slice and decay grid in one
+  `Option<CachedWorldSlice>`, so a decay grid can't exist without its slice (or the other way
+  round).
 - `editor_tools::ContainerBlock` is a block checked to be a known container (with its inventory
   size); `place_container_block` takes one. `ContainerBlock::new(&Block)` fails with
   `ContainerBlockError::{MissingBlockId, UnknownContainer}` (gdpc: `ValueError`, also raised

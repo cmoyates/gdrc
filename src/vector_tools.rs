@@ -2057,21 +2057,56 @@ impl<const N: usize> Grid<N> {
         Ok(())
     }
 
-    /// scipy's `binary_dilation(grid, iterations=iterations)` with the default cross structure.
-    fn binary_dilate(&mut self, iterations: usize) -> Result<(), OverflowError> {
-        for _ in 0..iterations {
-            let mut dilated = Vec::with_capacity(self.cells.len());
-            for (flat, &cell) in self.cells.iter().enumerate() {
-                let set = cell != 0
-                    || self
-                        .neighbors(flat)?
-                        .into_iter()
-                        .any(|neighbor| self.cells.get(neighbor).is_some_and(|&c| c != 0));
-                dilated.push(u8::from(set));
+    /// Sets every in-bounds cell within L1 distance `radius` of `center`: one `center`'s share of
+    /// scipy's `binary_dilation(grid, iterations=radius)` with the default cross structure (`radius`
+    /// cross dilations reach exactly the L1 ball, and a monotone path between two in-bounds cells
+    /// stays in bounds, so the per-iteration clipping drops nothing extra).
+    fn set_l1_ball(&mut self, center: [i64; N], ball: &[[i64; N]]) -> Result<(), OverflowError> {
+        'cells: for offset in ball {
+            let mut flat = 0_usize;
+            for (((&c, &o), &dim), &stride) in
+                center.iter().zip(offset).zip(&self.dims).zip(&self.strides)
+            {
+                let Ok(coord) = usize::try_from(c.try_add(o)?) else {
+                    continue 'cells;
+                };
+                if coord >= dim {
+                    continue 'cells;
+                }
+                flat = flat.try_add(coord.try_mul(stride)?)?;
             }
-            self.cells = dilated;
+            if let Some(cell) = self.cells.get_mut(flat) {
+                *cell = 1;
+            }
         }
         Ok(())
+    }
+}
+
+/// The offsets within L1 distance `radius` of the origin, in `N` dimensions.
+fn l1_ball<const N: usize>(radius: i64) -> Result<Vec<[i64; N]>, OverflowError> {
+    let mut ball = Vec::new();
+    let mut offset = [radius.try_neg()?; N];
+    loop {
+        if offset.iter().map(|o| o.saturating_abs()).sum::<i64>() <= radius {
+            ball.push(offset);
+        }
+        // Odometer over [-radius, radius]^N.
+        let mut axis = N;
+        loop {
+            let Some(next) = axis.checked_sub(1) else {
+                return Ok(ball);
+            };
+            axis = next;
+            let Some(o) = offset.get_mut(axis) else {
+                return Ok(ball);
+            };
+            if *o < radius {
+                *o = o.try_add(1)?;
+                break;
+            }
+            *o = radius.try_neg()?;
+        }
     }
 }
 
@@ -2229,14 +2264,15 @@ fn line_points<const N: usize>(
     let width = i64::from(width);
     let array_width = usize::try_from(max_delta.try_add(width.try_mul(2)?)?).unwrap_or(0);
     let mut grid = Grid::new([array_width; N])?;
+    let ball = l1_ball::<N>(width.try_sub(1)?)?;
     for &point in &points {
         let mut local = local_coords(point, min_point);
         for coord in &mut local {
             *coord = coord.try_add(width)?;
         }
         grid.set(local)?;
+        grid.set_l1_ball(local, &ball)?;
     }
-    grid.binary_dilate(usize::try_from(width.try_sub(1)?).unwrap_or(0))?;
     let mut offset = [0_i64; N];
     for (o, &m) in offset.iter_mut().zip(&min_point) {
         *o = i64::from(m).try_sub(width)?;

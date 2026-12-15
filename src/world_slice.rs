@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::OnceLock;
 
 use glam::{IVec2, IVec3};
 use ndarray::Array2;
@@ -143,6 +144,9 @@ struct PalettePaths {
 #[derive(Debug, Clone)]
 struct ChunkSection {
     paths: PalettePaths,
+    /// A copy of the block palette, made on the first lookup in this section (sections that
+    /// are never read are never copied; read ones skip the walk through the NBT).
+    block_palette: OnceLock<Vec<Tag>>,
     block_states: Option<BitArray>,
     /// The biome palette's IDs (`""` for a non-string entry). Biome palettes are short, so they
     /// are copied: cheaper lookups than following [`PalettePaths`].
@@ -168,17 +172,18 @@ impl ChunkSection {
             .map_or(&[], |list| list.items.as_slice())
     }
 
-    fn block_state_tag<'a>(
+    fn block_state_tag(
         &self,
-        chunks: &'a [Tag],
+        chunks: &[Tag],
         index: usize,
-    ) -> Result<Option<&'a Compound>, WorldSliceError> {
+    ) -> Result<Option<&Compound>, WorldSliceError> {
         let palette_index = match &self.block_states {
             Some(bits) => bits.get(index)?,
             None => 0,
         };
         let tag = self
-            .palette(chunks, self.paths.block)
+            .block_palette
+            .get_or_init(|| self.palette(chunks, self.paths.block).to_vec())
             .get(palette_index)
             .ok_or_else(|| invalid(format!("block palette index {palette_index} out of range")))?;
         Ok(tag.as_compound())
@@ -457,6 +462,7 @@ impl WorldSlice {
                     section: section_index,
                     block: (states_entry, block_palette_entry),
                 },
+                block_palette: OnceLock::new(),
                 block_states,
                 biome_palette: biome_palette
                     .items

@@ -17,8 +17,8 @@ checked and returns `OverflowError` (`gdrc::error`), alone or wrapped in a modul
 `VectorToolsError::Overflow`; arithmetic that provably can't overflow is computed exactly (in
 `i64`, or with `rem_euclid`/`div_euclid`) and stays infallible. The tests unwrap these results,
 so the recorded gdpc errors still match. API changes from the first port:
-- `vector_tools`: new `VectorToolsError` (`Overflow`, `InvalidDimension`, `DivisionByZero`,
-  `IndexOutOfBounds`, `EmptyPointSet`). Fallible: the dimension and rotation helpers, `distance`/`distance2`/`l1_distance`, every shape function
+- `vector_tools`: new `VectorToolsError` (`Overflow`, `DivisionByZero`, `IndexOutOfBounds`,
+  `EmptyPointSet`). Fallible: the rotation helpers, `distance`/`distance2`/`l1_distance`, every shape function
   (`filled_*`, `line_*`, `circle`, `ellipse`, `cylinder`, `ellipsoid`, `sphere`, `fitting_*`,
   `cuboid_*`, `neighbors_*`), and the `Rect`/`Box` methods that add or subtract (`end`, `last`,
   `set_end`, `set_last`, `corners`, `middle`, `center`, `points`, `outline`, `shell`,
@@ -59,6 +59,10 @@ built, and every function taking it is infallible on that account:
   (`0..=3` only, `InvalidRotationError`, like gdpc's `rotate2D`) or `Rotation::from_degrees`
   (`InvalidDegreesError` unless a multiple of 90). `rotate2Ddeg/3Ddeg` are
   `rotate_2d/3d(v, Rotation::from_degrees(d)?)`. The transform methods can now only overflow.
+- `vector_tools::Axis` (`X`, `Y`, `Z`) replaces the `int` dimension/axis of `drop_dimension`,
+  `add_dimension` (both now infallible), `cylinder`, `fitting_cylinder` and the striped and
+  cylinder placers in `geometry`. `Axis::try_from(usize)` fails with `InvalidAxisError` (gdpc:
+  `ValueError`/`IndexError`). `get_dimensionality` still returns indices.
 
 Golden fixtures: much behavior is recorded by running gdpc over many inputs
 (`tests/cases_<module>.py` in the fork) into `tests/fixtures/<module>.json`, regenerated with
@@ -476,8 +480,8 @@ Preserved quirks:
   (`test_checkered_box_with_negative_size_places_nothing`).
 - Checkered and striped patterns are placed block by block (each its own request without
   buffering).
-- `axis > 2` in striped patterns returns `VectorToolsError::InvalidDimension` (wrapped in
-  `EditorError::Transform`) on the first block (gdpc `IndexError`,
+- `axis > 2` in striped patterns can't be expressed (gdpc raises `IndexError` on the first block;
+  gdrc's `Axis::try_from(3)` fails before anything is placed,
   `test_striped_box_with_invalid_axis_raises`).
 
 ## editor_tools

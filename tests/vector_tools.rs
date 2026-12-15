@@ -15,7 +15,6 @@ use common::{
 };
 use gdrc::vector_tools::{
     self as vt, Box, IntVector, InvalidDegreesError, InvalidRotationError, Rect, Rotation,
-    VectorToolsError,
 };
 use glam::{IVec2, IVec3};
 use ndarray::Array;
@@ -77,10 +76,10 @@ fn run_case(name: &str, a: &Value) -> Value {
     let i = |k: &str| int(&a[k]);
     let rot = |k: &str| rotation(&a[k]);
     let b = |k: &str| boolean(&a[k]);
-    let dim = |k: &str| usize::try_from(int(&a[k])).unwrap();
+    let dim = |k: &str| vt::Axis::try_from(usize::try_from(int(&a[k])).unwrap()).unwrap();
     match name {
-        "dropDimension" => j2(vt::drop_dimension(vec3("vec"), dim("dimension")).unwrap()),
-        "addDimension" => j3(vt::add_dimension(vec2("vec"), dim("dimension"), i("value")).unwrap()),
+        "dropDimension" => j2(vt::drop_dimension(vec3("vec"), dim("dimension"))),
+        "addDimension" => j3(vt::add_dimension(vec2("vec"), dim("dimension"), i("value"))),
         "dropY" => j2(vt::drop_y(vec3("vec"))),
         "addY" => j3(vt::add_y(vec2("vec"), i("y"))),
         "setY" => j3(vt::set_y(vec3("vec"), i("y"))),
@@ -701,8 +700,8 @@ fn test_ellipsoid_yields_duplicate_octant_points() {
 #[test]
 fn test_invalid_arguments_raise_value_error() {
     assert_eq!(
-        vt::drop_dimension(IVec3::new(1, 2, 3), 3),
-        Err(VectorToolsError::InvalidDimension(3)),
+        vt::Axis::try_from(3),
+        Err(vt::InvalidAxisError(3)),
         "dimension 3"
     );
     assert_eq!(

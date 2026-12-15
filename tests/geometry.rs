@@ -19,7 +19,7 @@ use gdrc::geometry::{
     place_line_sequence, place_rect, place_rect_outline, place_sphere, place_striped_box,
     place_striped_cuboid,
 };
-use gdrc::vector_tools::{Box, Rect, VectorToolsError};
+use gdrc::vector_tools::{Axis, Box, InvalidAxisError, Rect};
 use glam::{IVec2, IVec3};
 use serde_json::{Value, json};
 
@@ -70,10 +70,11 @@ impl<'a> Args<'a> {
         self.a.get(key).map_or(default, int)
     }
 
-    fn axis(&self, default: usize) -> usize {
-        self.a
-            .get("axis")
-            .map_or(default, |v| usize::try_from(v.as_u64().unwrap()).unwrap())
+    /// The `axis` argument; an invalid one panics, like gdpc's `IndexError`.
+    fn axis(&self, default: Axis) -> Axis {
+        self.a.get("axis").map_or(default, |v| {
+            Axis::try_from(usize::try_from(v.as_u64().unwrap()).unwrap()).unwrap()
+        })
     }
 
     fn flag(&self, key: &str) -> bool {
@@ -123,14 +124,22 @@ fn box_op(editor: &mut Editor, op: &str, x: &Args<'_>) -> Option<Result<(), Edit
         }
         "placeStripedCuboid" => {
             let (block1, block2) = (x.block1(), x.block2());
-            place_striped_cuboid(editor, first(), last(), block1, block2, x.axis(0), replace)
+            place_striped_cuboid(
+                editor,
+                first(),
+                last(),
+                block1,
+                block2,
+                x.axis(Axis::X),
+                replace,
+            )
         }
         "placeStripedBox" => place_striped_box(
             editor,
             x.bounds(),
             x.block1(),
             x.block2(),
-            x.axis(0),
+            x.axis(Axis::X),
             replace,
         ),
         _ => return None,
@@ -163,7 +172,7 @@ fn shape_op(editor: &mut Editor, op: &str, x: &Args<'_>) -> Result<(), EditorErr
                 other => iv2(other),
             };
             let (center, length) = (x.v3("baseCenter"), x.int("length", 0));
-            let (axis, tube) = (x.axis(1), x.flag("tube"));
+            let (axis, tube) = (x.axis(Axis::Y), x.flag("tube"));
             place_cylinder(
                 editor,
                 center,
@@ -177,7 +186,7 @@ fn shape_op(editor: &mut Editor, op: &str, x: &Args<'_>) -> Result<(), EditorErr
             )
         }
         "placeFittingCylinder" => {
-            let (axis, tube) = (x.axis(1), x.flag("tube"));
+            let (axis, tube) = (x.axis(Axis::Y), x.flag("tube"));
             place_fitting_cylinder(editor, c1(), c2(), x.block(), axis, tube, hollow, replace)
         }
         "placeSphere" => {
@@ -267,23 +276,11 @@ fn test_checkered_box_with_negative_size_places_nothing() {
 
 #[test]
 fn test_striped_box_with_invalid_axis_raises() {
-    let mut editor = editor_for(&json!({}), "http://127.0.0.1:9".to_owned());
-    let stone = stone();
-    let result = place_striped_box(
-        &mut editor,
-        Box::new(IVec3::ZERO, IVec3::ONE),
-        (&stone).into(),
-        None,
-        3,
-        None,
-    );
-    assert!(
-        matches!(
-            result,
-            Err(EditorError::Transform(VectorToolsError::InvalidDimension(
-                3
-            )))
-        ),
-        "invalid axis raises (gdpc: IndexError), got {result:?}"
+    // Divergence: gdpc raises `IndexError` on the first block; in gdrc an axis can only be X, Y
+    // or Z, so the invalid index is rejected when converting it.
+    assert_eq!(
+        Axis::try_from(3),
+        Err(InvalidAxisError(3)),
+        "invalid axis is rejected (gdpc: IndexError)"
     );
 }

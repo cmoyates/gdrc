@@ -494,9 +494,6 @@ pub enum VectorToolsError {
     /// An integer operation overflowed.
     #[error(transparent)]
     Overflow(#[from] OverflowError),
-    /// A dimension index was not 0, 1 or 2.
-    #[error("invalid dimension \"{0}\"")]
-    InvalidDimension(usize),
     /// A division or modulo by zero.
     #[error("division by zero")]
     DivisionByZero,
@@ -516,6 +513,74 @@ pub enum VectorToolsError {
 impl From<TryFromIntError> for VectorToolsError {
     fn from(error: TryFromIntError) -> Self {
         Self::Overflow(error.into())
+    }
+}
+
+// =================================================================================================
+// Axis
+// =================================================================================================
+
+/// One of the three axes (gdpc: a dimension index `0`, `1` or `2`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "a closed set: space has exactly three axes"
+)]
+pub enum Axis {
+    /// The x-axis (gdpc: 0).
+    X,
+    /// The y-axis (gdpc: 1).
+    Y,
+    /// The z-axis (gdpc: 2).
+    Z,
+}
+
+/// A dimension index other than 0, 1 or 2 (gdpc: `ValueError`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("invalid dimension \"{0}\"")]
+pub struct InvalidAxisError(pub usize);
+
+impl Axis {
+    /// All axes, in index order.
+    pub const ALL: [Self; 3] = [Self::X, Self::Y, Self::Z];
+
+    /// The dimension index: 0, 1 or 2.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Self::X => 0,
+            Self::Y => 1,
+            Self::Z => 2,
+        }
+    }
+
+    /// `vec`'s component along this axis.
+    #[must_use]
+    pub const fn component(self, vec: IVec3) -> i32 {
+        match self {
+            Self::X => vec.x,
+            Self::Y => vec.y,
+            Self::Z => vec.z,
+        }
+    }
+}
+
+impl TryFrom<usize> for Axis {
+    type Error = InvalidAxisError;
+
+    fn try_from(index: usize) -> Result<Self, Self::Error> {
+        match index {
+            0 => Ok(Self::X),
+            1 => Ok(Self::Y),
+            2 => Ok(Self::Z),
+            _ => Err(InvalidAxisError(index)),
+        }
+    }
+}
+
+impl From<Axis> for usize {
+    fn from(axis: Axis) -> Self {
+        axis.index()
     }
 }
 
@@ -728,14 +793,6 @@ fn sorted_2d(mut points: Vec<IVec2>) -> Vec<IVec2> {
     points
 }
 
-/// Returns `vec`'s `axis`-th component.
-fn component(vec: IVec3, axis: usize) -> Result<i32, VectorToolsError> {
-    vec.to_array()
-        .get(axis)
-        .copied()
-        .ok_or(VectorToolsError::InvalidDimension(axis))
-}
-
 // =================================================================================================
 // General
 // =================================================================================================
@@ -814,35 +871,23 @@ impl IntVector for IVec3 {
     }
 }
 
-/// Returns `vec` without its `dimension`-th component.
-///
-/// # Errors
-///
-/// [`VectorToolsError::InvalidDimension`] if `dimension > 2`.
-pub const fn drop_dimension(vec: IVec3, dimension: usize) -> Result<IVec2, VectorToolsError> {
-    match dimension {
-        0 => Ok(IVec2::new(vec.y, vec.z)),
-        1 => Ok(IVec2::new(vec.x, vec.z)),
-        2 => Ok(IVec2::new(vec.x, vec.y)),
-        _ => Err(VectorToolsError::InvalidDimension(dimension)),
+/// Returns `vec` without its `axis` component.
+#[must_use]
+pub const fn drop_dimension(vec: IVec3, axis: Axis) -> IVec2 {
+    match axis {
+        Axis::X => IVec2::new(vec.y, vec.z),
+        Axis::Y => IVec2::new(vec.x, vec.z),
+        Axis::Z => IVec2::new(vec.x, vec.y),
     }
 }
 
-/// Inserts `value` into `vec` at `dimension` and returns the resulting 3D vector.
-///
-/// # Errors
-///
-/// [`VectorToolsError::InvalidDimension`] if `dimension > 2`.
-pub const fn add_dimension(
-    vec: IVec2,
-    dimension: usize,
-    value: i32,
-) -> Result<IVec3, VectorToolsError> {
-    match dimension {
-        0 => Ok(IVec3::new(value, vec.x, vec.y)),
-        1 => Ok(IVec3::new(vec.x, value, vec.y)),
-        2 => Ok(IVec3::new(vec.x, vec.y, value)),
-        _ => Err(VectorToolsError::InvalidDimension(dimension)),
+/// Inserts `value` into `vec` as its `axis` component and returns the resulting 3D vector.
+#[must_use]
+pub const fn add_dimension(vec: IVec2, axis: Axis, value: i32) -> IVec3 {
+    match axis {
+        Axis::X => IVec3::new(value, vec.x, vec.y),
+        Axis::Y => IVec3::new(vec.x, value, vec.y),
+        Axis::Z => IVec3::new(vec.x, vec.y, value),
     }
 }
 
@@ -2505,12 +2550,12 @@ pub fn fitting_ellipse(
 ///
 /// # Errors
 ///
-/// [`VectorToolsError::InvalidDimension`] if `axis > 2`; overflow if a point overflows.
+/// Overflow if a point overflows.
 pub fn cylinder(
     base_center: IVec3,
     diameters: IVec2,
     length: i32,
-    axis: usize,
+    axis: Axis,
     tube: bool,
     hollow: bool,
 ) -> Result<Vec<IVec3>, VectorToolsError> {
@@ -2518,12 +2563,8 @@ pub fn cylinder(
         return Ok(Vec::new());
     }
     let diameters_minus_one = diameters.try_sub(IVec2::ONE)?;
-    let corner1 = base_center.try_sub(add_dimension(halve(diameters_minus_one), axis, 0)?)?;
-    let corner2 = corner1.try_add(add_dimension(
-        diameters_minus_one,
-        axis,
-        length.try_sub(1)?,
-    )?)?;
+    let corner1 = base_center.try_sub(add_dimension(halve(diameters_minus_one), axis, 0))?;
+    let corner2 = corner1.try_add(add_dimension(diameters_minus_one, axis, length.try_sub(1)?))?;
     fitting_cylinder(corner1, corner2, axis, tube, hollow)
 }
 
@@ -2534,11 +2575,11 @@ pub fn cylinder(
 ///
 /// # Errors
 ///
-/// [`VectorToolsError::InvalidDimension`] if `axis > 2`; overflow if a point overflows.
+/// Overflow if a point overflows.
 pub fn fitting_cylinder(
     corner1: IVec3,
     corner2: IVec3,
-    axis: usize,
+    axis: Axis,
     tube: bool,
     hollow: bool,
 ) -> Result<Vec<IVec3>, VectorToolsError> {
@@ -2547,18 +2588,18 @@ pub fn fitting_cylinder(
     if dimensionality == 0 {
         return Ok(vec![corner1]);
     }
-    if dimensionality == 1 || (dimensionality == 2 && flat_sides.first() != Some(&axis)) {
+    if dimensionality == 1 || (dimensionality == 2 && flat_sides.first() != Some(&axis.index())) {
         return Ok(cuboid_3d(corner1, corner2)?.collect());
     }
-    let base_corner1 = drop_dimension(corner1, axis)?;
-    let base_corner2 = drop_dimension(corner2, axis)?;
-    let (h0, hn) = (component(corner1, axis)?, component(corner2, axis)?);
+    let base_corner1 = drop_dimension(corner1, axis);
+    let base_corner2 = drop_dimension(corner2, axis);
+    let (h0, hn) = (axis.component(corner1), axis.component(corner2));
 
     let ellipse_points_2d = fitting_ellipse(base_corner1, base_corner2, false)?;
     let ellipse_points_3d = ellipse_points_2d
         .iter()
         .map(|&p| add_dimension(p, axis, h0))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Vec<_>>();
     let (base_points, body_points) = if tube {
         (ellipse_points_3d.clone(), ellipse_points_3d)
     } else {
@@ -2571,7 +2612,7 @@ pub fn fitting_cylinder(
         )?
         .into_iter()
         .map(|p| add_dimension(p, axis, h0))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Vec<_>>();
         let body = if hollow {
             ellipse_points_3d
         } else {
@@ -2584,12 +2625,12 @@ pub fn fitting_cylinder(
     if hn != h0 {
         let height = hn.try_sub(h0)?;
         let along_axis = |distance: i32| add_dimension(IVec2::ZERO, axis, distance);
-        let top = along_axis(height)?;
+        let top = along_axis(height);
         for &p in &base_points {
             points.push(p.try_add(top)?);
         }
         for i in 1..height {
-            let shift = along_axis(i)?;
+            let shift = along_axis(i);
             for &p in &body_points {
                 points.push(p.try_add(shift)?);
             }

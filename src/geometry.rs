@@ -13,10 +13,10 @@ use glam::{IVec2, IVec3};
 use crate::block::Block;
 use crate::editor::{BlockOrPalette, Editor, EditorError};
 use crate::error::TryArith;
-use crate::vector_tools::VectorToolsError;
+
 use crate::vector_tools::{
-    Box, Rect, cylinder, ellipsoid, fitting_cylinder, fitting_ellipsoid, fitting_sphere, line_3d,
-    line_sequence_3d,
+    Axis, Box, Rect, cylinder, ellipsoid, fitting_cylinder, fitting_ellipsoid, fitting_sphere,
+    line_3d, line_sequence_3d,
 };
 
 /// Transforms `first` and `last` and the block, then places `shape(first, last)` globally.
@@ -237,7 +237,7 @@ pub fn place_checkered_box(
 ) -> Result<(), EditorError> {
     place_pattern(editor, bounds, block1, block2, replace, |pos| {
         // Parity of the sum is the XOR of the parities; no overflow.
-        Ok(is_even(pos.x ^ pos.y ^ pos.z))
+        is_even(pos.x ^ pos.y ^ pos.z)
     })
 }
 
@@ -246,15 +246,14 @@ pub fn place_checkered_box(
 ///
 /// # Errors
 ///
-/// Returns [`VectorToolsError::InvalidDimension`] if `axis > 2` and the box is not empty (gdpc:
-/// `IndexError`), or an error if placing a block fails (see [`Editor::place_block`]).
+/// Returns an error if placing a block fails (see [`Editor::place_block`]).
 pub fn place_striped_cuboid(
     editor: &mut Editor,
     first: IVec3,
     last: IVec3,
     block1: BlockOrPalette<'_>,
     block2: Option<BlockOrPalette<'_>>,
-    axis: usize,
+    axis: Axis,
     replace: Option<&[&str]>,
 ) -> Result<(), EditorError> {
     place_striped_box(
@@ -272,23 +271,17 @@ pub fn place_striped_cuboid(
 ///
 /// # Errors
 ///
-/// Returns [`VectorToolsError::InvalidDimension`] if `axis > 2` and the box is not empty (gdpc:
-/// `IndexError`), or an error if placing a block fails (see [`Editor::place_block`]).
+/// Returns an error if placing a block fails (see [`Editor::place_block`]).
 pub fn place_striped_box(
     editor: &mut Editor,
     bounds: Box,
     block1: BlockOrPalette<'_>,
     block2: Option<BlockOrPalette<'_>>,
-    axis: usize,
+    axis: Axis,
     replace: Option<&[&str]>,
 ) -> Result<(), EditorError> {
     place_pattern(editor, bounds, block1, block2, replace, |pos| {
-        let component = pos
-            .to_array()
-            .get(axis)
-            .copied()
-            .ok_or(VectorToolsError::InvalidDimension(axis))?;
-        Ok(is_even(component))
+        is_even(axis.component(pos))
     })
 }
 
@@ -304,12 +297,12 @@ fn place_pattern(
     block1: BlockOrPalette<'_>,
     block2: Option<BlockOrPalette<'_>>,
     replace: Option<&[&str]>,
-    is_first: impl Fn(IVec3) -> Result<bool, EditorError>,
+    is_first: impl Fn(IVec3) -> bool,
 ) -> Result<(), EditorError> {
     let nothing = nothing();
     let block2 = block2.unwrap_or(BlockOrPalette::Block(&nothing));
     for pos in Box::new(IVec3::ZERO, bounds.size).points()? {
-        let block = if is_first(pos)? { block1 } else { block2 };
+        let block = if is_first(pos) { block1 } else { block2 };
         editor.place_block(bounds.offset.try_add(pos)?, block, replace)?;
     }
     Ok(())
@@ -363,8 +356,8 @@ pub fn place_line_sequence<'b>(
 ///
 /// # Errors
 ///
-/// Returns [`VectorToolsError::InvalidDimension`] if `axis > 2`, or an error if computing the
-/// shape or placing a block fails (see [`Editor::place_block`]).
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 #[expect(
     clippy::too_many_arguments,
     reason = "mirrors gdpc's placeCylinder parameters"
@@ -375,7 +368,7 @@ pub fn place_cylinder<'b>(
     diameters: IVec2,
     length: i32,
     block: impl Into<BlockOrPalette<'b>>,
-    axis: usize,
+    axis: Axis,
     tube: bool,
     hollow: bool,
     replace: Option<&[&str]>,
@@ -389,8 +382,8 @@ pub fn place_cylinder<'b>(
 ///
 /// # Errors
 ///
-/// Returns [`VectorToolsError::InvalidDimension`] if `axis > 2`, or an error if computing the
-/// shape or placing a block fails (see [`Editor::place_block`]).
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 #[expect(
     clippy::too_many_arguments,
     reason = "mirrors gdpc's placeFittingCylinder parameters"
@@ -400,7 +393,7 @@ pub fn place_fitting_cylinder<'b>(
     corner1: IVec3,
     corner2: IVec3,
     block: impl Into<BlockOrPalette<'b>>,
-    axis: usize,
+    axis: Axis,
     tube: bool,
     hollow: bool,
     replace: Option<&[&str]>,

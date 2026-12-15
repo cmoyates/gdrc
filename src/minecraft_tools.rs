@@ -17,7 +17,7 @@ const BOOK_LINES_PER_PAGE: i64 = 14;
 const BOOK_PIXELS_PER_LINE: i64 = 114;
 
 /// Width in pixels of a character in a book (without the 1-pixel spacing). Characters outside
-/// gdpc's table are assumed to be 9 wide, the widest supported character.
+/// GDPC's table are assumed to be 9 wide, the widest supported character.
 const fn char_width(c: char) -> i64 {
     match c {
         'i' | '!' | '|' | ':' | ';' | '\'' | ',' | '.' => 1,
@@ -63,7 +63,7 @@ pub(crate) fn python_json_string(value: &str) -> String {
     out
 }
 
-/// `repr(json.dumps({"text": text}))`, the form gdpc uses for sign and book text.
+/// `repr(json.dumps({"text": text}))`, the form GDPC uses for sign and book text.
 fn text_component(text: &str) -> String {
     python_str_repr(&format!("{{\"text\": {}}}", python_json_string(text)))
 }
@@ -83,7 +83,7 @@ pub struct SignSide<'a> {
     pub is_glowing: bool,
 }
 
-/// The contents of a sign (gdpc: the keyword arguments of `signData`).
+/// The contents of a sign (GDPC: the keyword arguments of `signData`).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SignData<'a> {
     /// The front side.
@@ -119,7 +119,7 @@ pub fn sign_data(sign: &SignData<'_>) -> String {
     format!("{{{}}}", fields.join(","))
 }
 
-/// A book on a lectern, open at a page (gdpc: `bookData` and `page`; the page only exists with
+/// A book on a lectern, open at a page (GDPC: `bookData` and `page`; the page only exists with
 /// a book).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LecternBook<'a> {
@@ -139,7 +139,7 @@ pub fn lectern_data(book: Option<LecternBook<'_>>) -> String {
     })
 }
 
-/// The metadata of a written book (gdpc: the keyword arguments of `bookData`).
+/// The metadata of a written book (GDPC: the keyword arguments of `bookData`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookOptions<'a> {
     /// Book title.
@@ -155,7 +155,7 @@ pub struct BookOptions<'a> {
 }
 
 impl Default for BookOptions<'_> {
-    /// gdpc's defaults: "Chronicle" by "Anonymous", "I wonder what's inside?" in gold italics.
+    /// GDPC's defaults: "Chronicle" by "Anonymous", "I wonder what's inside?" in gold italics.
     fn default() -> Self {
         Self {
             title: "Chronicle",
@@ -167,7 +167,7 @@ impl Default for BookOptions<'_> {
     }
 }
 
-/// Lays out book text into pages (the inner state of gdpc's `bookData`).
+/// Lays out book text into pages (the inner state of GDPC's `bookData`).
 struct BookWriter {
     characters_left: i64,
     lines_left: i64,
@@ -293,7 +293,7 @@ fn is_python_whitespace(c: char) -> bool {
 /// that starts with `\c` (backslash, `c`) is centered; one that starts with `\r` is
 /// right-aligned.
 ///
-/// Preserved quirks: gdpc's 100-page limit is never applied, and centered or right-aligned
+/// Preserved quirks: GDPC's 100-page limit is never applied, and centered or right-aligned
 /// lines lose their last character.
 ///
 /// # Errors
@@ -351,7 +351,7 @@ pub fn book_data(text: &str, options: &BookOptions<'_>) -> Result<String, Overfl
 // Block generating utilities
 // =================================================================================================
 
-/// How a sign is mounted (gdpc: the `wall` flag, which selects whether `facing` or `rotation` is
+/// How a sign is mounted (GDPC: the `wall` flag, which selects whether `facing` or `rotation` is
 /// used; the other one is ignored).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -403,7 +403,7 @@ pub fn lectern_block(facing: &str, book: Option<LecternBook<'_>>) -> Block {
 // Misc. utilities
 // =================================================================================================
 
-/// An inventory position outside the inventory (gdpc: `ValueError`).
+/// An inventory position outside the inventory (GDPC: `ValueError`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("{position} is not between (0, 0) and {inventory_size}!")]
 pub struct InventoryPositionError {
@@ -417,7 +417,7 @@ pub struct InventoryPositionError {
 ///
 /// # Errors
 ///
-/// Returns [`InventoryPositionError`] (gdpc: `ValueError`) if `position` is outside the
+/// Returns [`InventoryPositionError`] (GDPC: `ValueError`) if `position` is outside the
 /// inventory.
 pub fn position_to_inventory_index(
     position: IVec2,

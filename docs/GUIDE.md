@@ -1,7 +1,7 @@
-# Using gdrc
+# Using GDRC
 
-How to build settlements with gdrc, and how to do it efficiently. For measurements behind the
-speed advice, see [PERFORMANCE.md](PERFORMANCE.md). Coming from gdpc? Names map one to one
+How to build settlements with GDRC, and how to do it efficiently. For measurements behind the
+speed advice, see [PERFORMANCE.md](PERFORMANCE.md). Coming from GDPC? Names map one to one
 (`placeBlock` → `place_block`); [PORTING.md](../PORTING.md) lists every API and difference.
 
 The code below is compiled as doctests (`cargo test --doc`), so it matches the current API. It
@@ -18,9 +18,9 @@ game:
 /setbuildarea ~0 0 ~0 ~128 255 ~128
 ```
 
-Then depend on gdrc (`gdrc = { path = "..." }` or a git dependency) and `glam`, whose `IVec3`
-and friends gdrc uses for coordinates. Always build in release mode for real runs
-(`cargo run --release`): gdrc itself runs 9–60× slower in debug builds.
+Then depend on GDRC (`gdrc = { path = "..." }` or a git dependency) and `glam`, whose `IVec3`
+and friends GDRC uses for coordinates. Always build in release mode for real runs
+(`cargo run --release`): GDRC itself runs 9–60× slower in debug builds.
 
 ## A first build
 
@@ -57,7 +57,7 @@ Things worth knowing from the start:
   sent in batches of `buffer_limit` (default 1024) when the buffer fills, when you call
   `flush_buffer`, and when the editor is dropped.
 - **Call `flush_buffer()` at the end.** Dropping the editor flushes too, but can only log errors.
-- **`gdrc::Box` is the 3D box type** (gdpc's `Box`). Don't `use gdrc::Box` where you also need
+- **`gdrc::Box` is the 3D box type** (GDPC's `Box`). Don't `use gdrc::Box` where you also need
   `std::boxed::Box`; write `gdrc::Box` or `gdrc::vector_tools::Box` instead.
 - **Everything returns `Result`.** Coordinate arithmetic is checked: positions near `i32::MAX`
   give an `OverflowError` instead of wrapping. Server-side failures of individual blocks or
@@ -175,11 +175,11 @@ From cheapest to most flexible:
 several times with different transforms and ID substitutions.
 
 Placement is the slow part of most generators, and almost all of that time is the server's.
-gdrc's default flush (`FlushMethod::Auto`) sends large same-block boxes as `fill` commands and the
-rest as one structure file, 12–20× faster than gdpc's per-block request. Its trade-offs (no
+GDRC's default flush (`FlushMethod::Auto`) sends large same-block boxes as `fill` commands and the
+rest as one structure file, 12–20× faster than GDPC's per-block request. Its trade-offs (no
 per-block results; doors and beds need both halves placed; older interfaces fall back to
 per-block) are in [PERFORMANCE.md §1](PERFORMANCE.md#1-keep-the-default-bulk-flush-flushmethodauto).
-Set `flush_method: FlushMethod::Blocks` if you need gdpc's exact behavior.
+Set `flush_method: FlushMethod::Blocks` if you need GDPC's exact behavior.
 
 Block updates: `set_do_block_updates(false)` places blocks without updating neighbors (no sand
 falling, no water flowing) and makes bulk flushes faster still. `set_spawn_drops(true)` makes
@@ -241,7 +241,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `buffer_limit` | 1024 | 1024–4096 (bigger batches, fewer requests) |
 | `caching` | off | on when you read what you placed or use a world slice; off for place-only scripts |
 | `cache_limit` | 8192 | raise it if you re-read a large area |
-| `flush_method` | `Auto` | keep; `Blocks` for gdpc behavior |
+| `flush_method` | `Auto` | keep; `Blocks` for GDPC behavior |
 | `multithreading` | off | keep off against a single server (it serializes requests) |
 | `retries` | 4 | lower in tests to fail fast |
 | `timeout` | none | set one for unattended runs |
@@ -263,5 +263,5 @@ before it are flushed (so a command can rely on them). Command failures are logg
   half with `half=upper`).
 - Forgetting that heightmaps and `get_build_area` are global/absolute while placement is local.
 - Not seeing errors: install a logger, and call `flush_buffer()` yourself before the end.
-- `set_build_area` makes the area one block larger per axis than the box given (a gdpc quirk:
+- `set_build_area` makes the area one block larger per axis than the box given (a GDPC quirk:
   it sends the exclusive end as `/setbuildarea`'s inclusive one).

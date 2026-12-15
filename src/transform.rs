@@ -16,8 +16,8 @@ use crate::vector_tools::{
 ///
 /// Only the four quarter-turn rotations in the XZ-plane exist (see [`Rotation`]).
 ///
-/// Operators, each returning a `Result` (the translation can overflow): `a * b` composes (gdpc:
-/// `a @ b`), `t * vec` applies, and `!t` inverts (gdpc: `~t`). gdpc's `a @= b` is
+/// Operators, each returning a `Result` (the translation can overflow): `a * b` composes (GDPC:
+/// `a @ b`), `t * vec` applies, and `!t` inverts (GDPC: `~t`). GDPC's `a @= b` is
 /// [`push`](Self::push), which can fail, so there is no `*=`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Transform {
@@ -34,7 +34,7 @@ impl Default for Transform {
 }
 
 impl From<IVec3> for Transform {
-    /// Interprets a vector as a translation (gdpc: `toTransform`/`TransformLike`).
+    /// Interprets a vector as a translation (GDPC: `toTransform`/`TransformLike`).
     fn from(translation: IVec3) -> Self {
         Self::new(translation, Rotation::Zero, BVec3::FALSE)
     }
@@ -165,7 +165,7 @@ impl Transform {
         ))
     }
 
-    /// Adds the effect of `other` to this transform (gdpc: `self @= other`).
+    /// Adds the effect of `other` to this transform (GDPC: `self @= other`).
     ///
     /// # Errors
     ///
@@ -226,7 +226,7 @@ impl Transform {
 impl Mul<Self> for Transform {
     type Output = Result<Self, OverflowError>;
 
-    /// Composition (gdpc: `self @ other`).
+    /// Composition (GDPC: `self @ other`).
     fn mul(self, other: Self) -> Self::Output {
         self.compose(&other)
     }
@@ -235,7 +235,7 @@ impl Mul<Self> for Transform {
 impl Mul<IVec3> for Transform {
     type Output = Result<IVec3, OverflowError>;
 
-    /// Application (gdpc: `self * vec`).
+    /// Application (GDPC: `self * vec`).
     fn mul(self, vec: IVec3) -> Self::Output {
         self.apply(vec)
     }
@@ -244,7 +244,7 @@ impl Mul<IVec3> for Transform {
 impl Not for Transform {
     type Output = Result<Self, OverflowError>;
 
-    /// Inversion (gdpc: `~self`).
+    /// Inversion (GDPC: `~self`).
     fn not(self) -> Self::Output {
         self.inverted()
     }

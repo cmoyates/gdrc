@@ -1,12 +1,12 @@
 //! Lists of block IDs, biomes, colors and more (port of `gdpc.lookup`).
 //!
-//! **Deprecated upstream**: gdpc will remove this module because its block categories are
+//! **Deprecated upstream**: GDPC will remove this module because its block categories are
 //! maintained by hand for one Minecraft version. It is ported for completeness; consider
 //! [minecraft-data](https://github.com/PrismarineJS/minecraft-data) instead.
 //!
-//! The constants are generated from gdpc. Python sets become slices sorted in ascending order
+//! The constants are generated from GDPC. Python sets become slices sorted in ascending order
 //! (with `None` first in sets that contain it); dicts become slices of `(key, value)` pairs in
-//! gdpc's insertion order, except `BLOCK_TO_COLOR` and `CONTAINER_BLOCK_TO_INVENTORY_SIZE`,
+//! GDPC's insertion order, except `BLOCK_TO_COLOR` and `CONTAINER_BLOCK_TO_INVENTORY_SIZE`,
 //! which are sorted by key.
 
 use std::collections::BTreeSet;
@@ -17,7 +17,7 @@ mod data;
 
 pub use data::*;
 
-/// Extensions for [`variate`] (gdpc: `None`, a `str`, or an iterable of optional strings).
+/// Extensions for [`variate`] (GDPC: `None`, a `str`, or an iterable of optional strings).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Extensions<'a> {
@@ -30,7 +30,7 @@ pub enum Extensions<'a> {
     Many(&'a [Option<&'a str>]),
 }
 
-/// A `None` variation combined with a `None` extension in [`variate`] (gdpc: `TypeError`).
+/// A `None` variation combined with a `None` extension in [`variate`] (GDPC: `TypeError`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("sequence item 0: expected str instance, NoneType found")]
 pub struct VariateTypeError;
@@ -44,7 +44,7 @@ pub struct VariateTypeError;
 ///
 /// # Errors
 ///
-/// Returns [`VariateTypeError`] (gdpc: `TypeError`) if a `None` variation is combined with a
+/// Returns [`VariateTypeError`] (GDPC: `TypeError`) if a `None` variation is combined with a
 /// `None` extension.
 pub fn variate<'a>(
     variations: impl IntoIterator<Item = impl Into<Option<&'a str>>>,

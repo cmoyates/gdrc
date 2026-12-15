@@ -25,7 +25,7 @@ pub fn non_zero_sign<T: PartialOrd + Default + Copy>(x: T) -> i32 {
 /// Clamps `x` to the range [`minimum`, `maximum`].
 ///
 /// Unlike [`Ord::clamp`], this does not panic when `minimum > maximum`: `minimum` wins, as in
-/// gdpc.
+/// GDPC.
 pub fn clamp<T: PartialOrd>(x: T, minimum: T, maximum: T) -> T {
     let upper_bounded = if maximum < x { maximum } else { x };
     if minimum > upper_bounded {
@@ -201,7 +201,7 @@ pub fn read_file_bytes(file_path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
 /// Rotates `sequence` by `n` positions, with Python slice semantics: `sequence[n:] +
 /// sequence[:n]`.
 ///
-/// Like gdpc, `n` does not wrap around: if `|n| >= len`, the sequence is unchanged.
+/// Like GDPC, `n` does not wrap around: if `|n| >= len`, the sequence is unchanged.
 pub fn rotate_sequence<T>(sequence: &[T], n: isize) -> impl Iterator<Item = &T> {
     let split = python_slice_index(n, sequence.len());
     let (head, tail) = sequence.split_at_checked(split).unwrap_or((sequence, &[]));

@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
-description = "Rust port of gdpc, a framework for Minecraft procedural generation through the GDMC HTTP interface"
+description = "Rust port of GDPC, a framework for Minecraft procedural generation through the GDMC HTTP interface"
 repository = "https://github.com/cmoyates/gdrc"
 
 [dependencies]

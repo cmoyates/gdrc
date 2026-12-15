@@ -1,8 +1,8 @@
-//! Port of gdpc `geometry`: placing geometric shapes of blocks with an [`Editor`].
+//! Port of GDPC `geometry`: placing geometric shapes of blocks with an [`Editor`].
 //!
 //! Each function has a counterpart in [`vector_tools`](crate::vector_tools) that only returns the
-//! shape's points. Positions are local to the editor's transform. Where gdpc transforms only a
-//! shape's corners and builds the shape in global space, so does gdrc. Placement failures reported
+//! shape's points. Positions are local to the editor's transform. Where GDPC transforms only a
+//! shape's corners and builds the shape in global space, so does GDRC. Placement failures reported
 //! by the server are logged by the editor, not returned.
 //!
 //! `block` arguments take a [`Block`] or a palette (see [`BlockOrPalette`]); `replace` restricts
@@ -117,7 +117,7 @@ pub fn place_cuboid_wireframe<'b>(
 }
 
 /// Places `bounds` filled with blocks. Does nothing if a size component is 0; a negative size
-/// places the box between `offset` and `end - 1` (gdpc quirk).
+/// places the box between `offset` and `end - 1` (GDPC quirk).
 ///
 /// # Errors
 ///
@@ -351,7 +351,7 @@ pub fn place_line_sequence<'b>(
         .map(drop)
 }
 
-/// Places a cylinder; see [`cylinder`] for the shape. gdpc's `diameters: int` form is
+/// Places a cylinder; see [`cylinder`] for the shape. GDPC's `diameters: int` form is
 /// `IVec2::splat(diameter)`.
 ///
 /// # Errors

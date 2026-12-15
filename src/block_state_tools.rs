@@ -1,8 +1,8 @@
 //! Utilities for orientation-related block states (port of `gdpc.block_state_tools`).
 //!
-//! Block states stay strings, as in gdpc. Lookups that gdpc does with a dict (and that raise
+//! Block states stay strings, as in GDPC. Lookups that GDPC does with a dict (and that raise
 //! `KeyError`/`ValueError` on unknown input) return `Option`. Transform functions pass strings
-//! they don't recognize through unchanged, like gdpc.
+//! they don't recognize through unchanged, like GDPC.
 
 use glam::{BVec3, IVec3};
 
@@ -41,7 +41,7 @@ pub fn facing_to_rotation(facing: &str) -> Option<&'static str> {
 
 /// Converts `rotation` to the nearest corresponding "facing" block state string.
 ///
-/// Like gdpc, only the exact strings `"0"`..`"15"` are recognized.
+/// Like GDPC, only the exact strings `"0"`..`"15"` are recognized.
 #[must_use]
 pub fn rotation_to_facing(rotation: &str) -> Option<&'static str> {
     match rotation {
@@ -222,13 +222,13 @@ pub fn invert_facing(facing: &str) -> Option<&'static str> {
     }
 }
 
-/// A "rotation" block state that Python's `int()` cannot parse (gdpc: `ValueError`).
+/// A "rotation" block state that Python's `int()` cannot parse (GDPC: `ValueError`).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error("invalid literal for int() with base 10: {0:?}")]
 pub struct InvalidRotationStateError(pub String);
 
 /// Parses a "rotation" block state like Python's `int()` (surrounding whitespace and a sign are
-/// allowed). Not reduced: an unflipped value keeps its text (gdpc quirk).
+/// allowed). Not reduced: an unflipped value keeps its text (GDPC quirk).
 fn parse_rotation_state(value: &str) -> Result<i64, InvalidRotationStateError> {
     value
         .trim()
@@ -239,7 +239,7 @@ fn parse_rotation_state(value: &str) -> Result<i64, InvalidRotationStateError> {
 /// Returns the rotated "rotation" block state string.
 ///
 /// `block_state_rotation` is a value of the "rotation" block state (as used by e.g. signs);
-/// `rotation` is a gdpc transformation rotation (quarter turns).
+/// `rotation` is a GDPC transformation rotation (quarter turns).
 ///
 /// # Errors
 ///
@@ -260,7 +260,7 @@ pub fn rotate_rotation(
 ///
 /// Returns [`InvalidRotationStateError`] if `rotation` is not an integer.
 pub fn flip_rotation(rotation: &str, flip: BVec3) -> Result<String, InvalidRotationStateError> {
-    // Like gdpc, the value is reduced modulo 16 only when flipped. Reducing it before the
+    // Like GDPC, the value is reduced modulo 16 only when flipped. Reducing it before the
     // subtraction gives the same result and keeps it in 0..16, so nothing can saturate.
     let mut value = parse_rotation_state(rotation)?;
     if flip.x {

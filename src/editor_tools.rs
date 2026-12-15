@@ -1,4 +1,4 @@
-//! Port of gdpc `editor_tools`: Minecraft utilities that need an [`Editor`].
+//! Port of GDPC `editor_tools`: Minecraft utilities that need an [`Editor`].
 
 use std::collections::HashSet;
 
@@ -22,7 +22,7 @@ pub enum EditorToolsError {
     /// An editor operation failed.
     #[error(transparent)]
     Editor(#[from] EditorError),
-    /// The block at `position` is not a known container block (gdpc: `ValueError`).
+    /// The block at `position` is not a known container block (GDPC: `ValueError`).
     #[error(
         "The block at ({}, {}, {}) is \"{block_id}\", which is not a known container block.",
         position.x,
@@ -35,7 +35,7 @@ pub enum EditorToolsError {
         /// The ID of the block found there.
         block_id: String,
     },
-    /// An item position is outside the container's inventory (gdpc: `ValueError`).
+    /// An item position is outside the container's inventory (GDPC: `ValueError`).
     #[error(transparent)]
     InventoryPosition(#[from] InventoryPositionError),
 }
@@ -52,7 +52,7 @@ impl From<OverflowError> for EditorToolsError {
     }
 }
 
-/// Container block IDs and their inventory sizes (gdpc: `_CONTAINER_BLOCK_ID_TO_INVENTORY_SIZE`).
+/// Container block IDs and their inventory sizes (GDPC: `_CONTAINER_BLOCK_ID_TO_INVENTORY_SIZE`).
 const CONTAINER_INVENTORY_SIZES: [(&str, IVec2); 28] = [
     ("minecraft:chest", IVec2::new(9, 3)),
     ("minecraft:ender_chest", IVec2::new(9, 3)),
@@ -117,7 +117,7 @@ pub fn center_build_area_on_player(
 /// Returns the positions connected to `origin` (including it) inside `bounding_box` whose blocks
 /// have one of `search_block_ids`, in local coordinates. Turning on caching is recommended.
 ///
-/// `depth` is ignored (gdpc quirk: it is decremented but never checked).
+/// `depth` is ignored (GDPC quirk: it is decremented but never checked).
 ///
 /// # Errors
 ///
@@ -183,7 +183,7 @@ pub fn place_lectern(
         .map(drop)
 }
 
-/// A block that is not a known container block (gdpc: `ValueError` in `placeContainerBlock`).
+/// A block that is not a known container block (GDPC: `ValueError` in `placeContainerBlock`).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[non_exhaustive]
 pub enum ContainerBlockError {
@@ -243,10 +243,10 @@ impl<'a> TryFrom<&'a Block> for ContainerBlock<'a> {
 }
 
 /// Places container `block` (default: `minecraft:chest`) with `items`, as
-/// `(inventory position, item ID, amount)` (gdpc's default amount is 1).
+/// `(inventory position, item ID, amount)` (GDPC's default amount is 1).
 ///
 /// The items are set with commands that are deferred until the next buffer flush when buffering
-/// is on. If `replace` is false, only places where a block with the same ID already is (gdpc
+/// is on. If `replace` is false, only places where a block with the same ID already is (GDPC
 /// quirk).
 ///
 /// # Errors
@@ -286,7 +286,7 @@ pub fn place_container_block(
 /// # Errors
 ///
 /// Returns [`EditorToolsError::NotAContainer`] if the block there is not a known container
-/// block (gdpc: `ValueError`), [`EditorToolsError::InventoryPosition`] if `item_position` is out
+/// block (GDPC: `ValueError`), [`EditorToolsError::InventoryPosition`] if `item_position` is out
 /// of range for the container, or an error if an editor operation fails.
 pub fn set_container_item(
     editor: &mut Editor,

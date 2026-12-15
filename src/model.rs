@@ -1,4 +1,4 @@
-//! Port of gdpc `model`: [`Model`], a 3D model of blocks kept in memory so it can be built under
+//! Port of GDPC `model`: [`Model`], a 3D model of blocks kept in memory so it can be built under
 //! different transforms.
 
 use std::collections::HashMap;
@@ -16,7 +16,7 @@ use crate::vector_tools::Box;
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum ModelError {
-    /// The number of blocks does not match the size (gdpc: `ValueError`).
+    /// The number of blocks does not match the size (GDPC: `ValueError`).
     #[error("The number of blocks should be equal to size[0] * size[1] * size[2]")]
     BlockCountMismatch {
         /// `size.x * size.y * size.z`.
@@ -24,7 +24,7 @@ pub enum ModelError {
         /// The number of blocks given.
         actual: usize,
     },
-    /// A position's flat index is out of range (gdpc: `IndexError`).
+    /// A position's flat index is out of range (GDPC: `IndexError`).
     #[error("list index out of range")]
     IndexOutOfRange(IVec3),
     /// An index computation overflowed.
@@ -46,7 +46,7 @@ pub struct Model {
 impl Model {
     /// Creates a model of `size`, filled with `blocks` or with `None`.
     ///
-    /// A size with a negative component gives an empty model (gdpc quirk).
+    /// A size with a negative component gives an empty model (GDPC quirk).
     ///
     /// # Errors
     ///
@@ -83,7 +83,7 @@ impl Model {
         &self.blocks
     }
 
-    /// Mutable access to the blocks (gdpc's `blocks` returns a list sharing the block objects:
+    /// Mutable access to the blocks (GDPC's `blocks` returns a list sharing the block objects:
     /// blocks can change, the size cannot).
     pub fn blocks_mut(&mut self) -> &mut [Option<Block>] {
         &mut self.blocks
@@ -108,7 +108,7 @@ impl Model {
 
     /// The block at `position`.
     ///
-    /// Positions outside the size but inside the flat range alias other positions (gdpc quirk).
+    /// Positions outside the size but inside the flat range alias other positions (GDPC quirk).
     ///
     /// # Errors
     ///

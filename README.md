@@ -25,6 +25,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+## Installing
+
+```toml
+[dependencies]
+gdrc = { git = "https://github.com/cmoyates/gdrc" }
+glam = "0.34"
+```
+
 ## Documentation
 
 - [docs/GUIDE.md](docs/GUIDE.md): how to use the library, and use it well.
@@ -39,4 +47,5 @@ and benchmarks.
 
 ## License
 
-The port follows gdpc's MIT license; see [LICENSE-GDPC](LICENSE-GDPC).
+MIT; see [LICENSE](LICENSE). gdrc is a port of gdpc, whose MIT license and copyright notices
+are kept in [LICENSE-GDPC](LICENSE-GDPC).

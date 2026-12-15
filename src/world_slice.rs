@@ -10,9 +10,10 @@ use ndarray::Array2;
 use thiserror::Error;
 
 use crate::block::Block;
+use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::interface::{Client, InterfaceError};
 use crate::nbt::{Compound, NbtError, NbtFile, Tag};
-use crate::vector_tools::{Box, Rect, add_y, loop_2d, loop_3d, python_mod, true_mod_2d};
+use crate::vector_tools::{Box, Rect, add_y, loop_2d, loop_3d};
 
 /// The heightmaps loaded when no types are given.
 pub const DEFAULT_HEIGHTMAP_TYPES: [&str; 4] = [
@@ -22,7 +23,7 @@ pub const DEFAULT_HEIGHTMAP_TYPES: [&str; 4] = [
     "WORLD_SURFACE",
 ];
 
-/// An error loading a [`WorldSlice`].
+/// An error loading or reading a [`WorldSlice`].
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum WorldSliceError {
@@ -32,10 +33,16 @@ pub enum WorldSliceError {
     /// The chunk data is not valid NBT.
     #[error(transparent)]
     Nbt(#[from] NbtError),
-    /// The NBT does not have the expected chunk structure (in gdpc, a `KeyError`, `IndexError`
-    /// or `ValueError`).
+    /// The NBT does not have the expected chunk structure, or is corrupt (in gdpc, a `KeyError`,
+    /// `IndexError` or `ValueError`).
     #[error("invalid chunk data: {0}")]
     InvalidChunkData(String),
+    /// The requested rect has a negative size.
+    #[error("rect size must not be negative: {0}")]
+    NegativeRectSize(Rect),
+    /// A coordinate computation overflowed.
+    #[error(transparent)]
+    Overflow(#[from] OverflowError),
 }
 
 fn invalid(message: impl Into<String>) -> WorldSliceError {
@@ -46,7 +53,7 @@ fn invalid(message: impl Into<String>) -> WorldSliceError {
 /// longs).
 #[derive(Debug, Clone)]
 struct BitArray {
-    bits_per_entry: usize,
+    bits_per_entry: u32,
     entries_per_long: usize,
     longs: Vec<i64>,
 }
@@ -57,7 +64,10 @@ impl BitArray {
         logical_size: usize,
         longs: &[i64],
     ) -> Result<Self, WorldSliceError> {
-        let entries_per_long = 64 / bits_per_entry;
+        let entries_per_long = 64_usize
+            .checked_div(bits_per_entry)
+            .filter(|&entries| entries > 0)
+            .ok_or_else(|| invalid(format!("invalid bits per entry: {bits_per_entry}")))?;
         let expected = logical_size.div_ceil(entries_per_long);
         if longs.len() != expected {
             return Err(invalid(format!(
@@ -66,27 +76,37 @@ impl BitArray {
             )));
         }
         Ok(Self {
-            bits_per_entry,
+            bits_per_entry: u32::try_from(bits_per_entry).or_overflow()?,
             entries_per_long,
             longs: longs.to_vec(),
         })
     }
 
-    fn get(&self, index: usize) -> usize {
+    fn get(&self, index: usize) -> Result<usize, OverflowError> {
         // An empty array belongs to a palette with a single value.
-        let Some(&long) = self.longs.get(index / self.entries_per_long) else {
-            return 0;
+        let long_index = index.checked_div(self.entries_per_long).or_overflow()?;
+        let Some(&long) = self.longs.get(long_index) else {
+            return Ok(0);
         };
-        let shift = (index % self.entries_per_long) * self.bits_per_entry;
-        let mask = (1_u64 << self.bits_per_entry) - 1;
-        let value = (u64::from_ne_bytes(long.to_ne_bytes()) >> shift) & mask;
-        usize::try_from(value).unwrap_or(usize::MAX)
+        let in_long = index.checked_rem(self.entries_per_long).or_overflow()?;
+        let shift = u32::try_from(in_long)?.try_mul(self.bits_per_entry)?;
+        // `bits_per_entry` is at most 64; a 64-bit mask is all ones.
+        let mask = 1_u64
+            .checked_shl(self.bits_per_entry)
+            .map_or(u64::MAX, |bit| bit.wrapping_sub(1));
+        let value = u64::from_ne_bytes(long.to_ne_bytes())
+            .checked_shr(shift)
+            .or_overflow()?
+            & mask;
+        Ok(usize::try_from(value)?)
     }
 }
 
 /// `ceil(log2(n))` for `n >= 1`.
 fn ceil_log2(n: usize) -> usize {
-    usize::try_from(usize::BITS - (n - 1).leading_zeros()).unwrap_or(0)
+    // Exact for `n >= 1`: `n - 1` does not underflow, and `leading_zeros` is at most `BITS`.
+    let bits = usize::BITS.saturating_sub(n.saturating_sub(1).leading_zeros());
+    usize::try_from(bits).unwrap_or(0)
 }
 
 /// A 16x16x16 chunk section.
@@ -99,27 +119,28 @@ struct ChunkSection {
 }
 
 impl ChunkSection {
-    /// # Panics
-    ///
-    /// Panics if the chunk data is corrupt (a palette index out of range).
-    fn block_state_tag(&self, index: usize) -> Option<&Compound> {
-        let palette_index = self.block_states.as_ref().map_or(0, |bits| bits.get(index));
-        self.block_palette
+    fn block_state_tag(&self, index: usize) -> Result<Option<&Compound>, WorldSliceError> {
+        let palette_index = match &self.block_states {
+            Some(bits) => bits.get(index)?,
+            None => 0,
+        };
+        let tag = self
+            .block_palette
             .get(palette_index)
-            .unwrap_or_else(|| panic!("block palette index {palette_index} out of range"))
-            .as_compound()
+            .ok_or_else(|| invalid(format!("block palette index {palette_index} out of range")))?;
+        Ok(tag.as_compound())
     }
 
-    /// # Panics
-    ///
-    /// Panics if the chunk data is corrupt (a palette index out of range).
-    fn biome(&self, index: usize) -> String {
-        let palette_index = self.biomes.as_ref().map_or(0, |bits| bits.get(index));
+    fn biome(&self, index: usize) -> Result<String, WorldSliceError> {
+        let palette_index = match &self.biomes {
+            Some(bits) => bits.get(index)?,
+            None => 0,
+        };
         let tag = self
             .biome_palette
             .get(palette_index)
-            .unwrap_or_else(|| panic!("biome palette index {palette_index} out of range"));
-        tag.as_str().unwrap_or_default().to_owned()
+            .ok_or_else(|| invalid(format!("biome palette index {palette_index} out of range")))?;
+        Ok(tag.as_str().unwrap_or_default().to_owned())
     }
 }
 
@@ -139,6 +160,7 @@ pub struct WorldSlice {
     block_entities: HashMap<IVec3, Compound>,
     y_begin: i32,
     y_size: i32,
+    y_end: i32,
 }
 
 impl fmt::Display for WorldSlice {
@@ -148,10 +170,38 @@ impl fmt::Display for WorldSlice {
     }
 }
 
+/// The chunk containing block coordinate `v` (gdpc: `v >> 4`).
+const fn chunk_of(v: i32) -> i32 {
+    v.div_euclid(16)
+}
+
 /// The chunks that `rect` overlaps.
-fn chunk_rect_of(rect: Rect) -> Rect {
-    let offset = rect.offset >> 4;
-    Rect::new(offset, (rect.last() >> 4) - offset + 1)
+fn chunk_rect_of(rect: Rect) -> Result<Rect, OverflowError> {
+    let last = rect.last()?;
+    let offset = IVec2::new(chunk_of(rect.offset.x), chunk_of(rect.offset.y));
+    let last_chunk = IVec2::new(chunk_of(last.x), chunk_of(last.y));
+    Ok(Rect::new(
+        offset,
+        last_chunk.try_sub(offset)?.try_add(IVec2::ONE)?,
+    ))
+}
+
+/// The index of `position` in its 16x16x16 chunk section: y, then z, then x.
+fn section_index(position: IVec3) -> Result<usize, OverflowError> {
+    let local = |v: i32| usize::try_from(v.rem_euclid(16)).or_overflow();
+    local(position.y)?
+        .try_mul(256)?
+        .try_add(local(position.z)?.try_mul(16)?)?
+        .try_add(local(position.x)?)
+}
+
+/// The index of the 4x4x4 biome group at `group` (each component in `0..4`): y, then z, then x.
+fn biome_group_index(group: IVec3) -> Result<usize, OverflowError> {
+    let component = |v: i32| usize::try_from(v).or_overflow();
+    component(group.y)?
+        .try_mul(16)?
+        .try_add(component(group.z)?.try_mul(4)?)?
+        .try_add(component(group.x)?)
 }
 
 impl WorldSlice {
@@ -161,18 +211,15 @@ impl WorldSlice {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request fails or the chunk data is malformed.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `rect` has a negative size.
+    /// Returns an error if the request fails, the chunk data is malformed, or `rect` has a
+    /// negative size.
     pub fn new(
         client: &Client,
         rect: Rect,
         dimension: Option<&str>,
         heightmap_types: Option<&[&str]>,
     ) -> Result<Self, WorldSliceError> {
-        let chunk_rect = chunk_rect_of(rect);
+        let chunk_rect = chunk_rect_of(rect)?;
         let bytes = client.get_chunks_bytes(chunk_rect.offset, Some(chunk_rect.size), dimension)?;
         Self::from_nbt(rect, NbtFile::from_bytes(&bytes)?, heightmap_types)
     }
@@ -183,18 +230,14 @@ impl WorldSlice {
     ///
     /// # Errors
     ///
-    /// Returns an error if the chunk data is malformed.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `rect` has a negative size.
+    /// Returns an error if the chunk data is malformed or `rect` has a negative size.
     pub fn from_nbt(
         rect: Rect,
         nbt: NbtFile,
         heightmap_types: Option<&[&str]>,
     ) -> Result<Self, WorldSliceError> {
         let heightmap_types = heightmap_types.unwrap_or(&DEFAULT_HEIGHTMAP_TYPES);
-        let chunk_rect = chunk_rect_of(rect);
+        let chunk_rect = chunk_rect_of(rect)?;
         let chunks = nbt
             .root
             .get("Chunks")
@@ -205,18 +248,19 @@ impl WorldSlice {
             .first()
             .and_then(Tag::as_compound)
             .ok_or_else(|| invalid("no chunks"))?;
-        let y_begin = 16 * int_tag(first_chunk, "yPos")?;
+        let y_begin = int_tag(first_chunk, "yPos")?.try_mul(16)?;
         let section_count = list_tag(first_chunk, "sections")?.items.len();
-        let y_size = 16 * i32::try_from(section_count).map_err(|_| invalid("too many sections"))?;
+        let y_size = i32::try_from(section_count)
+            .map_err(|_| invalid("too many sections"))?
+            .try_mul(16)?;
+        let y_end = y_begin.try_add(y_size)?;
 
-        let size = |n: i32| usize::try_from(n).expect("rect size must not be negative");
+        let size = |n: i32| usize::try_from(n).map_err(|_| WorldSliceError::NegativeRectSize(rect));
+        let shape = (size(rect.size.x)?, size(rect.size.y)?);
         let mut heightmaps: Vec<(String, Array2<i32>)> = Vec::new();
         for &name in heightmap_types {
             if !heightmaps.iter().any(|(existing, _)| existing == name) {
-                heightmaps.push((
-                    name.to_owned(),
-                    Array2::zeros((size(rect.size.x), size(rect.size.y))),
-                ));
+                heightmaps.push((name.to_owned(), Array2::zeros(shape)));
             }
         }
 
@@ -228,16 +272,20 @@ impl WorldSlice {
             block_entities: HashMap::new(),
             y_begin,
             y_size,
+            y_end,
             nbt: NbtFile {
                 name: String::new(),
                 root: Compound::new(),
             },
         };
-        let in_chunk_rect_offset = true_mod_2d(rect.offset, 16);
+        let in_chunk_rect_offset =
+            IVec2::new(rect.offset.x.rem_euclid(16), rect.offset.y.rem_euclid(16));
         for chunk_position in loop_2d(IVec2::ZERO, chunk_rect.size) {
-            let chunk_index =
-                usize::try_from(chunk_position.x + chunk_position.y * chunk_rect.size.x)
-                    .map_err(|_| invalid("negative chunk index"))?;
+            let flat = chunk_position
+                .y
+                .try_mul(chunk_rect.size.x)?
+                .try_add(chunk_position.x)?;
+            let chunk_index = usize::try_from(flat).map_err(|_| invalid("negative chunk index"))?;
             let chunk = chunks
                 .items
                 .get(chunk_index)
@@ -261,6 +309,9 @@ impl WorldSlice {
         let heightmaps_tag = compound_tag(chunk, "Heightmaps")?;
         // gdpc uses ceil(log2(ySize)); Minecraft uses ceil(log2(ySize + 1)).
         let bits = ceil_log2(usize::try_from(self.y_size).unwrap_or(0)).max(1);
+        let chunk_origin = chunk_position
+            .try_mul(IVec2::splat(16))?
+            .try_sub(in_chunk_rect_offset)?;
         for &name in heightmap_types {
             let raw = heightmaps_tag
                 .get(name)
@@ -272,7 +323,7 @@ impl WorldSlice {
                 continue;
             };
             for in_chunk in loop_2d(IVec2::ZERO, IVec2::splat(16)) {
-                let position = -in_chunk_rect_offset + chunk_position * 16 + in_chunk;
+                let position = chunk_origin.try_add(in_chunk)?;
                 // numpy indexing: negative indices wrap, others out of range are skipped.
                 let (Some(x), Some(z)) = (
                     numpy_index(position.x, heightmap.nrows()),
@@ -280,9 +331,11 @@ impl WorldSlice {
                 ) else {
                     continue;
                 };
-                let index = usize::try_from(in_chunk.y * 16 + in_chunk.x).unwrap_or(0);
-                let value = i32::try_from(bit_array.get(index)).unwrap_or(i32::MAX);
-                heightmap[[x, z]] = value + y_begin;
+                let index = usize::try_from(in_chunk.y.try_mul(16)?.try_add(in_chunk.x)?)?;
+                let value = i32::try_from(bit_array.get(index)?)?;
+                if let Some(cell) = heightmap.get_mut([x, z]) {
+                    *cell = value.try_add(y_begin)?;
+                }
             }
         }
         Ok(())
@@ -375,7 +428,7 @@ impl WorldSlice {
     /// The maximum block y coordinate (exclusive): the build height plus one.
     #[must_use]
     pub const fn y_end(&self) -> i32 {
-        self.y_begin + self.y_size
+        self.y_end
     }
 
     /// The number of blocks along y.
@@ -386,7 +439,7 @@ impl WorldSlice {
 
     /// The box of block coordinates this slice covers (gdpc: `box`).
     #[must_use]
-    pub fn bounding_box(&self) -> Box {
+    pub const fn bounding_box(&self) -> Box {
         self.rect.to_box(self.y_begin, self.y_size)
     }
 
@@ -414,160 +467,194 @@ impl WorldSlice {
 
     /// The local position of the chunk section that contains the global `block_position`
     /// (with the section's absolute y index).
-    #[must_use]
-    pub fn get_chunk_section_position_global(&self, block_position: IVec3) -> IVec3 {
-        (block_position >> 4) - add_y(self.chunk_rect.offset, 0)
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn get_chunk_section_position_global(
+        &self,
+        block_position: IVec3,
+    ) -> Result<IVec3, OverflowError> {
+        let section = IVec3::new(
+            chunk_of(block_position.x),
+            chunk_of(block_position.y),
+            chunk_of(block_position.z),
+        );
+        section.try_sub(add_y(self.chunk_rect.offset, 0))
     }
 
     /// The local position of the chunk section that contains the local `block_position`.
-    #[must_use]
-    pub fn get_chunk_section_position(&self, block_position: IVec3) -> IVec3 {
-        self.get_chunk_section_position_global(self.to_global(block_position))
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn get_chunk_section_position(
+        &self,
+        block_position: IVec3,
+    ) -> Result<IVec3, OverflowError> {
+        self.get_chunk_section_position_global(self.to_global(block_position)?)
     }
 
-    fn to_global(&self, position: IVec3) -> IVec3 {
-        position + add_y(self.rect.offset, 0)
+    fn to_global(&self, position: IVec3) -> Result<IVec3, OverflowError> {
+        position.try_add(add_y(self.rect.offset, 0))
     }
 
-    fn chunk_section_global(&self, block_position: IVec3) -> Option<&ChunkSection> {
-        self.sections
-            .get(&self.get_chunk_section_position_global(block_position))
+    fn chunk_section_global(
+        &self,
+        block_position: IVec3,
+    ) -> Result<Option<&ChunkSection>, OverflowError> {
+        Ok(self
+            .sections
+            .get(&self.get_chunk_section_position_global(block_position)?))
     }
 
     /// The block state compound tag at global `position`, or `None` if it is not loaded.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the chunk data is corrupt (a palette index out of range).
-    #[must_use]
-    pub fn get_block_state_tag_global(&self, position: IVec3) -> Option<&Compound> {
-        let section = self.chunk_section_global(position)?;
-        let index = python_mod(position.y, 16) * 256
-            + python_mod(position.z, 16) * 16
-            + python_mod(position.x, 16);
-        section.block_state_tag(usize::try_from(index).unwrap_or(0))
+    /// Returns an error if the chunk data is corrupt (a palette index out of range).
+    pub fn get_block_state_tag_global(
+        &self,
+        position: IVec3,
+    ) -> Result<Option<&Compound>, WorldSliceError> {
+        let Some(section) = self.chunk_section_global(position)? else {
+            return Ok(None);
+        };
+        section.block_state_tag(section_index(position)?)
     }
 
     /// The block state compound tag at local `position`, or `None` if it is not loaded.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the chunk data is corrupt (a palette index out of range).
-    #[must_use]
-    pub fn get_block_state_tag(&self, position: IVec3) -> Option<&Compound> {
-        self.get_block_state_tag_global(self.to_global(position))
+    /// See [`get_block_state_tag_global`](Self::get_block_state_tag_global).
+    pub fn get_block_state_tag(
+        &self,
+        position: IVec3,
+    ) -> Result<Option<&Compound>, WorldSliceError> {
+        self.get_block_state_tag_global(self.to_global(position)?)
     }
 
     /// The block at global `position`, or `minecraft:void_air` if it is not loaded.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the chunk data is corrupt (a palette index out of range, or a palette entry
-    /// without a `Name`).
-    #[must_use]
-    pub fn get_block_global(&self, position: IVec3) -> Block {
-        let Some(state) = self.get_block_state_tag_global(position) else {
-            return Block::new("minecraft:void_air");
+    /// Returns an error if the chunk data is corrupt (a palette index out of range, or a palette
+    /// entry without a `Name`).
+    pub fn get_block_global(&self, position: IVec3) -> Result<Block, WorldSliceError> {
+        let Some(state) = self.get_block_state_tag_global(position)? else {
+            return Ok(Block::new("minecraft:void_air"));
         };
         Block::from_block_state_tag(state, self.block_entities.get(&position))
-            .expect("block palette entry without a Name")
+            .ok_or_else(|| invalid("block palette entry without a Name"))
     }
 
     /// The block at local `position`, or `minecraft:void_air` if it is not loaded.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the chunk data is corrupt.
-    #[must_use]
-    pub fn get_block(&self, position: IVec3) -> Block {
-        self.get_block_global(self.to_global(position))
+    /// See [`get_block_global`](Self::get_block_global).
+    pub fn get_block(&self, position: IVec3) -> Result<Block, WorldSliceError> {
+        self.get_block_global(self.to_global(position)?)
     }
 
     /// The biome ID at global `position`, or `""` if it is not loaded.
     ///
     /// Minecraft stores biomes per 4x4x4 group; this returns the biome of `position`'s group.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the chunk data is corrupt (a palette index out of range).
-    #[must_use]
-    pub fn get_biome_global(&self, position: IVec3) -> String {
-        let Some(section) = self.chunk_section_global(position) else {
-            return String::new();
+    /// Returns an error if the chunk data is corrupt (a palette index out of range).
+    pub fn get_biome_global(&self, position: IVec3) -> Result<String, WorldSliceError> {
+        let Some(section) = self.chunk_section_global(position)? else {
+            return Ok(String::new());
         };
-        let group = |v: i32| python_mod(v, 16) >> 2;
-        let index = (group(position.y) << 4) | (group(position.z) << 2) | group(position.x);
-        section.biome(usize::try_from(index).unwrap_or(0))
+        let group = |v: i32| v.rem_euclid(16).div_euclid(4);
+        let index = biome_group_index(IVec3::new(
+            group(position.x),
+            group(position.y),
+            group(position.z),
+        ))?;
+        section.biome(index)
     }
 
     /// The biome ID at local `position`, or `""` if it is not loaded.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the chunk data is corrupt.
-    #[must_use]
-    pub fn get_biome(&self, position: IVec3) -> String {
-        self.get_biome_global(self.to_global(position))
+    /// See [`get_biome_global`](Self::get_biome_global).
+    pub fn get_biome(&self, position: IVec3) -> Result<String, WorldSliceError> {
+        self.get_biome_global(self.to_global(position)?)
     }
 
     /// The biomes in the chunk section containing global `position`, with the number of 4x4x4
     /// groups of each, in the order they are first found; `None` if it is not loaded.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the chunk data is corrupt.
-    #[must_use]
+    /// Returns an error if the chunk data is corrupt.
     pub fn get_biome_counts_in_chunk_global(
         &self,
         position: IVec3,
-    ) -> Option<Vec<(String, usize)>> {
-        let section = self.chunk_section_global(position)?;
+    ) -> Result<Option<Vec<(String, usize)>>, WorldSliceError> {
+        let Some(section) = self.chunk_section_global(position)? else {
+            return Ok(None);
+        };
         let mut counts: Vec<(String, usize)> = Vec::new();
         for group in loop_3d(IVec3::ZERO, IVec3::splat(4)) {
-            let index = (group.y << 4) | (group.z << 2) | group.x;
-            let biome = section.biome(usize::try_from(index).unwrap_or(0));
+            let biome = section.biome(biome_group_index(group)?)?;
             match counts.iter_mut().find(|(b, _)| *b == biome) {
-                Some((_, count)) => *count += 1,
+                Some((_, count)) => *count = count.try_add(1)?,
                 None => counts.push((biome, 1)),
             }
         }
-        Some(counts)
+        Ok(Some(counts))
     }
 
     /// The biome counts in the chunk section containing local `position`.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the chunk data is corrupt.
-    #[must_use]
-    pub fn get_biome_counts_in_chunk(&self, position: IVec3) -> Option<Vec<(String, usize)>> {
-        self.get_biome_counts_in_chunk_global(self.to_global(position))
+    /// See [`get_biome_counts_in_chunk_global`](Self::get_biome_counts_in_chunk_global).
+    pub fn get_biome_counts_in_chunk(
+        &self,
+        position: IVec3,
+    ) -> Result<Option<Vec<(String, usize)>>, WorldSliceError> {
+        self.get_biome_counts_in_chunk_global(self.to_global(position)?)
     }
 
     /// The most common biome in the chunk section containing global `position` (the first one
     /// found on a tie), or `None` if it is not loaded.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the chunk data is corrupt.
-    #[must_use]
-    pub fn get_primary_biome_in_chunk_global(&self, position: IVec3) -> Option<String> {
-        let counts = self.get_biome_counts_in_chunk_global(position)?;
-        let max = counts.iter().map(|(_, count)| *count).max()?;
-        counts
+    /// Returns an error if the chunk data is corrupt.
+    pub fn get_primary_biome_in_chunk_global(
+        &self,
+        position: IVec3,
+    ) -> Result<Option<String>, WorldSliceError> {
+        let Some(counts) = self.get_biome_counts_in_chunk_global(position)? else {
+            return Ok(None);
+        };
+        let Some(max) = counts.iter().map(|(_, count)| *count).max() else {
+            return Ok(None);
+        };
+        Ok(counts
             .into_iter()
             .find(|(_, count)| *count == max)
-            .map(|(biome, _)| biome)
+            .map(|(biome, _)| biome))
     }
 
     /// The most common biome in the chunk section containing local `position`.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if the chunk data is corrupt.
-    #[must_use]
-    pub fn get_primary_biome_in_chunk(&self, position: IVec3) -> Option<String> {
-        self.get_primary_biome_in_chunk_global(self.to_global(position))
+    /// See [`get_primary_biome_in_chunk_global`](Self::get_primary_biome_in_chunk_global).
+    pub fn get_primary_biome_in_chunk(
+        &self,
+        position: IVec3,
+    ) -> Result<Option<String>, WorldSliceError> {
+        self.get_primary_biome_in_chunk_global(self.to_global(position)?)
     }
 }
 
@@ -575,7 +662,11 @@ impl WorldSlice {
 pub(crate) fn numpy_index(index: i32, len: usize) -> Option<usize> {
     let len = i64::try_from(len).ok()?;
     let index = i64::from(index);
-    let index = if index < 0 { index + len } else { index };
+    let index = if index < 0 {
+        index.checked_add(len)?
+    } else {
+        index
+    };
     if (0..len).contains(&index) {
         usize::try_from(index).ok()
     } else {

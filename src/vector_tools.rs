@@ -2,16 +2,21 @@
 //! (port of `gdpc.vector_tools`).
 //!
 //! gdpc's `Vec2iLike`/`Vec3iLike` parameters become [`IVec2`]/[`IVec3`]; convert arrays with
-//! `IVec3::from([x, y, z])`. Functions that gdpc documents as raising `ValueError` or
-//! `IndexError` on invalid arguments panic here. Shapes that gdpc builds in a `set` are returned
-//! sorted (by x, then y, then z).
+//! `IVec3::from([x, y, z])`. Where gdpc raises `ValueError`, `IndexError` or `ZeroDivisionError`
+//! on invalid arguments, this returns a [`VectorToolsError`]. Integer arithmetic is checked:
+//! where Python's unbounded integers would give a result that does not fit, this returns
+//! [`OverflowError`]. Shapes that gdpc builds in a `set` are returned sorted (by x, then y, then
+//! z).
 
 use std::fmt;
-use std::ops::{Index, Sub};
+use std::num::TryFromIntError;
 
 use glam::{BVec2, BVec3, IVec2, IVec3};
 use ndarray::{ArrayBase, ArrayView2, ArrayView3, Data, DataMut, Ix2, Ix3, s};
+use thiserror::Error;
 
+pub use crate::error::OverflowError;
+use crate::error::{OrOverflow, TryArith};
 use crate::utils::non_zero_sign;
 
 // =================================================================================================
@@ -478,39 +483,100 @@ pub const ORDERED_DIRECTIONS_AND_ALL_DIAGONALS: [IVec3; 26] =
 pub const DIAGONALS: [IVec3; 20] = DIAGONALS_3D;
 
 // =================================================================================================
+// Errors
+// =================================================================================================
+
+/// Errors of the vector tools: invalid arguments (gdpc's `ValueError`, `IndexError` and
+/// `ZeroDivisionError`) and integer overflow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[non_exhaustive]
+pub enum VectorToolsError {
+    /// An integer operation overflowed.
+    #[error(transparent)]
+    Overflow(#[from] OverflowError),
+    /// A dimension index was not 0, 1 or 2.
+    #[error("invalid dimension \"{0}\"")]
+    InvalidDimension(usize),
+    /// A rotation was not in `0..=3`.
+    #[error("rotation must be in {{0,1,2,3}}, got {0}")]
+    InvalidRotation(i32),
+    /// A rotation in degrees was not a multiple of 90.
+    #[error("only ±90°-rotations and their multiples are valid, got {0}")]
+    InvalidDegrees(i32),
+    /// A division or modulo by zero.
+    #[error("division by zero")]
+    DivisionByZero,
+    /// A grid index was out of bounds (gdpc: numpy's `IndexError`).
+    #[error("index {index} is out of bounds for axis with size {size}")]
+    IndexOutOfBounds {
+        /// The index, before wrapping negative values.
+        index: i64,
+        /// The size of the axis.
+        size: usize,
+    },
+    /// A fill was asked for an empty point set without a bounding area.
+    #[error("cannot fill an empty point set")]
+    EmptyPointSet,
+}
+
+impl From<TryFromIntError> for VectorToolsError {
+    fn from(error: TryFromIntError) -> Self {
+        Self::Overflow(error.into())
+    }
+}
+
+// =================================================================================================
 // Integer helpers with Python semantics
 // =================================================================================================
 
 /// Python's `a // b` (floor division), which pyGLM's `//` also uses.
-pub(crate) const fn floor_div(a: i32, b: i32) -> i32 {
-    let quotient = a / b;
-    if a % b != 0 && ((a < 0) != (b < 0)) {
-        quotient - 1
+///
+/// # Errors
+///
+/// [`VectorToolsError::DivisionByZero`] if `b == 0`; overflow for `i32::MIN // -1`.
+pub(crate) fn floor_div(a: i32, b: i32) -> Result<i32, VectorToolsError> {
+    if b == 0 {
+        return Err(VectorToolsError::DivisionByZero);
+    }
+    let quotient = a.checked_div(b).or_overflow()?;
+    if a.wrapping_rem(b) != 0 && ((a < 0) != (b < 0)) {
+        Ok(quotient.try_sub(1)?)
     } else {
-        quotient
+        Ok(quotient)
     }
 }
 
 /// Python's `a % b` (the result has the sign of `b`).
-pub(crate) const fn python_mod(a: i32, b: i32) -> i32 {
-    let remainder = a % b;
+///
+/// # Errors
+///
+/// [`VectorToolsError::DivisionByZero`] if `b == 0`.
+pub(crate) fn python_mod(a: i32, b: i32) -> Result<i32, VectorToolsError> {
+    if b == 0 {
+        return Err(VectorToolsError::DivisionByZero);
+    }
+    // `wrapping_rem` is exact here: it only wraps for `i32::MIN % -1`, whose remainder is 0.
+    let remainder = a.wrapping_rem(b);
     if remainder != 0 && ((remainder < 0) != (b < 0)) {
-        remainder + b
+        Ok(remainder.try_add(b)?)
     } else {
-        remainder
+        Ok(remainder)
     }
 }
 
-const fn floor_div_2d(vec: IVec2, divisor: i32) -> IVec2 {
-    IVec2::new(floor_div(vec.x, divisor), floor_div(vec.y, divisor))
+fn floor_div_2d(vec: IVec2, divisor: i32) -> Result<IVec2, VectorToolsError> {
+    Ok(IVec2::new(
+        floor_div(vec.x, divisor)?,
+        floor_div(vec.y, divisor)?,
+    ))
 }
 
-const fn floor_div_3d(vec: IVec3, divisor: i32) -> IVec3 {
-    IVec3::new(
-        floor_div(vec.x, divisor),
-        floor_div(vec.y, divisor),
-        floor_div(vec.z, divisor),
-    )
+fn floor_div_3d(vec: IVec3, divisor: i32) -> Result<IVec3, VectorToolsError> {
+    Ok(IVec3::new(
+        floor_div(vec.x, divisor)?,
+        floor_div(vec.y, divisor)?,
+        floor_div(vec.z, divisor)?,
+    ))
 }
 
 /// Python's `range(start, stop, step)`.
@@ -522,10 +588,28 @@ fn python_range(first: i32, end: i32, step: i32) -> impl Iterator<Item = i32> + 
     )
 }
 
+/// The step towards `end` from `begin`: gdpc's `nonZeroSign(end - begin)`.
+const fn step_towards(begin: i32, end: i32) -> i32 {
+    if end >= begin { 1 } else { -1 }
+}
+
+/// `offset + size` in `i64`. Exact: the sum of two `i32` always fits.
+fn wide_end(offset: i32, size: i32) -> i64 {
+    i64::from(offset).saturating_add(i64::from(size))
+}
+
 fn sorted_2d(mut points: Vec<IVec2>) -> Vec<IVec2> {
     points.sort_unstable_by_key(IVec2::to_array);
     points.dedup();
     points
+}
+
+/// Returns `vec`'s `axis`-th component.
+fn component(vec: IVec3, axis: usize) -> Result<i32, VectorToolsError> {
+    vec.to_array()
+        .get(axis)
+        .copied()
+        .ok_or(VectorToolsError::InvalidDimension(axis))
 }
 
 // =================================================================================================
@@ -534,9 +618,18 @@ fn sorted_2d(mut points: Vec<IVec2>) -> Vec<IVec2> {
 
 /// Integer vectors that the generic length and distance functions accept: [`IVec2`] and
 /// [`IVec3`].
-pub trait IntVector: Copy + Sub<Output = Self> + Index<usize, Output = i32> {
+pub trait IntVector: Copy {
     /// Number of components.
     const DIMENSIONS: usize;
+
+    /// The components, as an array.
+    type Components: AsRef<[i32]>;
+
+    /// Returns the components.
+    fn components(self) -> Self::Components;
+
+    /// `self - other`, or `None` on overflow.
+    fn checked_difference(self, other: Self) -> Option<Self>;
 
     /// The length, computed in `f32` like pyGLM.
     fn length(self) -> f32;
@@ -547,6 +640,15 @@ pub trait IntVector: Copy + Sub<Output = Self> + Index<usize, Output = i32> {
 
 impl IntVector for IVec2 {
     const DIMENSIONS: usize = 2;
+    type Components = [i32; 2];
+
+    fn components(self) -> [i32; 2] {
+        self.to_array()
+    }
+
+    fn checked_difference(self, other: Self) -> Option<Self> {
+        self.checked_sub(other)
+    }
 
     fn length(self) -> f32 {
         self.as_vec2().length()
@@ -564,6 +666,15 @@ impl IntVector for IVec2 {
 
 impl IntVector for IVec3 {
     const DIMENSIONS: usize = 3;
+    type Components = [i32; 3];
+
+    fn components(self) -> [i32; 3] {
+        self.to_array()
+    }
+
+    fn checked_difference(self, other: Self) -> Option<Self> {
+        self.checked_sub(other)
+    }
 
     fn length(self) -> f32 {
         self.as_vec3().length()
@@ -581,31 +692,33 @@ impl IntVector for IVec3 {
 
 /// Returns `vec` without its `dimension`-th component.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics if `dimension > 2`.
-#[must_use]
-pub fn drop_dimension(vec: IVec3, dimension: usize) -> IVec2 {
+/// [`VectorToolsError::InvalidDimension`] if `dimension > 2`.
+pub const fn drop_dimension(vec: IVec3, dimension: usize) -> Result<IVec2, VectorToolsError> {
     match dimension {
-        0 => IVec2::new(vec.y, vec.z),
-        1 => IVec2::new(vec.x, vec.z),
-        2 => IVec2::new(vec.x, vec.y),
-        _ => panic!("invalid dimension \"{dimension}\""),
+        0 => Ok(IVec2::new(vec.y, vec.z)),
+        1 => Ok(IVec2::new(vec.x, vec.z)),
+        2 => Ok(IVec2::new(vec.x, vec.y)),
+        _ => Err(VectorToolsError::InvalidDimension(dimension)),
     }
 }
 
 /// Inserts `value` into `vec` at `dimension` and returns the resulting 3D vector.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics if `dimension > 2`.
-#[must_use]
-pub fn add_dimension(vec: IVec2, dimension: usize, value: i32) -> IVec3 {
+/// [`VectorToolsError::InvalidDimension`] if `dimension > 2`.
+pub const fn add_dimension(
+    vec: IVec2,
+    dimension: usize,
+    value: i32,
+) -> Result<IVec3, VectorToolsError> {
     match dimension {
-        0 => IVec3::new(value, vec.x, vec.y),
-        1 => IVec3::new(vec.x, value, vec.y),
-        2 => IVec3::new(vec.x, vec.y, value),
-        _ => panic!("invalid dimension \"{dimension}\""),
+        0 => Ok(IVec3::new(value, vec.x, vec.y)),
+        1 => Ok(IVec3::new(vec.x, value, vec.y)),
+        2 => Ok(IVec3::new(vec.x, vec.y, value)),
+        _ => Err(VectorToolsError::InvalidDimension(dimension)),
     }
 }
 
@@ -629,84 +742,101 @@ pub const fn set_y(vec: IVec3, y: i32) -> IVec3 {
 
 /// Returns `vec` modulo `modulus` with Python's modulo semantics (the result has the sign of
 /// `modulus`), unlike glam's `%`.
-#[must_use]
-pub const fn true_mod_2d(vec: IVec2, modulus: i32) -> IVec2 {
-    IVec2::new(python_mod(vec.x, modulus), python_mod(vec.y, modulus))
+///
+/// # Errors
+///
+/// [`VectorToolsError::DivisionByZero`] if `modulus == 0`.
+pub fn true_mod_2d(vec: IVec2, modulus: i32) -> Result<IVec2, VectorToolsError> {
+    Ok(IVec2::new(
+        python_mod(vec.x, modulus)?,
+        python_mod(vec.y, modulus)?,
+    ))
 }
 
 /// Returns `vec` modulo `modulus` with Python's modulo semantics (the result has the sign of
 /// `modulus`), unlike glam's `%`.
-#[must_use]
-pub const fn true_mod_3d(vec: IVec3, modulus: i32) -> IVec3 {
-    IVec3::new(
-        python_mod(vec.x, modulus),
-        python_mod(vec.y, modulus),
-        python_mod(vec.z, modulus),
-    )
+///
+/// # Errors
+///
+/// [`VectorToolsError::DivisionByZero`] if `modulus == 0`.
+pub fn true_mod_3d(vec: IVec3, modulus: i32) -> Result<IVec3, VectorToolsError> {
+    Ok(IVec3::new(
+        python_mod(vec.x, modulus)?,
+        python_mod(vec.y, modulus)?,
+        python_mod(vec.z, modulus)?,
+    ))
 }
 
 /// Returns the vector perpendicular to `vec` that points to its right and has the same length.
-#[must_use]
-pub const fn perpendicular(vec: IVec2) -> IVec2 {
-    IVec2::new(vec.y, -vec.x)
+///
+/// # Errors
+///
+/// Overflow if `vec.x == i32::MIN`.
+pub fn perpendicular(vec: IVec2) -> Result<IVec2, OverflowError> {
+    Ok(IVec2::new(vec.y, vec.x.try_neg()?))
 }
 
 /// Returns `vec`, rotated by `rotation` quarter turns.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics if `rotation` is not in `0..=3`.
-#[must_use]
-pub fn rotate_2d(vec: IVec2, rotation: i32) -> IVec2 {
+/// [`VectorToolsError::InvalidRotation`] if `rotation` is not in `0..=3`; overflow if a negated
+/// component is `i32::MIN`.
+pub fn rotate_2d(vec: IVec2, rotation: i32) -> Result<IVec2, VectorToolsError> {
     match rotation {
-        0 => vec,
-        1 => IVec2::new(-vec.y, vec.x),
-        2 => IVec2::new(-vec.x, -vec.y),
-        3 => IVec2::new(vec.y, -vec.x),
-        _ => panic!("rotation must be in {{0,1,2,3}}"),
+        0 => Ok(vec),
+        1 => Ok(IVec2::new(vec.y.try_neg()?, vec.x)),
+        2 => Ok(vec.try_neg()?),
+        3 => Ok(IVec2::new(vec.y, vec.x.try_neg()?)),
+        _ => Err(VectorToolsError::InvalidRotation(rotation)),
     }
 }
 
 /// Returns `vec`, rotated in the XZ-plane by `rotation` quarter turns.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics if `rotation` is not in `0..=3`.
-#[must_use]
-pub fn rotate_3d(vec: IVec3, rotation: i32) -> IVec3 {
-    add_y(rotate_2d(drop_y(vec), rotation), vec.y)
+/// See [`rotate_2d`].
+pub fn rotate_3d(vec: IVec3, rotation: i32) -> Result<IVec3, VectorToolsError> {
+    Ok(add_y(rotate_2d(drop_y(vec), rotation)?, vec.y))
 }
 
 /// Returns `vec`, rotated by `degrees`.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics if `degrees` is not a multiple of 90.
-#[must_use]
-pub fn rotate_2d_deg(vec: IVec2, degrees: i32) -> IVec2 {
-    assert!(
-        degrees % 90 == 0,
-        "only ±90°-rotations and their multiples are valid"
-    );
-    rotate_2d(vec, python_mod(floor_div(degrees, 90), 4))
+/// [`VectorToolsError::InvalidDegrees`] if `degrees` is not a multiple of 90; see also
+/// [`rotate_2d`].
+pub fn rotate_2d_deg(vec: IVec2, degrees: i32) -> Result<IVec2, VectorToolsError> {
+    if degrees % 90 != 0 {
+        return Err(VectorToolsError::InvalidDegrees(degrees));
+    }
+    rotate_2d(vec, python_mod(floor_div(degrees, 90)?, 4)?)
 }
 
 /// Returns `vec`, rotated in the XZ-plane by `degrees`.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics if `degrees` is not a multiple of 90.
-#[must_use]
-pub fn rotate_3d_deg(vec: IVec3, degrees: i32) -> IVec3 {
-    add_y(rotate_2d_deg(drop_y(vec), degrees), vec.y)
+/// See [`rotate_2d_deg`].
+pub fn rotate_3d_deg(vec: IVec3, degrees: i32) -> Result<IVec3, VectorToolsError> {
+    Ok(add_y(rotate_2d_deg(drop_y(vec), degrees)?, vec.y))
 }
 
 /// Returns the rotation such that applying it after `flip` is equivalent to applying `flip`
 /// after `rotation`.
+///
 #[must_use]
 pub fn flip_rotation_2d(rotation: i32, flip: BVec2) -> i32 {
-    let scale = flip_to_scale_2d(flip);
-    python_mod(rotation * scale.x * scale.y + 4, 4)
+    // gdpc: (rotation * scale.x * scale.y + 4) % 4, with each scale ±1. Adding 4 does not change
+    // the result modulo 4, and the negation is exact in `i64`.
+    let rotation = i64::from(rotation);
+    let scaled = if flip.x == flip.y {
+        rotation
+    } else {
+        rotation.saturating_neg()
+    };
+    mod_4(scaled)
 }
 
 /// Returns the rotation such that applying it after `flip` is equivalent to applying `flip`
@@ -714,6 +844,11 @@ pub fn flip_rotation_2d(rotation: i32, flip: BVec2) -> i32 {
 #[must_use]
 pub fn flip_rotation_3d(rotation: i32, flip: BVec3) -> i32 {
     flip_rotation_2d(rotation, BVec2::new(flip.x, flip.z))
+}
+
+/// `value % 4` with Python's modulo (always in `0..4`).
+pub(crate) fn mod_4(value: i64) -> i32 {
+    i32::try_from(value.rem_euclid(4)).unwrap_or_default()
 }
 
 /// Returns the effective size of a rect of size `size` rotated by `rotation`.
@@ -735,13 +870,13 @@ pub const fn rotate_size_3d(size: IVec3, rotation: i32) -> IVec3 {
 /// Returns a vector with 1 where `flip` is false and -1 where it is true.
 #[must_use]
 pub fn flip_to_scale_2d(flip: BVec2) -> IVec2 {
-    IVec2::ONE - 2 * IVec2::from(flip)
+    IVec2::select(flip, IVec2::NEG_ONE, IVec2::ONE)
 }
 
 /// Returns a vector with 1 where `flip` is false and -1 where it is true.
 #[must_use]
 pub fn flip_to_scale_3d(flip: BVec3) -> IVec3 {
-    IVec3::ONE - 2 * IVec3::from(flip)
+    IVec3::select(flip, IVec3::NEG_ONE, IVec3::ONE)
 }
 
 /// Returns whether `scale` flips space in each axis.
@@ -759,7 +894,7 @@ pub fn scale_to_flip_3d(scale: IVec3) -> BVec3 {
 /// Returns the axis-aligned unit vector closest to `vec`.
 #[must_use]
 pub fn to_axis_vector_2d(vec: IVec2) -> IVec2 {
-    if vec.x.abs() > vec.y.abs() {
+    if vec.x.unsigned_abs() > vec.y.unsigned_abs() {
         IVec2::new(non_zero_sign(vec.x), 0)
     } else {
         IVec2::new(0, non_zero_sign(vec.y))
@@ -792,23 +927,40 @@ pub fn length2<V: IntVector>(vec: V) -> i64 {
 }
 
 /// Returns the distance between `vec_a` and `vec_b`, computed in `f32` like pyGLM.
-pub fn distance<V: IntVector>(vec_a: V, vec_b: V) -> f32 {
-    (vec_a - vec_b).length()
+///
+/// # Errors
+///
+/// Overflow if `vec_a - vec_b` overflows.
+pub fn distance<V: IntVector>(vec_a: V, vec_b: V) -> Result<f32, OverflowError> {
+    Ok(vec_a.checked_difference(vec_b).or_overflow()?.length())
 }
 
 /// Returns the squared distance between `vec_a` and `vec_b`.
-pub fn distance2<V: IntVector>(vec_a: V, vec_b: V) -> i64 {
-    (vec_a - vec_b).length2()
+///
+/// # Errors
+///
+/// Overflow if `vec_a - vec_b` overflows.
+pub fn distance2<V: IntVector>(vec_a: V, vec_b: V) -> Result<i64, OverflowError> {
+    Ok(vec_a.checked_difference(vec_b).or_overflow()?.length2())
 }
 
 /// Returns the L1 norm of `vec`.
 pub fn l1_norm<V: IntVector>(vec: V) -> i64 {
-    (0..V::DIMENSIONS).map(|i| i64::from(vec[i]).abs()).sum()
+    // Exact: at most three `i32` magnitudes, which always fit in an `i64`.
+    vec.components()
+        .as_ref()
+        .iter()
+        .map(|&c| i64::from(c.unsigned_abs()))
+        .fold(0, i64::saturating_add)
 }
 
 /// Returns the L1 distance between `vec_a` and `vec_b`.
-pub fn l1_distance<V: IntVector>(vec_a: V, vec_b: V) -> i64 {
-    l1_norm(vec_a - vec_b)
+///
+/// # Errors
+///
+/// Overflow if `vec_a - vec_b` overflows.
+pub fn l1_distance<V: IntVector>(vec_a: V, vec_b: V) -> Result<i64, OverflowError> {
+    Ok(l1_norm(vec_a.checked_difference(vec_b).or_overflow()?))
 }
 
 /// Returns the corners of the rect between `corner1` and `corner2`, ordered so that the first is
@@ -831,13 +983,20 @@ pub fn ordered_corners_3d(corner1: IVec3, corner2: IVec3) -> (IVec3, IVec3) {
 /// Preserved gdpc bug: the dimensionality is the number of dimensions minus the *sum* of the flat
 /// indices, not minus their count.
 pub fn get_dimensionality<V: IntVector>(corner1: V, corner2: V) -> (i32, Vec<usize>) {
-    let flat_sides: Vec<usize> = (0..V::DIMENSIONS)
-        .filter(|&i| corner1[i] == corner2[i])
+    let flat_sides: Vec<usize> = corner1
+        .components()
+        .as_ref()
+        .iter()
+        .zip(corner2.components().as_ref())
+        .enumerate()
+        .filter(|(_, (a, b))| a == b)
+        .map(|(i, _)| i)
         .collect();
-    let index_sum: usize = flat_sides.iter().sum();
-    let dimensionality = i32::try_from(V::DIMENSIONS).unwrap_or(i32::MAX)
-        - i32::try_from(index_sum).unwrap_or(i32::MAX);
-    (dimensionality, flat_sides)
+    let index_sum = flat_sides.iter().copied().fold(0, usize::saturating_add);
+    // Exact: the indices are distinct and below DIMENSIONS (at most 3), so their sum is at most
+    // 0 + 1 + 2 = 3 and never exceeds DIMENSIONS.
+    let dimensionality = V::DIMENSIONS.saturating_sub(index_sum);
+    (i32::try_from(dimensionality).unwrap_or(0), flat_sides)
 }
 
 // =================================================================================================
@@ -871,9 +1030,13 @@ impl Rect {
     }
 
     /// Iterates over all points in this rect, x-major.
-    pub fn points(&self) -> impl Iterator<Item = IVec2> + use<> {
-        let (begin, end) = (self.begin(), self.end());
-        (begin.x..end.x).flat_map(move |x| (begin.y..end.y).map(move |y| IVec2::new(x, y)))
+    ///
+    /// # Errors
+    ///
+    /// Overflow if [`end`](Self::end) overflows.
+    pub fn points(&self) -> Result<impl Iterator<Item = IVec2> + use<>, OverflowError> {
+        let (begin, end) = (self.begin(), self.end()?);
+        Ok((begin.x..end.x).flat_map(move |x| (begin.y..end.y).map(move |y| IVec2::new(x, y))))
     }
 
     /// Equivalent to `offset`.
@@ -888,63 +1051,88 @@ impl Rect {
     }
 
     /// Equivalent to `offset + size`.
-    #[must_use]
-    pub fn end(&self) -> IVec2 {
-        self.offset + self.size
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the sum overflows.
+    pub fn end(&self) -> Result<IVec2, OverflowError> {
+        self.offset.try_add(self.size)
     }
 
     /// Sets `size` so that `end() == end`.
-    pub fn set_end(&mut self, end: IVec2) {
-        self.size = end - self.offset;
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the new size overflows; `self` is then unchanged.
+    pub fn set_end(&mut self, end: IVec2) -> Result<(), OverflowError> {
+        self.size = end.try_sub(self.offset)?;
+        Ok(())
     }
 
     /// Equivalent to `offset + size - 1`.
-    #[must_use]
-    pub fn last(&self) -> IVec2 {
-        self.offset + self.size - 1
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn last(&self) -> Result<IVec2, OverflowError> {
+        self.end()?.try_sub(IVec2::ONE)
     }
 
     /// Sets `size` so that `last() == last`.
-    pub fn set_last(&mut self, last: IVec2) {
-        self.size = last - self.offset + 1;
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the new size overflows; `self` is then unchanged.
+    pub fn set_last(&mut self, last: IVec2) -> Result<(), OverflowError> {
+        self.size = last.try_sub(self.offset)?.try_add(IVec2::ONE)?;
+        Ok(())
     }
 
     /// This rect's middle point, rounded down.
-    #[must_use]
-    pub fn middle(&self) -> IVec2 {
-        self.offset + floor_div_2d(self.size, 2)
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn middle(&self) -> Result<IVec2, VectorToolsError> {
+        Ok(self.offset.try_add(floor_div_2d(self.size, 2)?)?)
     }
 
     /// Equivalent to [`middle`](Self::middle).
-    #[must_use]
-    pub fn center(&self) -> IVec2 {
+    ///
+    /// # Errors
+    ///
+    /// See [`middle`](Self::middle).
+    pub fn center(&self) -> Result<IVec2, VectorToolsError> {
         self.middle()
     }
 
     /// This rect's surface area.
     #[must_use]
     pub fn area(&self) -> i64 {
-        i64::from(self.size.x) * i64::from(self.size.y)
+        // Exact: the product of two `i32` always fits in an `i64`.
+        i64::from(self.size.x).saturating_mul(i64::from(self.size.y))
     }
 
     /// This rect's corner points.
-    #[must_use]
-    pub fn corners(&self) -> [IVec2; 4] {
-        let a = IVec2::new(self.size.x - 1, 0);
-        let b = IVec2::new(0, self.size.y - 1);
-        [
-            self.offset,
-            self.offset + a,
-            self.offset + b,
-            self.offset + a + b,
-        ]
+    ///
+    /// # Errors
+    ///
+    /// Overflow if a corner overflows.
+    pub fn corners(&self) -> Result<[IVec2; 4], OverflowError> {
+        let a = IVec2::new(self.size.x.try_sub(1)?, 0);
+        let b = IVec2::new(0, self.size.y.try_sub(1)?);
+        let o = self.offset;
+        Ok([o, o.try_add(a)?, o.try_add(b)?, o.try_add(a)?.try_add(b)?])
     }
 
     /// Returns whether this rect contains `vec`.
     #[must_use]
     pub fn contains(&self, vec: IVec2) -> bool {
-        let (begin, end) = (self.begin(), self.end());
-        begin.x <= vec.x && vec.x < end.x && begin.y <= vec.y && vec.y < end.y
+        let (o, s) = (self.offset, self.size);
+        o.x <= vec.x
+            && i64::from(vec.x) < wide_end(o.x, s.x)
+            && o.y <= vec.y
+            && i64::from(vec.y) < wide_end(o.y, s.y)
     }
 
     /// Returns whether this rect and `other` have any overlap.
@@ -952,97 +1140,136 @@ impl Rect {
     /// Like gdpc, this compares with `<=`, so rects that only touch also collide.
     #[must_use]
     pub fn collides(&self, other: &Self) -> bool {
-        self.begin().x <= other.end().x
-            && self.end().x >= other.begin().x
-            && self.begin().y <= other.end().y
-            && self.end().y >= other.begin().y
+        let (o, s) = (self.offset, self.size);
+        let (oo, os) = (other.offset, other.size);
+        i64::from(o.x) <= wide_end(oo.x, os.x)
+            && wide_end(o.x, s.x) >= i64::from(oo.x)
+            && i64::from(o.y) <= wide_end(oo.y, os.y)
+            && wide_end(o.y, s.y) >= i64::from(oo.y)
     }
 
     /// Returns the squared distance between this rect and `vec`.
-    #[must_use]
-    pub fn squared_distance_to_vec(&self, vec: IVec2) -> i64 {
-        let dx = i64::from(
-            (self.begin().x - vec.x)
-                .max(0)
-                .max(vec.x - (self.end().x - 1)),
-        );
-        let dy = i64::from(
-            (self.begin().y - vec.y)
-                .max(0)
-                .max(vec.y - (self.end().y - 1)),
-        );
-        dx * dx + dy * dy
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result does not fit in an `i64`.
+    pub fn squared_distance_to_vec(&self, vec: IVec2) -> Result<i64, OverflowError> {
+        let dx = axis_distance(self.offset.x, self.size.x, vec.x);
+        let dy = axis_distance(self.offset.y, self.size.y, vec.y);
+        dx.try_mul(dx)?.try_add(dy.try_mul(dy)?)
     }
 
     /// Returns the distance between this rect and `vec`.
+    ///
+    /// # Errors
+    ///
+    /// See [`squared_distance_to_vec`](Self::squared_distance_to_vec).
     #[expect(
         clippy::cast_precision_loss,
         clippy::as_conversions,
         reason = "matches gdpc's math.sqrt of an int"
     )]
-    #[must_use]
-    pub fn distance_to_vec(&self, vec: IVec2) -> f64 {
-        (self.squared_distance_to_vec(vec) as f64).sqrt()
+    pub fn distance_to_vec(&self, vec: IVec2) -> Result<f64, OverflowError> {
+        Ok((self.squared_distance_to_vec(vec)? as f64).sqrt())
     }
 
     /// Returns a copy of this rect, translated by `translation`.
-    #[must_use]
-    pub fn translated(&self, translation: IVec2) -> Self {
-        Self::new(self.offset + translation, self.size)
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the new offset overflows.
+    pub fn translated(&self, translation: IVec2) -> Result<Self, OverflowError> {
+        Ok(Self::new(self.offset.try_add(translation)?, self.size))
     }
 
     /// Morphologically dilates this rect by `dilation`.
-    pub fn dilate(&mut self, dilation: i32) {
-        self.offset -= dilation;
-        self.size += dilation * 2;
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows; `self` is then unchanged.
+    pub fn dilate(&mut self, dilation: i32) -> Result<(), OverflowError> {
+        *self = self.dilated(dilation)?;
+        Ok(())
     }
 
     /// Returns a copy of this rect, morphologically dilated by `dilation`.
-    #[must_use]
-    pub fn dilated(&self, dilation: i32) -> Self {
-        Self::new(self.offset - dilation, self.size + dilation * 2)
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn dilated(&self, dilation: i32) -> Result<Self, OverflowError> {
+        let dilation = IVec2::splat(dilation);
+        Ok(Self::new(
+            self.offset.try_sub(dilation)?,
+            self.size.try_add(dilation.try_mul(IVec2::splat(2))?)?,
+        ))
     }
 
     /// Morphologically erodes this rect by `erosion`.
-    pub fn erode(&mut self, erosion: i32) {
-        self.dilate(-erosion);
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows; `self` is then unchanged.
+    pub fn erode(&mut self, erosion: i32) -> Result<(), OverflowError> {
+        self.dilate(erosion.try_neg()?)
     }
 
     /// Returns a copy of this rect, morphologically eroded by `erosion`.
-    #[must_use]
-    pub fn eroded(&self, erosion: i32) -> Self {
-        self.dilated(-erosion)
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn eroded(&self, erosion: i32) -> Result<Self, OverflowError> {
+        self.dilated(erosion.try_neg()?)
     }
 
     /// Returns an offset such that `Rect::new(offset, size).middle() == self.middle()`.
     ///
     /// Like gdpc, this divides with truncation, while [`middle`](Self::middle) floors, so the
     /// two can disagree for negative sizes.
-    #[must_use]
-    pub fn centered_sub_rect_offset(&self, size: IVec2) -> IVec2 {
-        self.offset + (self.size - size) / 2
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn centered_sub_rect_offset(&self, size: IVec2) -> Result<IVec2, OverflowError> {
+        let half = self.size.try_sub(size)? / 2;
+        self.offset.try_add(half)
     }
 
     /// Returns a rect of size `size` with the same middle as this rect.
-    #[must_use]
-    pub fn centered_sub_rect(&self, size: IVec2) -> Self {
-        Self::new(self.centered_sub_rect_offset(size), size)
+    ///
+    /// # Errors
+    ///
+    /// See [`centered_sub_rect_offset`](Self::centered_sub_rect_offset).
+    pub fn centered_sub_rect(&self, size: IVec2) -> Result<Self, OverflowError> {
+        Ok(Self::new(self.centered_sub_rect_offset(size)?, size))
     }
 
     /// Returns the rect between `corner_a` and `corner_b` (inclusive), which may be any opposing
     /// corners.
-    #[must_use]
-    pub fn between(corner_a: IVec2, corner_b: IVec2) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the size overflows.
+    pub fn between(corner_a: IVec2, corner_b: IVec2) -> Result<Self, OverflowError> {
         let (first, last) = ordered_corners_2d(corner_a, corner_b);
-        Self::new(first, last - first + 1)
+        Ok(Self::new(first, last.try_sub(first)?.try_add(IVec2::ONE)?))
     }
 
     /// Returns the smallest rect containing all `points`, or `None` if there are none.
-    pub fn bounding(points: impl IntoIterator<Item = IVec2>) -> Option<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the size overflows.
+    pub fn bounding(
+        points: impl IntoIterator<Item = IVec2>,
+    ) -> Result<Option<Self>, OverflowError> {
         let mut points = points.into_iter();
-        let first = points.next()?;
+        let Some(first) = points.next() else {
+            return Ok(None);
+        };
         let (min, max) = points.fold((first, first), |(min, max), p| (min.min(p), max.max(p)));
-        Some(Self::new(min, max - min + 1))
+        Ok(Some(Self::between(min, max)?))
     }
 
     /// Returns the corresponding box.
@@ -1052,20 +1279,36 @@ impl Rect {
     }
 
     /// Iterates over this rect's outline points.
-    pub fn outline(&self) -> impl Iterator<Item = IVec2> + use<> {
+    ///
+    /// # Errors
+    ///
+    /// Overflow if a corner of the outline overflows.
+    pub fn outline(&self) -> Result<impl Iterator<Item = IVec2> + use<>, OverflowError> {
         let first = self.begin();
-        let last = self.end() - 1;
-        loop_2d(first, IVec2::new(last.x - 1, first.y) + 1)
+        let last = self.last()?;
+        Ok(loop_2d(first, IVec2::new(last.x, first.y.try_add(1)?))
             .chain(loop_2d(
                 IVec2::new(last.x, first.y),
-                IVec2::new(last.x, last.y - 1) + 1,
+                IVec2::new(last.x.try_add(1)?, last.y),
             ))
-            .chain(loop_2d(last, IVec2::new(first.x + 1, last.y) - 1))
+            .chain(loop_2d(last, IVec2::new(first.x, last.y.try_sub(1)?)))
             .chain(loop_2d(
                 IVec2::new(first.x, last.y),
-                IVec2::new(first.x, first.y + 1) - 1,
-            ))
+                IVec2::new(first.x.try_sub(1)?, first.y),
+            )))
     }
+}
+
+/// The distance from the range `[offset, offset + size)` to `value` along one axis:
+/// `max(offset - value, 0, value - (offset + size - 1))`. Exact: computed in `i64`, where sums of
+/// a few `i32` always fit.
+fn axis_distance(offset: i32, size: i32, value: i32) -> i64 {
+    let (offset, size, value) = (i64::from(offset), i64::from(size), i64::from(value));
+    let last = offset.saturating_add(size).saturating_sub(1);
+    offset
+        .saturating_sub(value)
+        .max(0)
+        .max(value.saturating_sub(last))
 }
 
 /// A box, defined by an offset and a size.
@@ -1098,11 +1341,15 @@ impl Box {
     }
 
     /// Iterates over all points in this box, x-major, then y, then z.
-    pub fn points(&self) -> impl Iterator<Item = IVec3> + use<> {
-        let (begin, end) = (self.begin(), self.end());
-        (begin.x..end.x).flat_map(move |x| {
+    ///
+    /// # Errors
+    ///
+    /// Overflow if [`end`](Self::end) overflows.
+    pub fn points(&self) -> Result<impl Iterator<Item = IVec3> + use<>, OverflowError> {
+        let (begin, end) = (self.begin(), self.end()?);
+        Ok((begin.x..end.x).flat_map(move |x| {
             (begin.y..end.y).flat_map(move |y| (begin.z..end.z).map(move |z| IVec3::new(x, y, z)))
-        })
+        }))
     }
 
     /// Equivalent to `offset`.
@@ -1117,74 +1364,101 @@ impl Box {
     }
 
     /// Equivalent to `offset + size`.
-    #[must_use]
-    pub fn end(&self) -> IVec3 {
-        self.offset + self.size
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the sum overflows.
+    pub fn end(&self) -> Result<IVec3, OverflowError> {
+        self.offset.try_add(self.size)
     }
 
     /// Sets `size` so that `end() == end`.
-    pub fn set_end(&mut self, end: IVec3) {
-        self.size = end - self.offset;
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the new size overflows; `self` is then unchanged.
+    pub fn set_end(&mut self, end: IVec3) -> Result<(), OverflowError> {
+        self.size = end.try_sub(self.offset)?;
+        Ok(())
     }
 
     /// Equivalent to `offset + size - 1`.
-    #[must_use]
-    pub fn last(&self) -> IVec3 {
-        self.offset + self.size - 1
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn last(&self) -> Result<IVec3, OverflowError> {
+        self.end()?.try_sub(IVec3::ONE)
     }
 
     /// Sets `size` so that `last() == last`.
-    pub fn set_last(&mut self, last: IVec3) {
-        self.size = last - self.offset + 1;
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the new size overflows; `self` is then unchanged.
+    pub fn set_last(&mut self, last: IVec3) -> Result<(), OverflowError> {
+        self.size = last.try_sub(self.offset)?.try_add(IVec3::ONE)?;
+        Ok(())
     }
 
     /// This box's middle point, rounded down.
-    #[must_use]
-    pub fn middle(&self) -> IVec3 {
-        self.offset + floor_div_3d(self.size, 2)
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn middle(&self) -> Result<IVec3, VectorToolsError> {
+        Ok(self.offset.try_add(floor_div_3d(self.size, 2)?)?)
     }
 
     /// Equivalent to [`middle`](Self::middle).
-    #[must_use]
-    pub fn center(&self) -> IVec3 {
+    ///
+    /// # Errors
+    ///
+    /// See [`middle`](Self::middle).
+    pub fn center(&self) -> Result<IVec3, VectorToolsError> {
         self.middle()
     }
 
     /// This box's volume.
-    #[must_use]
-    pub fn volume(&self) -> i64 {
-        i64::from(self.size.x) * i64::from(self.size.y) * i64::from(self.size.z)
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the volume does not fit in an `i64`.
+    pub fn volume(&self) -> Result<i64, OverflowError> {
+        i64::from(self.size.x)
+            .try_mul(i64::from(self.size.y))?
+            .try_mul(i64::from(self.size.z))
     }
 
     /// This box's corner points.
-    #[must_use]
-    pub fn corners(&self) -> [IVec3; 8] {
-        let a = IVec3::new(self.size.x - 1, 0, 0);
-        let b = IVec3::new(0, self.size.y - 1, 0);
-        let c = IVec3::new(0, 0, self.size.z - 1);
+    ///
+    /// # Errors
+    ///
+    /// Overflow if a corner overflows.
+    pub fn corners(&self) -> Result<[IVec3; 8], OverflowError> {
+        let a = IVec3::new(self.size.x.try_sub(1)?, 0, 0);
+        let b = IVec3::new(0, self.size.y.try_sub(1)?, 0);
+        let c = IVec3::new(0, 0, self.size.z.try_sub(1)?);
         let o = self.offset;
-        [
+        let ab = a.try_add(b)?;
+        Ok([
             o,
-            o + a,
-            o + b,
-            o + c,
-            o + a + b,
-            o + a + c,
-            o + b + c,
-            o + a + b + c,
-        ]
+            o.try_add(a)?,
+            o.try_add(b)?,
+            o.try_add(c)?,
+            o.try_add(ab)?,
+            o.try_add(a.try_add(c)?)?,
+            o.try_add(b.try_add(c)?)?,
+            o.try_add(ab.try_add(c)?)?,
+        ])
     }
 
     /// Returns whether this box contains `vec`.
     #[must_use]
     pub fn contains(&self, vec: IVec3) -> bool {
-        let (begin, end) = (self.begin(), self.end());
-        begin.x <= vec.x
-            && vec.x < end.x
-            && begin.y <= vec.y
-            && vec.y < end.y
-            && begin.z <= vec.z
-            && vec.z < end.z
+        self.to_rect().contains(drop_y(vec))
+            && self.offset.y <= vec.y
+            && i64::from(vec.y) < wide_end(self.offset.y, self.size.y)
     }
 
     /// Returns whether this box and `other` have any overlap.
@@ -1192,94 +1466,137 @@ impl Box {
     /// Like gdpc, this compares with `<=`, so boxes that only touch also collide.
     #[must_use]
     pub fn collides(&self, other: &Self) -> bool {
-        let (begin, end) = (self.begin(), self.end());
-        let (other_begin, other_end) = (other.begin(), other.end());
-        begin.x <= other_end.x
-            && end.x >= other_begin.x
-            && begin.y <= other_end.y
-            && end.y >= other_begin.y
-            && begin.z <= other_end.z
-            && end.z >= other_begin.z
+        let (o, s) = (self.offset, self.size);
+        let (oo, os) = (other.offset, other.size);
+        self.to_rect().collides(&other.to_rect())
+            && i64::from(o.y) <= wide_end(oo.y, os.y)
+            && wide_end(o.y, s.y) >= i64::from(oo.y)
     }
 
     /// Returns the squared distance between this box and `vec`.
-    #[must_use]
-    pub fn squared_distance_to_vec(&self, vec: IVec3) -> i64 {
-        let (begin, last) = (self.begin(), self.end() - 1);
-        let dx = i64::from((begin.x - vec.x).max(0).max(vec.x - last.x));
-        let dy = i64::from((begin.y - vec.y).max(0).max(vec.y - last.y));
-        let dz = i64::from((begin.z - vec.z).max(0).max(vec.z - last.z));
-        dx * dx + dy * dy + dz * dz
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result does not fit in an `i64`.
+    pub fn squared_distance_to_vec(&self, vec: IVec3) -> Result<i64, OverflowError> {
+        let dx = axis_distance(self.offset.x, self.size.x, vec.x);
+        let dy = axis_distance(self.offset.y, self.size.y, vec.y);
+        let dz = axis_distance(self.offset.z, self.size.z, vec.z);
+        dx.try_mul(dx)?
+            .try_add(dy.try_mul(dy)?)?
+            .try_add(dz.try_mul(dz)?)
     }
 
     /// Returns the distance between this box and `vec`.
+    ///
+    /// # Errors
+    ///
+    /// See [`squared_distance_to_vec`](Self::squared_distance_to_vec).
     #[expect(
         clippy::cast_precision_loss,
         clippy::as_conversions,
         reason = "matches gdpc's math.sqrt of an int"
     )]
-    #[must_use]
-    pub fn distance_to_vec(&self, vec: IVec3) -> f64 {
-        (self.squared_distance_to_vec(vec) as f64).sqrt()
+    pub fn distance_to_vec(&self, vec: IVec3) -> Result<f64, OverflowError> {
+        Ok((self.squared_distance_to_vec(vec)? as f64).sqrt())
     }
 
     /// Returns a copy of this box, translated by `translation`.
-    #[must_use]
-    pub fn translated(&self, translation: IVec3) -> Self {
-        Self::new(self.offset + translation, self.size)
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the new offset overflows.
+    pub fn translated(&self, translation: IVec3) -> Result<Self, OverflowError> {
+        Ok(Self::new(self.offset.try_add(translation)?, self.size))
     }
 
     /// Morphologically dilates this box by `dilation`.
-    pub fn dilate(&mut self, dilation: i32) {
-        self.offset -= dilation;
-        self.size += dilation * 2;
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows; `self` is then unchanged.
+    pub fn dilate(&mut self, dilation: i32) -> Result<(), OverflowError> {
+        *self = self.dilated(dilation)?;
+        Ok(())
     }
 
     /// Returns a copy of this box, morphologically dilated by `dilation`.
-    #[must_use]
-    pub fn dilated(&self, dilation: i32) -> Self {
-        Self::new(self.offset - dilation, self.size + dilation * 2)
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn dilated(&self, dilation: i32) -> Result<Self, OverflowError> {
+        let dilation = IVec3::splat(dilation);
+        Ok(Self::new(
+            self.offset.try_sub(dilation)?,
+            self.size.try_add(dilation.try_mul(IVec3::splat(2))?)?,
+        ))
     }
 
     /// Morphologically erodes this box by `erosion`.
-    pub fn erode(&mut self, erosion: i32) {
-        self.dilate(-erosion);
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows; `self` is then unchanged.
+    pub fn erode(&mut self, erosion: i32) -> Result<(), OverflowError> {
+        self.dilate(erosion.try_neg()?)
     }
 
     /// Returns a copy of this box, morphologically eroded by `erosion`.
-    #[must_use]
-    pub fn eroded(&self, erosion: i32) -> Self {
-        self.dilated(-erosion)
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn eroded(&self, erosion: i32) -> Result<Self, OverflowError> {
+        self.dilated(erosion.try_neg()?)
     }
 
     /// Returns an offset such that `Box::new(offset, size).middle() == self.middle()`.
     ///
     /// Like gdpc, this divides with truncation, while [`middle`](Self::middle) floors.
-    #[must_use]
-    pub fn centered_sub_box_offset(&self, size: IVec3) -> IVec3 {
-        self.offset + (self.size - size) / 2
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the result overflows.
+    pub fn centered_sub_box_offset(&self, size: IVec3) -> Result<IVec3, OverflowError> {
+        let half = self.size.try_sub(size)? / 2;
+        self.offset.try_add(half)
     }
 
     /// Returns a box of size `size` with the same middle as this box.
-    #[must_use]
-    pub fn centered_sub_box(&self, size: IVec3) -> Self {
-        Self::new(self.centered_sub_box_offset(size), size)
+    ///
+    /// # Errors
+    ///
+    /// See [`centered_sub_box_offset`](Self::centered_sub_box_offset).
+    pub fn centered_sub_box(&self, size: IVec3) -> Result<Self, OverflowError> {
+        Ok(Self::new(self.centered_sub_box_offset(size)?, size))
     }
 
     /// Returns the box between `corner_a` and `corner_b` (inclusive), which may be any opposing
     /// corners.
-    #[must_use]
-    pub fn between(corner_a: IVec3, corner_b: IVec3) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the size overflows.
+    pub fn between(corner_a: IVec3, corner_b: IVec3) -> Result<Self, OverflowError> {
         let (first, last) = ordered_corners_3d(corner_a, corner_b);
-        Self::new(first, last - first + 1)
+        Ok(Self::new(first, last.try_sub(first)?.try_add(IVec3::ONE)?))
     }
 
     /// Returns the smallest box containing all `points`, or `None` if there are none.
-    pub fn bounding(points: impl IntoIterator<Item = IVec3>) -> Option<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Overflow if the size overflows.
+    pub fn bounding(
+        points: impl IntoIterator<Item = IVec3>,
+    ) -> Result<Option<Self>, OverflowError> {
         let mut points = points.into_iter();
-        let first = points.next()?;
+        let Some(first) = points.next() else {
+            return Ok(None);
+        };
         let (min, max) = points.fold((first, first), |(min, max), p| (min.min(p), max.max(p)));
-        Some(Self::new(min, max - min + 1))
+        Ok(Some(Self::between(min, max)?))
     }
 
     /// Returns this box's XZ-plane as a rect.
@@ -1291,81 +1608,100 @@ impl Box {
     /// Iterates over all points on this box's surface.
     ///
     /// Like gdpc, a box with `size.y == 1` yields its single layer twice.
-    pub fn shell(&self) -> impl Iterator<Item = IVec3> + use<> {
-        let first = self.begin();
-        let last = self.end() - 1;
-        let bottom = loop_3d(first, IVec3::new(last.x, first.y, last.z) + 1);
-        let top = loop_3d(IVec3::new(first.x, last.y, first.z), last + 1);
-        let sides = (self.size.y >= 3).then(|| {
-            loop_3d(
-                IVec3::new(first.x, first.y + 1, first.z),
-                IVec3::new(last.x - 1, last.y - 1, first.z) + 1,
+    ///
+    /// # Errors
+    ///
+    /// Overflow if a corner of the surface overflows.
+    pub fn shell(&self) -> Result<impl Iterator<Item = IVec3> + use<>, OverflowError> {
+        let (f, l) = (self.begin(), self.last()?);
+        let bottom = loop_3d(
+            f,
+            IVec3::new(l.x.try_add(1)?, f.y.try_add(1)?, l.z.try_add(1)?),
+        );
+        let top = loop_3d(IVec3::new(f.x, l.y, f.z), l.try_add(IVec3::ONE)?);
+        let sides = if self.size.y >= 3 {
+            let y = f.y.try_add(1)?;
+            Some(
+                loop_3d(
+                    IVec3::new(f.x, y, f.z),
+                    IVec3::new(l.x, l.y, f.z.try_add(1)?),
+                )
+                .chain(loop_3d(
+                    IVec3::new(l.x, y, f.z),
+                    IVec3::new(l.x.try_add(1)?, l.y, l.z),
+                ))
+                .chain(loop_3d(
+                    IVec3::new(l.x, y, l.z),
+                    IVec3::new(f.x, l.y, l.z.try_sub(1)?),
+                ))
+                .chain(loop_3d(
+                    IVec3::new(f.x, y, l.z),
+                    IVec3::new(f.x.try_sub(1)?, l.y, f.z),
+                )),
             )
-            .chain(loop_3d(
-                IVec3::new(last.x, first.y + 1, first.z),
-                IVec3::new(last.x, last.y - 1, last.z - 1) + 1,
-            ))
-            .chain(loop_3d(
-                IVec3::new(last.x, first.y + 1, last.z),
-                IVec3::new(first.x + 1, last.y + 1, last.z) - 1,
-            ))
-            .chain(loop_3d(
-                IVec3::new(first.x, first.y + 1, last.z),
-                IVec3::new(first.x, last.y + 1, first.z + 1) - 1,
-            ))
-        });
-        bottom.chain(top).chain(sides.into_iter().flatten())
+        } else {
+            None
+        };
+        Ok(bottom.chain(top).chain(sides.into_iter().flatten()))
     }
 
     /// Iterates over all points on this box's edges.
     ///
     /// Like gdpc, a box with `size.y == 1` yields its single layer's edges twice.
-    pub fn wireframe(&self) -> impl Iterator<Item = IVec3> + use<> {
-        let first = self.begin();
-        let last = self.end() - 1;
-        let face = move |y: i32| {
-            loop_3d(
-                IVec3::new(first.x, y, first.z),
-                IVec3::new(last.x - 1, y, first.z) + 1,
+    ///
+    /// # Errors
+    ///
+    /// Overflow if a corner of the edges overflows.
+    pub fn wireframe(&self) -> Result<impl Iterator<Item = IVec3> + use<>, OverflowError> {
+        let (f, l) = (self.begin(), self.last()?);
+        let face = |y: i32| -> Result<_, OverflowError> {
+            let (y_up, y_down) = (y.try_add(1)?, y.try_sub(1)?);
+            Ok(loop_3d(
+                IVec3::new(f.x, y, f.z),
+                IVec3::new(l.x, y_up, f.z.try_add(1)?),
             )
             .chain(loop_3d(
-                IVec3::new(last.x, y, first.z),
-                IVec3::new(last.x, y, last.z - 1) + 1,
+                IVec3::new(l.x, y, f.z),
+                IVec3::new(l.x.try_add(1)?, y_up, l.z),
             ))
             .chain(loop_3d(
-                IVec3::new(last.x, y, last.z),
-                IVec3::new(first.x + 1, y, last.z) - 1,
+                IVec3::new(l.x, y, l.z),
+                IVec3::new(f.x, y_down, l.z.try_sub(1)?),
             ))
             .chain(loop_3d(
-                IVec3::new(first.x, y, last.z),
-                IVec3::new(first.x, y, first.z + 1) - 1,
+                IVec3::new(f.x, y, l.z),
+                IVec3::new(f.x.try_sub(1)?, y_down, f.z),
+            )))
+        };
+        let pillar = |x: i32, z: i32| -> Result<_, OverflowError> {
+            Ok(loop_3d(
+                IVec3::new(x, f.y.try_add(1)?, z),
+                IVec3::new(x.try_add(1)?, l.y, z.try_add(1)?),
             ))
         };
-        let pillar = move |x: i32, z: i32| {
-            loop_3d(
-                IVec3::new(x, first.y + 1, z),
-                IVec3::new(x, last.y - 1, z) + 1,
+        let sides = if self.size.y >= 3 {
+            Some(
+                pillar(f.x, f.z)?
+                    .chain(pillar(l.x, f.z)?)
+                    .chain(pillar(l.x, l.z)?)
+                    .chain(pillar(f.x, l.z)?),
             )
+        } else {
+            None
         };
-        let sides = (self.size.y >= 3).then(|| {
-            pillar(first.x, first.z)
-                .chain(pillar(last.x, first.z))
-                .chain(pillar(last.x, last.z))
-                .chain(pillar(first.x, last.z))
-        });
-        face(first.y)
-            .chain(face(last.y))
-            .chain(sides.into_iter().flatten())
+        Ok(face(f.y)?
+            .chain(face(l.y)?)
+            .chain(sides.into_iter().flatten()))
     }
 }
 
 /// Resolves a Python slice `[begin:end]` against a length.
-fn python_slice(begin: i32, end: i32, len: usize) -> (usize, usize) {
-    let resolve = |index: i32| -> usize {
-        let len_i64 = i64::try_from(len).unwrap_or(i64::MAX);
-        let index = i64::from(index);
+fn python_slice(begin: i64, end: i64, len: usize) -> (usize, usize) {
+    let len_i64 = i64::try_from(len).unwrap_or(i64::MAX);
+    let resolve = |index: i64| -> usize {
+        // Saturation cannot change the result: it is clamped to `0..=len` either way.
         let resolved = if index < 0 {
-            (index + len_i64).max(0)
+            index.saturating_add(len_i64).max(0)
         } else {
             index.min(len_i64)
         };
@@ -1375,14 +1711,19 @@ fn python_slice(begin: i32, end: i32, len: usize) -> (usize, usize) {
     (start, stop.max(start))
 }
 
+/// `python_slice` of one axis of a rect or box.
+fn axis_slice(offset: i32, size: i32, len: usize) -> (usize, usize) {
+    python_slice(i64::from(offset), wide_end(offset, size), len)
+}
+
 /// Returns the slice of `array` defined by `rect`, with numpy's slice semantics (negative indices
 /// count from the end; out-of-range bounds are clamped).
 pub fn rect_slice<A, S: Data<Elem = A>>(
     array: &ArrayBase<S, Ix2>,
     rect: Rect,
 ) -> ArrayView2<'_, A> {
-    let (x0, x1) = python_slice(rect.begin().x, rect.end().x, array.dim().0);
-    let (y0, y1) = python_slice(rect.begin().y, rect.end().y, array.dim().1);
+    let (x0, x1) = axis_slice(rect.offset.x, rect.size.x, array.dim().0);
+    let (y0, y1) = axis_slice(rect.offset.y, rect.size.y, array.dim().1);
     array.slice(s![x0..x1, y0..y1])
 }
 
@@ -1392,16 +1733,17 @@ pub fn set_rect_slice<A: Clone, S: DataMut<Elem = A>>(
     rect: Rect,
     value: A,
 ) {
-    let (x0, x1) = python_slice(rect.begin().x, rect.end().x, array.dim().0);
-    let (y0, y1) = python_slice(rect.begin().y, rect.end().y, array.dim().1);
+    let (x0, x1) = axis_slice(rect.offset.x, rect.size.x, array.dim().0);
+    let (y0, y1) = axis_slice(rect.offset.y, rect.size.y, array.dim().1);
     array.slice_mut(s![x0..x1, y0..y1]).fill(value);
 }
 
 /// Returns the slice of `array` defined by `box_`, with numpy's slice semantics.
 pub fn box_slice<A, S: Data<Elem = A>>(array: &ArrayBase<S, Ix3>, box_: Box) -> ArrayView3<'_, A> {
-    let (x0, x1) = python_slice(box_.begin().x, box_.end().x, array.dim().0);
-    let (y0, y1) = python_slice(box_.begin().y, box_.end().y, array.dim().1);
-    let (z0, z1) = python_slice(box_.begin().z, box_.end().z, array.dim().2);
+    let (o, s) = (box_.offset, box_.size);
+    let (x0, x1) = axis_slice(o.x, s.x, array.dim().0);
+    let (y0, y1) = axis_slice(o.y, s.y, array.dim().1);
+    let (z0, z1) = axis_slice(o.z, s.z, array.dim().2);
     array.slice(s![x0..x1, y0..y1, z0..z1])
 }
 
@@ -1411,9 +1753,10 @@ pub fn set_box_slice<A: Clone, S: DataMut<Elem = A>>(
     box_: Box,
     value: A,
 ) {
-    let (x0, x1) = python_slice(box_.begin().x, box_.end().x, array.dim().0);
-    let (y0, y1) = python_slice(box_.begin().y, box_.end().y, array.dim().1);
-    let (z0, z1) = python_slice(box_.begin().z, box_.end().z, array.dim().2);
+    let (o, s) = (box_.offset, box_.size);
+    let (x0, x1) = axis_slice(o.x, s.x, array.dim().0);
+    let (y0, y1) = axis_slice(o.y, s.y, array.dim().1);
+    let (z0, z1) = axis_slice(o.z, s.z, array.dim().2);
     array.slice_mut(s![x0..x1, y0..y1, z0..z1]).fill(value);
 }
 
@@ -1424,17 +1767,17 @@ pub fn set_box_slice<A: Clone, S: DataMut<Elem = A>>(
 /// Iterates over all points between `begin` and `end` (end-exclusive), stepping towards `end` in
 /// each axis. gdpc's one-argument form is `loop_2d(IVec2::ZERO, end)`.
 pub fn loop_2d(begin: IVec2, end: IVec2) -> impl Iterator<Item = IVec2> + use<> {
-    let ys = python_range(begin.y, end.y, non_zero_sign(end.y - begin.y));
-    python_range(begin.x, end.x, non_zero_sign(end.x - begin.x))
+    let ys = python_range(begin.y, end.y, step_towards(begin.y, end.y));
+    python_range(begin.x, end.x, step_towards(begin.x, end.x))
         .flat_map(move |x| ys.clone().map(move |y| IVec2::new(x, y)))
 }
 
 /// Iterates over all points between `begin` and `end` (end-exclusive), stepping towards `end` in
 /// each axis. gdpc's one-argument form is `loop_3d(IVec3::ZERO, end)`.
 pub fn loop_3d(begin: IVec3, end: IVec3) -> impl Iterator<Item = IVec3> + use<> {
-    let ys = python_range(begin.y, end.y, non_zero_sign(end.y - begin.y));
-    let zs = python_range(begin.z, end.z, non_zero_sign(end.z - begin.z));
-    python_range(begin.x, end.x, non_zero_sign(end.x - begin.x)).flat_map(move |x| {
+    let ys = python_range(begin.y, end.y, step_towards(begin.y, end.y));
+    let zs = python_range(begin.z, end.z, step_towards(begin.z, end.z));
+    python_range(begin.x, end.x, step_towards(begin.x, end.x)).flat_map(move |x| {
         let zs = zs.clone();
         ys.clone()
             .flat_map(move |y| zs.clone().map(move |z| IVec3::new(x, y, z)))
@@ -1442,188 +1785,219 @@ pub fn loop_3d(begin: IVec3, end: IVec3) -> impl Iterator<Item = IVec3> + use<> 
 }
 
 /// Iterates over all points in the rect between `corner1` and `corner2` (inclusive).
-pub fn cuboid_2d(corner1: IVec2, corner2: IVec2) -> impl Iterator<Item = IVec2> + use<> {
-    Rect::between(corner1, corner2).points()
+///
+/// # Errors
+///
+/// Overflow if the rect's size or end overflows.
+pub fn cuboid_2d(
+    corner1: IVec2,
+    corner2: IVec2,
+) -> Result<impl Iterator<Item = IVec2> + use<>, OverflowError> {
+    Rect::between(corner1, corner2)?.points()
 }
 
 /// Iterates over all points in the box between `corner1` and `corner2` (inclusive).
-pub fn cuboid_3d(corner1: IVec3, corner2: IVec3) -> impl Iterator<Item = IVec3> + use<> {
-    Box::between(corner1, corner2).points()
+///
+/// # Errors
+///
+/// Overflow if the box's size or end overflows.
+pub fn cuboid_3d(
+    corner1: IVec3,
+    corner2: IVec3,
+) -> Result<impl Iterator<Item = IVec3> + use<>, OverflowError> {
+    Box::between(corner1, corner2)?.points()
 }
 
-/// A dense n-dimensional grid of cells, indexed like a C-ordered numpy array.
-struct Grid {
-    dims: Vec<usize>,
+/// A dense `N`-dimensional grid of cells, indexed like a C-ordered numpy array.
+struct Grid<const N: usize> {
+    dims: [usize; N],
+    strides: [usize; N],
     cells: Vec<u8>,
 }
 
-impl Grid {
-    fn new(dims: Vec<usize>) -> Self {
-        let len = dims.iter().product();
-        Self {
+impl<const N: usize> Grid<N> {
+    fn new(dims: [usize; N]) -> Result<Self, OverflowError> {
+        let mut strides = [0; N];
+        let mut len = 1_usize;
+        for (stride, &dim) in strides.iter_mut().zip(&dims).rev() {
+            *stride = len;
+            len = len.try_mul(dim)?;
+        }
+        Ok(Self {
             dims,
+            strides,
             cells: vec![0; len],
-        }
-    }
-
-    /// Flat index of `coords`, with numpy's indexing rules: negative indices count from the end.
-    ///
-    /// Panics (gdpc: `IndexError`) if a coordinate is out of bounds.
-    fn numpy_index(&self, coords: &[i64]) -> usize {
-        coords
-            .iter()
-            .zip(&self.dims)
-            .fold(0, |flat, (&coord, &dim)| {
-                let dim_i64 = i64::try_from(dim).unwrap_or(i64::MAX);
-                let wrapped = if coord < 0 { coord + dim_i64 } else { coord };
-                assert!(
-                    (0..dim_i64).contains(&wrapped),
-                    "index {coord} is out of bounds for axis with size {dim}"
-                );
-                flat * dim + usize::try_from(wrapped).unwrap_or(0)
-            })
-    }
-
-    fn unravel(&self, mut flat: usize) -> Vec<i64> {
-        let mut coords = vec![0; self.dims.len()];
-        for (coord, &dim) in coords.iter_mut().zip(&self.dims).rev() {
-            *coord = i64::try_from(flat % dim).unwrap_or(0);
-            flat /= dim;
-        }
-        coords
-    }
-
-    /// Flat indices of the axis-aligned neighbors of `flat` (connectivity 1).
-    fn neighbors(&self, flat: usize) -> impl Iterator<Item = usize> + '_ {
-        let coords = self.unravel(flat);
-        let mut stride = 1;
-        let strides: Vec<usize> = self
-            .dims
-            .iter()
-            .rev()
-            .map(|&dim| {
-                let current = stride;
-                stride *= dim;
-                current
-            })
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect();
-        (0..self.dims.len()).flat_map(move |axis| {
-            let coord = coords[axis];
-            let dim = i64::try_from(self.dims[axis]).unwrap_or(i64::MAX);
-            let stride = strides[axis];
-            let below = (coord > 0).then(|| flat - stride);
-            let above = (coord + 1 < dim).then(|| flat + stride);
-            below.into_iter().chain(above)
         })
     }
 
+    /// Flat index of `coords`, with numpy's indexing rules: negative indices count from the end.
+    fn numpy_index(&self, coords: [i64; N]) -> Result<usize, VectorToolsError> {
+        let mut flat = 0_usize;
+        for ((&coord, &dim), &stride) in coords.iter().zip(&self.dims).zip(&self.strides) {
+            let dim_i64 = i64::try_from(dim)?;
+            let wrapped = if coord < 0 {
+                coord.try_add(dim_i64)?
+            } else {
+                coord
+            };
+            if !(0..dim_i64).contains(&wrapped) {
+                return Err(VectorToolsError::IndexOutOfBounds {
+                    index: coord,
+                    size: dim,
+                });
+            }
+            flat = flat.try_add(usize::try_from(wrapped)?.try_mul(stride)?)?;
+        }
+        Ok(flat)
+    }
+
+    fn set(&mut self, coords: [i64; N]) -> Result<(), VectorToolsError> {
+        let index = self.numpy_index(coords)?;
+        if let Some(cell) = self.cells.get_mut(index) {
+            *cell = 1;
+        }
+        Ok(())
+    }
+
+    fn is_set(&self, coords: [i64; N]) -> Result<bool, VectorToolsError> {
+        let index = self.numpy_index(coords)?;
+        Ok(self.cells.get(index).is_some_and(|&cell| cell != 0))
+    }
+
+    fn unravel(&self, flat: usize) -> Result<[i64; N], OverflowError> {
+        let mut coords = [0; N];
+        for ((coord, &dim), &stride) in coords.iter_mut().zip(&self.dims).zip(&self.strides) {
+            let index = flat
+                .checked_div(stride)
+                .and_then(|quotient| quotient.checked_rem(dim))
+                .or_overflow()?;
+            *coord = i64::try_from(index)?;
+        }
+        Ok(coords)
+    }
+
+    /// Flat indices of the axis-aligned neighbors of `flat` (connectivity 1).
+    fn neighbors(&self, flat: usize) -> Result<Vec<usize>, OverflowError> {
+        let coords = self.unravel(flat)?;
+        let mut neighbors = Vec::with_capacity(N.saturating_mul(2));
+        for ((&coord, &dim), &stride) in coords.iter().zip(&self.dims).zip(&self.strides) {
+            if coord > 0 {
+                neighbors.push(flat.try_sub(stride)?);
+            }
+            if coord.try_add(1)? < i64::try_from(dim)? {
+                neighbors.push(flat.try_add(stride)?);
+            }
+        }
+        Ok(neighbors)
+    }
+
     /// numpy's `argwhere`: coordinates of the nonzero cells, in C order.
-    fn argwhere(&self) -> impl Iterator<Item = Vec<i64>> + '_ {
+    fn argwhere(&self) -> Result<Vec<[i64; N]>, OverflowError> {
         self.cells
             .iter()
             .enumerate()
             .filter(|&(_, &cell)| cell != 0)
             .map(|(flat, _)| self.unravel(flat))
+            .collect()
     }
 
     /// skimage's `flood_fill(grid, seed, 1, connectivity=1)`.
-    fn flood_fill(&mut self, seed: usize) {
-        let target = self.cells[seed];
+    fn flood_fill(&mut self, seed: usize) -> Result<(), OverflowError> {
+        let Some(&target) = self.cells.get(seed) else {
+            return Ok(());
+        };
         let mut stack = vec![seed];
         let mut visited = vec![false; self.cells.len()];
-        visited[seed] = true;
+        if let Some(seen) = visited.get_mut(seed) {
+            *seen = true;
+        }
         while let Some(flat) = stack.pop() {
-            self.cells[flat] = 1;
-            let next: Vec<usize> = self
-                .neighbors(flat)
-                .filter(|&n| !visited[n] && self.cells[n] == target)
-                .collect();
-            for n in next {
-                visited[n] = true;
-                stack.push(n);
+            if let Some(cell) = self.cells.get_mut(flat) {
+                *cell = 1;
+            }
+            for neighbor in self.neighbors(flat)? {
+                let unvisited = visited.get(neighbor) == Some(&false);
+                if unvisited && self.cells.get(neighbor) == Some(&target) {
+                    if let Some(seen) = visited.get_mut(neighbor) {
+                        *seen = true;
+                    }
+                    stack.push(neighbor);
+                }
             }
         }
+        Ok(())
     }
 
     /// scipy's `binary_dilation(grid, iterations=iterations)` with the default cross structure.
-    fn binary_dilate(&mut self, iterations: usize) {
+    fn binary_dilate(&mut self, iterations: usize) -> Result<(), OverflowError> {
         for _ in 0..iterations {
-            let dilated: Vec<u8> = (0..self.cells.len())
-                .map(|flat| {
-                    u8::from(
-                        self.cells[flat] != 0 || self.neighbors(flat).any(|n| self.cells[n] != 0),
-                    )
-                })
-                .collect();
+            let mut dilated = Vec::with_capacity(self.cells.len());
+            for (flat, &cell) in self.cells.iter().enumerate() {
+                let set = cell != 0
+                    || self
+                        .neighbors(flat)?
+                        .into_iter()
+                        .any(|neighbor| self.cells.get(neighbor).is_some_and(|&c| c != 0));
+                dilated.push(u8::from(set));
+            }
             self.cells = dilated;
         }
+        Ok(())
     }
 }
 
-fn dims_of(size: &[i32]) -> Vec<usize> {
-    size.iter()
-        .map(|&s| usize::try_from(s).unwrap_or(0))
-        .collect()
+/// `point - offset` in `i64`. Exact: the difference of two `i32` always fits.
+fn local_coords<const N: usize>(point: [i32; N], offset: [i32; N]) -> [i64; N] {
+    let mut local = [0; N];
+    for ((l, &p), &o) in local.iter_mut().zip(&point).zip(&offset) {
+        *l = i64::from(p).saturating_sub(i64::from(o));
+    }
+    local
+}
+
+/// `coords + offset`, converted back to `i32`.
+fn global_coords<const N: usize>(
+    coords: [i64; N],
+    offset: [i64; N],
+) -> Result<[i32; N], OverflowError> {
+    let mut global = [0; N];
+    for ((g, &c), &o) in global.iter_mut().zip(&coords).zip(&offset) {
+        *g = i32::try_from(c.try_add(o)?)?;
+    }
+    Ok(global)
 }
 
 /// The shared body of [`filled_2d`] and [`filled_3d`].
-fn filled_points(
-    points: &[Vec<i64>],
-    seed: &[i64],
-    offset: &[i32],
-    size: &[i32],
+fn filled_points<const N: usize>(
+    points: &[[i32; N]],
+    seed: [i32; N],
+    offset: [i32; N],
+    size: [i32; N],
     include_input_points: bool,
-) -> Vec<Vec<i64>> {
-    let mut point_map = Grid::new(dims_of(size));
-    let local = |p: &[i64]| -> Vec<i64> {
-        p.iter()
-            .zip(offset)
-            .map(|(&c, &o)| c - i64::from(o))
-            .collect()
-    };
-    for point in points {
-        let index = point_map.numpy_index(&local(point));
-        point_map.cells[index] = 1;
+) -> Result<Vec<[i32; N]>, VectorToolsError> {
+    let mut point_map = Grid::new(size.map(|s| usize::try_from(s).unwrap_or(0)))?;
+    for &point in points {
+        point_map.set(local_coords(point, offset))?;
     }
     let mut filled = Grid {
-        dims: point_map.dims.clone(),
+        dims: point_map.dims,
+        strides: point_map.strides,
         cells: point_map.cells.clone(),
     };
-    let seed_index = filled.numpy_index(&local(seed));
-    filled.flood_fill(seed_index);
+    let seed_index = filled.numpy_index(local_coords(seed, offset))?;
+    filled.flood_fill(seed_index)?;
     if !include_input_points {
         for (cell, &point) in filled.cells.iter_mut().zip(&point_map.cells) {
-            *cell -= point;
+            // Exact: every input point is also set in `filled`.
+            *cell = cell.saturating_sub(point);
         }
     }
-    filled
-        .argwhere()
-        .map(|coords| {
-            coords
-                .iter()
-                .zip(offset)
-                .map(|(&c, &o)| c + i64::from(o))
-                .collect()
-        })
-        .collect()
-}
-
-fn to_ivec2(coords: &[i64]) -> IVec2 {
-    IVec2::new(
-        i32::try_from(coords[0]).unwrap_or_default(),
-        i32::try_from(coords[1]).unwrap_or_default(),
-    )
-}
-
-fn to_ivec3(coords: &[i64]) -> IVec3 {
-    IVec3::new(
-        i32::try_from(coords[0]).unwrap_or_default(),
-        i32::try_from(coords[1]).unwrap_or_default(),
-        i32::try_from(coords[2]).unwrap_or_default(),
-    )
+    let offset = offset.map(i64::from);
+    Ok(filled
+        .argwhere()?
+        .into_iter()
+        .map(|coords| global_coords(coords, offset))
+        .collect::<Result<_, _>>()?)
 }
 
 /// Fills the shape outlined by `points`, starting at `seed_point`, and returns the resulting
@@ -1632,74 +2006,62 @@ fn to_ivec3(coords: &[i64]) -> IVec3 {
 /// `bounding_rect` should contain all `points`; if `None`, it is calculated. Like gdpc, the fill
 /// is 4-connected, and if `seed_point` is itself on the outline, only the outline is returned.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics (gdpc: `IndexError`) if `points` is empty, or a point or `seed_point` lies outside
-/// `bounding_rect` (by more than one rect size on the negative side: numpy wraps negative
+/// [`VectorToolsError::EmptyPointSet`] if `points` is empty and there is no `bounding_rect`;
+/// [`VectorToolsError::IndexOutOfBounds`] (gdpc: `IndexError`) if a point or `seed_point` lies
+/// outside `bounding_rect` (by more than one rect size on the negative side: numpy wraps negative
 /// indices around, and so does this port).
-#[must_use]
 pub fn filled_2d(
     points: &[IVec2],
     seed_point: IVec2,
     bounding_rect: Option<Rect>,
     include_input_points: bool,
-) -> Vec<IVec2> {
-    let rect = bounding_rect
-        .or_else(|| Rect::bounding(points.iter().copied()))
-        .expect("cannot fill an empty point set");
-    let points: Vec<Vec<i64>> = points
-        .iter()
-        .map(|p| vec![i64::from(p.x), i64::from(p.y)])
-        .collect();
-    let seed = [i64::from(seed_point.x), i64::from(seed_point.y)];
-    filled_points(
+) -> Result<Vec<IVec2>, VectorToolsError> {
+    let rect = match bounding_rect {
+        Some(rect) => rect,
+        None => Rect::bounding(points.iter().copied())?.ok_or(VectorToolsError::EmptyPointSet)?,
+    };
+    let points: Vec<[i32; 2]> = points.iter().map(|p| p.to_array()).collect();
+    Ok(filled_points(
         &points,
-        &seed,
-        &rect.offset.to_array(),
-        &rect.size.to_array(),
+        seed_point.to_array(),
+        rect.offset.to_array(),
+        rect.size.to_array(),
         include_input_points,
-    )
-    .iter()
-    .map(|coords| to_ivec2(coords))
-    .collect()
+    )?
+    .into_iter()
+    .map(IVec2::from_array)
+    .collect())
 }
 
 /// Fills the shape outlined by `points`, starting at `seed_point`, and returns the resulting
 /// points in x-major order. See [`filled_2d`].
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics (gdpc: `IndexError`) if `points` is empty, or a point or `seed_point` lies outside
-/// `bounding_box` (see [`filled_2d`] for numpy's negative wrapping).
-#[must_use]
+/// See [`filled_2d`].
 pub fn filled_3d(
     points: &[IVec3],
     seed_point: IVec3,
     bounding_box: Option<Box>,
     include_input_points: bool,
-) -> Vec<IVec3> {
-    let box_ = bounding_box
-        .or_else(|| Box::bounding(points.iter().copied()))
-        .expect("cannot fill an empty point set");
-    let points: Vec<Vec<i64>> = points
-        .iter()
-        .map(|p| vec![i64::from(p.x), i64::from(p.y), i64::from(p.z)])
-        .collect();
-    let seed = [
-        i64::from(seed_point.x),
-        i64::from(seed_point.y),
-        i64::from(seed_point.z),
-    ];
-    filled_points(
+) -> Result<Vec<IVec3>, VectorToolsError> {
+    let box_ = match bounding_box {
+        Some(box_) => box_,
+        None => Box::bounding(points.iter().copied())?.ok_or(VectorToolsError::EmptyPointSet)?,
+    };
+    let points: Vec<[i32; 3]> = points.iter().map(|p| p.to_array()).collect();
+    Ok(filled_points(
         &points,
-        &seed,
-        &box_.offset.to_array(),
-        &box_.size.to_array(),
+        seed_point.to_array(),
+        box_.offset.to_array(),
+        box_.size.to_array(),
         include_input_points,
-    )
-    .iter()
-    .map(|coords| to_ivec3(coords))
-    .collect()
+    )?
+    .into_iter()
+    .map(IVec3::from_array)
+    .collect())
 }
 
 /// gdpc's `_lineArray`: points on the line from `begin` to `end`, optionally thickened.
@@ -1709,171 +2071,213 @@ pub fn filled_3d(
     clippy::as_conversions,
     reason = "mirrors numpy's float interpolation and rint"
 )]
-fn line_points(begin: &[i32], end: &[i32], width: i32) -> Vec<Vec<i64>> {
-    let delta: Vec<i64> = begin
-        .iter()
-        .zip(end)
-        .map(|(&b, &e)| i64::from(e) - i64::from(b))
-        .collect();
+fn line_points<const N: usize>(
+    begin: [i32; N],
+    end: [i32; N],
+    width: i32,
+) -> Result<Vec<[i32; N]>, VectorToolsError> {
+    let delta = local_coords(end, begin);
     let max_delta = delta.iter().map(|d| d.abs()).max().unwrap_or(0);
     if max_delta == 0 {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let points: Vec<Vec<i64>> = (0..=max_delta)
-        .map(|step| {
-            delta
-                .iter()
-                .zip(begin)
-                .map(|(&d, &b)| {
-                    ((d * step) as f64 / max_delta as f64 + f64::from(b)).round_ties_even() as i64
-                })
-                .collect()
-        })
-        .collect();
+    let mut points = Vec::new();
+    for step in 0..=max_delta {
+        let mut point = [0; N];
+        for ((p, &d), &b) in point.iter_mut().zip(&delta).zip(&begin) {
+            let interpolated = d.try_mul(step)? as f64 / max_delta as f64 + f64::from(b);
+            *p = i32::try_from(interpolated.round_ties_even() as i64)?;
+        }
+        points.push(point);
+    }
     if width <= 1 {
-        return points;
+        return Ok(points);
     }
-    let min_point: Vec<i64> = begin
-        .iter()
-        .zip(end)
-        .map(|(&b, &e)| i64::from(b.min(e)))
-        .collect();
+    let mut min_point = [0_i32; N];
+    for ((m, &b), &e) in min_point.iter_mut().zip(&begin).zip(&end) {
+        *m = b.min(e);
+    }
     let width = i64::from(width);
-    let array_width = usize::try_from(max_delta + width * 2).unwrap_or(0);
-    let mut grid = Grid::new(vec![array_width; begin.len()]);
-    for point in &points {
-        let local: Vec<i64> = point
-            .iter()
-            .zip(&min_point)
-            .map(|(&p, &m)| p - m + width)
-            .collect();
-        let index = grid.numpy_index(&local);
-        grid.cells[index] = 1;
+    let array_width = usize::try_from(max_delta.try_add(width.try_mul(2)?)?).unwrap_or(0);
+    let mut grid = Grid::new([array_width; N])?;
+    for &point in &points {
+        let mut local = local_coords(point, min_point);
+        for coord in &mut local {
+            *coord = coord.try_add(width)?;
+        }
+        grid.set(local)?;
     }
-    grid.binary_dilate(usize::try_from(width - 1).unwrap_or(0));
-    grid.argwhere()
-        .map(|coords| {
-            coords
-                .iter()
-                .zip(&min_point)
-                .map(|(&c, &m)| c + m - width)
-                .collect()
-        })
-        .collect()
+    grid.binary_dilate(usize::try_from(width.try_sub(1)?).unwrap_or(0))?;
+    let mut offset = [0_i64; N];
+    for (o, &m) in offset.iter_mut().zip(&min_point) {
+        *o = i64::from(m).try_sub(width)?;
+    }
+    Ok(grid
+        .argwhere()?
+        .into_iter()
+        .map(|coords| global_coords(coords, offset))
+        .collect::<Result<_, _>>()?)
 }
 
 /// Returns the points on the line between `begin` and `end` (inclusive).
 ///
 /// Like gdpc, the line between two equal points is empty, coordinates are rounded half to even,
 /// and a `width > 1` line is returned in x-major order instead of line order.
-#[must_use]
-pub fn line_2d(begin: IVec2, end: IVec2, width: i32) -> Vec<IVec2> {
-    line_points(&begin.to_array(), &end.to_array(), width)
-        .iter()
-        .map(|p| to_ivec2(p))
-        .collect()
+///
+/// # Errors
+///
+/// Overflow if a point of the (thickened) line overflows.
+pub fn line_2d(begin: IVec2, end: IVec2, width: i32) -> Result<Vec<IVec2>, VectorToolsError> {
+    Ok(line_points(begin.to_array(), end.to_array(), width)?
+        .into_iter()
+        .map(IVec2::from_array)
+        .collect())
 }
 
 /// Returns the points on the line between `begin` and `end` (inclusive). See [`line_2d`].
-#[must_use]
-pub fn line_3d(begin: IVec3, end: IVec3, width: i32) -> Vec<IVec3> {
-    line_points(&begin.to_array(), &end.to_array(), width)
-        .iter()
-        .map(|p| to_ivec3(p))
-        .collect()
+///
+/// # Errors
+///
+/// See [`line_2d`].
+pub fn line_3d(begin: IVec3, end: IVec3, width: i32) -> Result<Vec<IVec3>, VectorToolsError> {
+    Ok(line_points(begin.to_array(), end.to_array(), width)?
+        .into_iter()
+        .map(IVec3::from_array)
+        .collect())
 }
 
-/// Returns all points on the lines that connect `points` (and the last to the first if `closed`).
-#[must_use]
-pub fn line_sequence_2d(points: &[IVec2], closed: bool) -> Vec<IVec2> {
+/// The segments `(points[i], points[i+1])`, preceded by `(last, first)` if `closed`.
+fn segments<T: Copy>(points: &[T], closed: bool) -> impl Iterator<Item = (T, T)> + '_ {
     let closing = points.last().zip(points.first()).filter(|_| closed);
     closing
         .into_iter()
-        .chain(points.windows(2).map(|pair| (&pair[0], &pair[1])))
-        .flat_map(|(&a, &b)| line_2d(a, b, 1))
-        .collect()
+        .chain(points.iter().zip(points.iter().skip(1)))
+        .map(|(&a, &b)| (a, b))
 }
 
 /// Returns all points on the lines that connect `points` (and the last to the first if `closed`).
-#[must_use]
-pub fn line_sequence_3d(points: &[IVec3], closed: bool) -> Vec<IVec3> {
-    let closing = points.last().zip(points.first()).filter(|_| closed);
-    closing
-        .into_iter()
-        .chain(points.windows(2).map(|pair| (&pair[0], &pair[1])))
-        .flat_map(|(&a, &b)| line_3d(a, b, 1))
-        .collect()
+///
+/// # Errors
+///
+/// See [`line_2d`].
+pub fn line_sequence_2d(points: &[IVec2], closed: bool) -> Result<Vec<IVec2>, VectorToolsError> {
+    let mut out = Vec::new();
+    for (a, b) in segments(points, closed) {
+        out.extend(line_2d(a, b, 1)?);
+    }
+    Ok(out)
+}
+
+/// Returns all points on the lines that connect `points` (and the last to the first if `closed`).
+///
+/// # Errors
+///
+/// See [`line_2d`].
+pub fn line_sequence_3d(points: &[IVec3], closed: bool) -> Result<Vec<IVec3>, VectorToolsError> {
+    let mut out = Vec::new();
+    for (a, b) in segments(points, closed) {
+        out.extend(line_3d(a, b, 1)?);
+    }
+    Ok(out)
+}
+
+/// `center + (x, y)`.
+fn offset_2d(center: IVec2, x: i32, y: i32) -> Result<IVec2, OverflowError> {
+    center.try_add(IVec2::new(x, y))
 }
 
 /// Returns the points of the specified circle, sorted.
 ///
 /// If `diameter` is even, `center` is the bottom-left center point.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Like gdpc (`IndexError`), panics for a filled circle of diameter 1 or 2.
-#[must_use]
-pub fn circle(center: IVec2, diameter: i32, filled: bool) -> Vec<IVec2> {
+/// Like gdpc (`IndexError`), [`VectorToolsError::IndexOutOfBounds`] for a filled circle of
+/// diameter 1 or 2; overflow if a point overflows.
+pub fn circle(center: IVec2, diameter: i32, filled: bool) -> Result<Vec<IVec2>, VectorToolsError> {
     if diameter == 0 {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let e = 1 - python_mod(diameter, 2);
+    let e = 1_i32.try_sub(python_mod(diameter, 2)?)?;
     let mut points = Vec::new();
-    let mut eight_points = |x: i32, y: i32| {
+    let mut eight_points = |x: i32, y: i32| -> Result<(), OverflowError> {
+        let (ex, ey, nx, ny) = (e.try_add(x)?, e.try_add(y)?, x.try_neg()?, y.try_neg()?);
         points.extend([
-            center + IVec2::new(e + x, e + y),
-            center + IVec2::new(-x, e + y),
-            center + IVec2::new(e + x, -y),
-            center + IVec2::new(-x, -y),
-            center + IVec2::new(e + y, e + x),
-            center + IVec2::new(-y, e + x),
-            center + IVec2::new(e + y, -x),
-            center + IVec2::new(-y, -x),
+            offset_2d(center, ex, ey)?,
+            offset_2d(center, nx, ey)?,
+            offset_2d(center, ex, ny)?,
+            offset_2d(center, nx, ny)?,
+            offset_2d(center, ey, ex)?,
+            offset_2d(center, ny, ex)?,
+            offset_2d(center, ey, nx)?,
+            offset_2d(center, ny, nx)?,
         ]);
+        Ok(())
     };
-    let radius = floor_div(diameter - 1, 2);
+    let radius = floor_div(diameter.try_sub(1)?, 2)?;
     let (mut x, mut y) = (0, radius);
-    let mut d = 3 - 2 * radius;
-    eight_points(x, y);
+    let mut d = 3_i32.try_sub(radius.try_mul(2)?)?;
+    eight_points(x, y)?;
     while y >= x {
-        x += 1;
+        x = x.try_add(1)?;
         if d > 0 {
-            y -= 1;
-            d += 4 * (x - y) + 10;
+            y = y.try_sub(1)?;
+            d = d.try_add(x.try_sub(y)?.try_mul(4)?.try_add(10)?)?;
         } else {
-            d += 4 * x + 6;
+            d = d.try_add(x.try_mul(4)?.try_add(6)?)?;
         }
-        eight_points(x, y);
+        eight_points(x, y)?;
     }
     let points = sorted_2d(points);
     if filled {
         return filled_2d(
             &points,
             center,
-            Some(Rect::new(center - radius, IVec2::splat(diameter))),
+            Some(Rect::new(
+                center.try_sub(IVec2::splat(radius))?,
+                IVec2::splat(diameter),
+            )),
             true,
         );
     }
-    points
+    Ok(points)
+}
+
+/// The center and inclusive size of the volume between `corner1` and `corner2` (ordered).
+fn fitting_2d(corner1: IVec2, corner2: IVec2) -> Result<(IVec2, IVec2), VectorToolsError> {
+    let (corner1, corner2) = ordered_corners_2d(corner1, corner2);
+    let center = floor_div_2d(corner1.try_add(corner2)?, 2)?;
+    let size = corner2.try_sub(corner1)?.try_add(IVec2::ONE)?;
+    Ok((center, size))
+}
+
+/// The center and inclusive size of the volume between `corner1` and `corner2` (ordered).
+fn fitting_3d(corner1: IVec3, corner2: IVec3) -> Result<(IVec3, IVec3), VectorToolsError> {
+    let (corner1, corner2) = ordered_corners_3d(corner1, corner2);
+    let center = floor_div_3d(corner1.try_add(corner2)?, 2)?;
+    let size = corner2.try_sub(corner1)?.try_add(IVec3::ONE)?;
+    Ok((center, size))
 }
 
 /// Returns the points of the largest circle that fits between `corner1` and `corner2`, sorted.
 ///
-/// # Panics
+/// # Errors
 ///
 /// See [`circle`].
-#[must_use]
-pub fn fitting_circle(corner1: IVec2, corner2: IVec2, filled: bool) -> Vec<IVec2> {
-    let (corner1, corner2) = ordered_corners_2d(corner1, corner2);
-    let diameter = (corner2 - corner1).min_element() + 1;
-    circle(floor_div_2d(corner1 + corner2, 2), diameter, filled)
+pub fn fitting_circle(
+    corner1: IVec2,
+    corner2: IVec2,
+    filled: bool,
+) -> Result<Vec<IVec2>, VectorToolsError> {
+    let (center, size) = fitting_2d(corner1, corner2)?;
+    circle(center, size.min_element(), filled)
 }
 
 /// Returns the points of the specified ellipse, sorted.
 ///
 /// If `diameters[axis]` is even, `center[axis]` is the lower center point in that axis.
 ///
-/// # Panics
+/// # Errors
 ///
 /// See [`circle`], which this uses when both diameters are equal.
 #[expect(
@@ -1881,88 +2285,100 @@ pub fn fitting_circle(corner1: IVec2, corner2: IVec2, filled: bool) -> Vec<IVec2
     clippy::as_conversions,
     reason = "mirrors gdpc's float decision parameters"
 )]
-#[must_use]
-pub fn ellipse(center: IVec2, diameters: IVec2, filled: bool) -> Vec<IVec2> {
+pub fn ellipse(
+    center: IVec2,
+    diameters: IVec2,
+    filled: bool,
+) -> Result<Vec<IVec2>, VectorToolsError> {
     if diameters.x == 0 || diameters.y == 0 {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     if diameters.x == diameters.y {
         return circle(center, diameters.x, filled);
     }
-    let e = IVec2::ONE - diameters % 2;
+    let e = IVec2::ONE.try_sub(IVec2::new(diameters.x % 2, diameters.y % 2))?;
     let mut points = Vec::new();
-    let mut four_points = |x: i32, y: i32| {
+    let mut four_points = |x: i64, y: i64| -> Result<(), VectorToolsError> {
+        let (x, y) = (
+            i32::try_from(x).unwrap_or_default(),
+            i32::try_from(y).unwrap_or_default(),
+        );
+        let (ex, ey, nx, ny) = (e.x.try_add(x)?, e.y.try_add(y)?, x.try_neg()?, y.try_neg()?);
         points.extend([
-            center + IVec2::new(e.x + x, e.y + y),
-            center + IVec2::new(-x, e.y + y),
-            center + IVec2::new(e.x + x, -y),
-            center + IVec2::new(-x, -y),
+            offset_2d(center, ex, ey)?,
+            offset_2d(center, nx, ey)?,
+            offset_2d(center, ex, ny)?,
+            offset_2d(center, nx, ny)?,
         ]);
         if filled {
             points.extend(line_2d(
-                center + IVec2::new(-x, e.y + y),
-                center + IVec2::new(e.x + x, e.y + y),
+                offset_2d(center, nx, ey)?,
+                offset_2d(center, ex, ey)?,
                 1,
-            ));
+            )?);
             points.extend(line_2d(
-                center + IVec2::new(-x, -y),
-                center + IVec2::new(e.x + x, -y),
+                offset_2d(center, nx, ny)?,
+                offset_2d(center, ex, ny)?,
                 1,
-            ));
+            )?);
         }
+        Ok(())
     };
-    let radii = floor_div_2d(diameters - 1, 2);
+    let radii = floor_div_2d(diameters.try_sub(IVec2::ONE)?, 2)?;
     let (rx, ry) = (i64::from(radii.x), i64::from(radii.y));
+    let (rx_squared, ry_squared) = (rx.try_mul(rx)?, ry.try_mul(ry)?);
+    let (two_rx_squared, two_ry_squared) = (rx_squared.try_mul(2)?, ry_squared.try_mul(2)?);
     let (mut x, mut y) = (0_i64, ry);
-    let mut d1 = 0.25f64.mul_add((rx * rx) as f64, (ry * ry - rx * rx * ry) as f64);
-    let mut dx = 2 * ry * ry * x;
-    let mut dy = 2 * rx * rx * y;
-    let as_i32 = |v: i64| i32::try_from(v).unwrap_or_default();
+    let mut d1 = 0.25f64.mul_add(
+        rx_squared as f64,
+        ry_squared.try_sub(rx_squared.try_mul(ry)?)? as f64,
+    );
+    let mut dx = two_ry_squared.try_mul(x)?;
+    let mut dy = two_rx_squared.try_mul(y)?;
     while dx < dy {
-        four_points(as_i32(x), as_i32(y));
-        x += 1;
-        dx += 2 * ry * ry;
+        four_points(x, y)?;
+        x = x.try_add(1)?;
+        dx = dx.try_add(two_ry_squared)?;
         if d1 < 0.0 {
-            d1 += (dx + ry * ry) as f64;
+            d1 += dx.try_add(ry_squared)? as f64;
         } else {
-            y -= 1;
-            dy -= 2 * rx * rx;
-            d1 += (dx - dy + ry * ry) as f64;
+            y = y.try_sub(1)?;
+            dy = dy.try_sub(two_rx_squared)?;
+            d1 += dx.try_sub(dy)?.try_add(ry_squared)? as f64;
         }
     }
     let (xf, yf) = (x as f64, y as f64);
-    let mut d2 = ((rx * rx) as f64).mul_add(
+    let mut d2 = (rx_squared as f64).mul_add(
         (yf - 1.0) * (yf - 1.0),
-        (ry * ry) as f64 * ((xf + 0.5) * (xf + 0.5)),
-    ) - (rx * rx * ry * ry) as f64;
+        ry_squared as f64 * ((xf + 0.5) * (xf + 0.5)),
+    ) - rx_squared.try_mul(ry_squared)? as f64;
     while y >= 0 {
-        four_points(as_i32(x), as_i32(y));
-        y -= 1;
-        dy -= 2 * rx * rx;
+        four_points(x, y)?;
+        y = y.try_sub(1)?;
+        dy = dy.try_sub(two_rx_squared)?;
         if d2 > 0.0 {
-            d2 += (rx * rx - dy) as f64;
+            d2 += rx_squared.try_sub(dy)? as f64;
         } else {
-            x += 1;
-            dx += 2 * ry * ry;
-            d2 += (dx - dy + rx * rx) as f64;
+            x = x.try_add(1)?;
+            dx = dx.try_add(two_ry_squared)?;
+            d2 += dx.try_sub(dy)?.try_add(rx_squared)? as f64;
         }
     }
-    sorted_2d(points)
+    Ok(sorted_2d(points))
 }
 
 /// Returns the points of the largest ellipse that fits between `corner1` and `corner2`, sorted.
 ///
-/// # Panics
+/// # Errors
 ///
 /// See [`ellipse`].
-#[must_use]
-pub fn fitting_ellipse(corner1: IVec2, corner2: IVec2, filled: bool) -> Vec<IVec2> {
-    let (corner1, corner2) = ordered_corners_2d(corner1, corner2);
-    ellipse(
-        floor_div_2d(corner1 + corner2, 2),
-        corner2 - corner1 + 1,
-        filled,
-    )
+pub fn fitting_ellipse(
+    corner1: IVec2,
+    corner2: IVec2,
+    filled: bool,
+) -> Result<Vec<IVec2>, VectorToolsError> {
+    let (center, size) = fitting_2d(corner1, corner2)?;
+    ellipse(center, size, filled)
 }
 
 /// Returns the points of the specified cylinder along `axis`.
@@ -1970,10 +2386,9 @@ pub fn fitting_ellipse(corner1: IVec2, corner2: IVec2, filled: bool) -> Vec<IVec
 /// If a diameter is even, `base_center` is the lower center point in that axis. `tube` has
 /// precedence over `hollow`. gdpc's `diameters: int` form is `IVec2::splat(diameter)`.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics if `axis > 2`.
-#[must_use]
+/// [`VectorToolsError::InvalidDimension`] if `axis > 2`; overflow if a point overflows.
 pub fn cylinder(
     base_center: IVec3,
     diameters: IVec2,
@@ -1981,12 +2396,17 @@ pub fn cylinder(
     axis: usize,
     tube: bool,
     hollow: bool,
-) -> Vec<IVec3> {
+) -> Result<Vec<IVec3>, VectorToolsError> {
     if diameters.x == 0 || diameters.y == 0 || length == 0 {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let corner1 = base_center - add_dimension((diameters - 1) / 2, axis, 0);
-    let corner2 = corner1 + add_dimension(diameters - 1, axis, length - 1);
+    let diameters_minus_one = diameters.try_sub(IVec2::ONE)?;
+    let corner1 = base_center.try_sub(add_dimension(diameters_minus_one / 2, axis, 0)?)?;
+    let corner2 = corner1.try_add(add_dimension(
+        diameters_minus_one,
+        axis,
+        length.try_sub(1)?,
+    )?)?;
     fitting_cylinder(corner1, corner2, axis, tube, hollow)
 }
 
@@ -1995,46 +2415,46 @@ pub fn cylinder(
 ///
 /// Inherits [`get_dimensionality`]'s preserved bug: some flat volumes are misclassified.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics if `axis > 2`.
-#[must_use]
+/// [`VectorToolsError::InvalidDimension`] if `axis > 2`; overflow if a point overflows.
 pub fn fitting_cylinder(
     corner1: IVec3,
     corner2: IVec3,
     axis: usize,
     tube: bool,
     hollow: bool,
-) -> Vec<IVec3> {
+) -> Result<Vec<IVec3>, VectorToolsError> {
     let (corner1, corner2) = ordered_corners_3d(corner1, corner2);
     let (dimensionality, flat_sides) = get_dimensionality(corner1, corner2);
     if dimensionality == 0 {
-        return vec![corner1];
+        return Ok(vec![corner1]);
     }
-    if dimensionality == 1 || (dimensionality == 2 && flat_sides[0] != axis) {
-        return cuboid_3d(corner1, corner2).collect();
+    if dimensionality == 1 || (dimensionality == 2 && flat_sides.first() != Some(&axis)) {
+        return Ok(cuboid_3d(corner1, corner2)?.collect());
     }
-    let base_corner1 = drop_dimension(corner1, axis);
-    let base_corner2 = drop_dimension(corner2, axis);
-    let (h0, hn) = (corner1[axis], corner2[axis]);
+    let base_corner1 = drop_dimension(corner1, axis)?;
+    let base_corner2 = drop_dimension(corner2, axis)?;
+    let (h0, hn) = (component(corner1, axis)?, component(corner2, axis)?);
 
-    let ellipse_points_2d = fitting_ellipse(base_corner1, base_corner2, false);
-    let ellipse_points_3d: Vec<IVec3> = ellipse_points_2d
+    let ellipse_points_2d = fitting_ellipse(base_corner1, base_corner2, false)?;
+    let ellipse_points_3d = ellipse_points_2d
         .iter()
         .map(|&p| add_dimension(p, axis, h0))
-        .collect();
+        .collect::<Result<Vec<_>, _>>()?;
     let (base_points, body_points) = if tube {
         (ellipse_points_3d.clone(), ellipse_points_3d)
     } else {
-        let base: Vec<IVec3> = filled_2d(
+        let (base_center, _) = fitting_2d(base_corner1, base_corner2)?;
+        let base = filled_2d(
             &ellipse_points_2d,
-            floor_div_2d(base_corner1 + base_corner2, 2),
-            Some(Rect::between(base_corner1, base_corner2)),
+            base_center,
+            Some(Rect::between(base_corner1, base_corner2)?),
             true,
-        )
+        )?
         .into_iter()
         .map(|p| add_dimension(p, axis, h0))
-        .collect();
+        .collect::<Result<Vec<_>, _>>()?;
         let body = if hollow {
             ellipse_points_3d
         } else {
@@ -2045,14 +2465,20 @@ pub fn fitting_cylinder(
 
     let mut points = base_points.clone();
     if hn != h0 {
-        let mut direction = IVec3::ZERO;
-        direction[axis] = 1;
-        points.extend(base_points.iter().map(|&p| p + (hn - h0) * direction));
-        for i in 1..hn - h0 {
-            points.extend(body_points.iter().map(|&p| p + i * direction));
+        let height = hn.try_sub(h0)?;
+        let along_axis = |distance: i32| add_dimension(IVec2::ZERO, axis, distance);
+        let top = along_axis(height)?;
+        for &p in &base_points {
+            points.push(p.try_add(top)?);
+        }
+        for i in 1..height {
+            let shift = along_axis(i)?;
+            for &p in &body_points {
+                points.push(p.try_add(shift)?);
+            }
         }
     }
-    points
+    Ok(points)
 }
 
 /// Returns the points of an ellipsoid centered on `center` with diameters `diameters`, in gdpc's
@@ -2060,32 +2486,41 @@ pub fn fitting_cylinder(
 ///
 /// If `diameters[axis]` is even, `center[axis]` is the lower center point in that axis.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Like gdpc (`ZeroDivisionError`), panics if a diameter is 0.
-pub fn ellipsoid(center: IVec3, diameters: IVec3, hollow: bool) -> Vec<IVec3> {
-    let e = IVec3::ONE - diameters % 2;
-    let radii = floor_div_3d(diameters, 2) + (IVec3::ONE - e);
-    assert!(
-        radii.cmpne(IVec3::ZERO).all(),
-        "ellipsoid radius is zero (division by zero)"
-    );
-    let octants = |point: IVec3| -> [IVec3; 8] {
-        let d = point - center;
-        let (c, e) = (center, e);
-        [
-            IVec3::new(c.x + e.x + d.x, c.y + e.y + d.y, c.z + e.z + d.z),
-            IVec3::new(c.x - d.x, c.y + e.y + d.y, c.z + e.z + d.z),
-            IVec3::new(c.x + e.x + d.x, c.y - d.y, c.z + e.z + d.z),
-            IVec3::new(c.x - d.x, c.y - d.y, c.z + e.z + d.z),
-            IVec3::new(c.x + e.x + d.x, c.y + e.y + d.y, c.z - d.z),
-            IVec3::new(c.x - d.x, c.y + e.y + d.y, c.z - d.z),
-            IVec3::new(c.x + e.x + d.x, c.y - d.y, c.z - d.z),
-            IVec3::new(c.x - d.x, c.y - d.y, c.z - d.z),
-        ]
+/// Like gdpc (`ZeroDivisionError`), [`VectorToolsError::DivisionByZero`] if a diameter is 0;
+/// overflow if a point overflows.
+pub fn ellipsoid(
+    center: IVec3,
+    diameters: IVec3,
+    hollow: bool,
+) -> Result<Vec<IVec3>, VectorToolsError> {
+    let e = IVec3::ONE.try_sub(IVec3::new(
+        diameters.x % 2,
+        diameters.y % 2,
+        diameters.z % 2,
+    ))?;
+    let radii = floor_div_3d(diameters, 2)?.try_add(IVec3::ONE.try_sub(e)?)?;
+    if !radii.cmpne(IVec3::ZERO).all() {
+        return Err(VectorToolsError::DivisionByZero);
+    }
+    let (c, ce) = (center, center.try_add(e)?);
+    let octants = |local: IVec3| -> Result<[IVec3; 8], OverflowError> {
+        // gdpc: `d = point - center` with `point = local + center`, so `d == local`.
+        let (plus, minus) = (ce.try_add(local)?, c.try_sub(local)?);
+        Ok([
+            IVec3::new(plus.x, plus.y, plus.z),
+            IVec3::new(minus.x, plus.y, plus.z),
+            IVec3::new(plus.x, minus.y, plus.z),
+            IVec3::new(minus.x, minus.y, plus.z),
+            IVec3::new(plus.x, plus.y, minus.z),
+            IVec3::new(minus.x, plus.y, minus.z),
+            IVec3::new(plus.x, minus.y, minus.z),
+            IVec3::new(minus.x, minus.y, minus.z),
+        ])
     };
-    let shape = radii + 2;
-    let mut solid = Grid::new(dims_of(&shape.to_array()));
+    let shape = radii.try_add(IVec3::splat(2))?;
+    let mut solid = Grid::new(shape.to_array().map(|s| usize::try_from(s).unwrap_or(0)))?;
     let mut points = Vec::new();
     let square = |v: i32| f64::from(v) * f64::from(v);
     for local in loop_3d(IVec3::ZERO, shape) {
@@ -2095,91 +2530,114 @@ pub fn ellipsoid(center: IVec3, diameters: IVec3, hollow: bool) -> Vec<IVec3> {
         let in_line_with_center = local.cmpeq(IVec3::ZERO).bitmask().count_ones() >= 2;
         if e_val <= 1.0 && (!in_line_with_center || e_val < 1.0) {
             if hollow {
-                let index = solid.numpy_index(&local.to_array().map(i64::from));
-                solid.cells[index] = 1;
+                solid.set(local.to_array().map(i64::from))?;
             } else {
-                points.extend(octants(local + center));
+                points.extend(octants(local)?);
             }
         }
     }
     if hollow {
-        let is_solid = |p: IVec3| solid.cells[solid.numpy_index(&p.to_array().map(i64::from))] != 0;
-        for local in loop_3d(IVec3::ZERO, shape - 1) {
-            let shell = is_solid(local)
-                && (!is_solid(local + X_3D) || !is_solid(local + Y_3D) || !is_solid(local + Z_3D));
+        let is_solid = |p: IVec3| solid.is_set(p.to_array().map(i64::from));
+        for local in loop_3d(IVec3::ZERO, shape.try_sub(IVec3::ONE)?) {
+            let shell = is_solid(local)?
+                && (!is_solid(local.try_add(X_3D)?)?
+                    || !is_solid(local.try_add(Y_3D)?)?
+                    || !is_solid(local.try_add(Z_3D)?)?);
             if shell {
-                points.extend(octants(local + center));
+                points.extend(octants(local)?);
             }
         }
     }
-    points
+    Ok(points)
 }
 
 /// Returns the points of the largest ellipsoid that fits between `corner1` and `corner2`.
 ///
-/// # Panics
+/// # Errors
 ///
 /// See [`ellipsoid`].
-#[must_use]
-pub fn fitting_ellipsoid(corner1: IVec3, corner2: IVec3, hollow: bool) -> Vec<IVec3> {
-    let (corner1, corner2) = ordered_corners_3d(corner1, corner2);
-    ellipsoid(
-        floor_div_3d(corner1 + corner2, 2),
-        corner2 - corner1 + 1,
-        hollow,
-    )
+pub fn fitting_ellipsoid(
+    corner1: IVec3,
+    corner2: IVec3,
+    hollow: bool,
+) -> Result<Vec<IVec3>, VectorToolsError> {
+    let (center, size) = fitting_3d(corner1, corner2)?;
+    ellipsoid(center, size, hollow)
 }
 
 /// Returns the points of a sphere centered on `center` with diameter `diameter`.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics if `diameter` is 0 (see [`ellipsoid`]).
-#[must_use]
-pub fn sphere(center: IVec3, diameter: i32, hollow: bool) -> Vec<IVec3> {
+/// See [`ellipsoid`].
+pub fn sphere(center: IVec3, diameter: i32, hollow: bool) -> Result<Vec<IVec3>, VectorToolsError> {
     ellipsoid(center, IVec3::splat(diameter), hollow)
 }
 
 /// Returns the points of the largest sphere that fits between `corner1` and `corner2`.
 ///
-/// # Panics
+/// # Errors
 ///
 /// See [`ellipsoid`].
-#[must_use]
-pub fn fitting_sphere(corner1: IVec3, corner2: IVec3, hollow: bool) -> Vec<IVec3> {
-    let (corner1, corner2) = ordered_corners_3d(corner1, corner2);
-    let diameter = (corner2 - corner1).min_element() + 1;
-    sphere(floor_div_3d(corner1 + corner2, 2), diameter, hollow)
+pub fn fitting_sphere(
+    corner1: IVec3,
+    corner2: IVec3,
+    hollow: bool,
+) -> Result<Vec<IVec3>, VectorToolsError> {
+    let (center, size) = fitting_3d(corner1, corner2)?;
+    sphere(center, size.min_element(), hollow)
 }
 
 /// Returns the neighbors of `point` within `bounding_rect` (cardinal, plus diagonal if
 /// `diagonal`), `stride` steps away.
-#[must_use]
-pub fn neighbors_2d(point: IVec2, bounding_rect: Rect, diagonal: bool, stride: i32) -> Vec<IVec2> {
+///
+/// # Errors
+///
+/// Overflow if a neighbor overflows.
+pub fn neighbors_2d(
+    point: IVec2,
+    bounding_rect: Rect,
+    diagonal: bool,
+    stride: i32,
+) -> Result<Vec<IVec2>, OverflowError> {
     let vectors: &[IVec2] = if diagonal {
         &CARDINALS_AND_DIAGONALS_2D
     } else {
         &CARDINALS_2D
     };
-    vectors
-        .iter()
-        .map(|&vector| point + stride * vector)
-        .filter(|&candidate| bounding_rect.contains(candidate))
-        .collect()
+    let mut neighbors = Vec::new();
+    for &vector in vectors {
+        let candidate = point.try_add(vector.try_mul(IVec2::splat(stride))?)?;
+        if bounding_rect.contains(candidate) {
+            neighbors.push(candidate);
+        }
+    }
+    Ok(neighbors)
 }
 
 /// Returns the neighbors of `point` within `bounding_box` (the six directions, plus all
 /// diagonals if `diagonal`), `stride` steps away.
-#[must_use]
-pub fn neighbors_3d(point: IVec3, bounding_box: Box, diagonal: bool, stride: i32) -> Vec<IVec3> {
+///
+/// # Errors
+///
+/// Overflow if a neighbor overflows.
+pub fn neighbors_3d(
+    point: IVec3,
+    bounding_box: Box,
+    diagonal: bool,
+    stride: i32,
+) -> Result<Vec<IVec3>, OverflowError> {
     let vectors: &[IVec3] = if diagonal {
         &DIRECTIONS_AND_ALL_DIAGONALS_3D
     } else {
         &DIRECTIONS_3D
     };
-    vectors
-        .iter()
-        .map(|&vector| point + stride * vector)
-        .filter(|&candidate| bounding_box.contains(candidate))
-        .collect()
+    let mut neighbors = Vec::new();
+    for &vector in vectors {
+        let candidate = point.try_add(vector.try_mul(IVec3::splat(stride))?)?;
+        if bounding_box.contains(candidate) {
+            neighbors.push(candidate);
+        }
+    }
+    Ok(neighbors)
 }

@@ -21,10 +21,11 @@ use serde_json::Value;
 use thiserror::Error;
 
 use crate::block::{Block, BlockStates};
+use crate::error::OverflowError;
 use crate::minecraft_tools::python_json_string;
 use crate::nbt_tools::python_str_repr;
 use crate::utils::with_retries;
-use crate::vector_tools::{Box, python_mod};
+use crate::vector_tools::{Box, mod_4};
 
 /// The default host of the GDMC HTTP interface.
 pub const DEFAULT_HOST: &str = "http://localhost:9000";
@@ -70,6 +71,9 @@ pub enum InterfaceError {
     /// Any other HTTP error, such as a timeout (in gdpc, a `requests` exception).
     #[error(transparent)]
     Http(ureq::Error),
+    /// A coordinate computation overflowed.
+    #[error(transparent)]
+    Overflow(#[from] OverflowError),
 }
 
 /// How placing blocks or structures triggers block updates.
@@ -582,7 +586,7 @@ impl Client {
             coordinate("zFrom")?,
         );
         let to = IVec3::new(coordinate("xTo")?, coordinate("yTo")?, coordinate("zTo")?);
-        Ok(Box::between(from, to))
+        Ok(Box::between(from, to)?)
     }
 
     fn get_chunks(
@@ -652,10 +656,10 @@ impl Client {
         position: IVec3,
         options: &StructurePlacement<'_>,
     ) -> Result<Value, InterfaceError> {
-        let mut rotate = options.rotate.map_or(0, |rotate| python_mod(rotate, 4));
+        let mut rotate = options.rotate.map_or(0, |rotate| rotate.rem_euclid(4));
         let mirror = match options.mirror {
             Some(BVec2 { x: true, y: true }) => {
-                rotate = python_mod(rotate + 2, 4);
+                rotate = mod_4(i64::from(rotate).saturating_add(2));
                 None
             }
             Some(BVec2 { x: true, y: false }) => Some("x"),

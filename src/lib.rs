@@ -5,6 +5,7 @@ pub mod block;
 pub mod block_state_tools;
 pub mod editor;
 pub mod editor_tools;
+pub mod error;
 pub mod geometry;
 pub mod interface;
 pub mod lookup;

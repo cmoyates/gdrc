@@ -5,7 +5,7 @@ use std::fmt;
 use glam::BVec3;
 
 use crate::block_state_tools::{
-    transform_axis, transform_facing, transform_half, transform_rotation,
+    InvalidRotationStateError, transform_axis, transform_facing, transform_half, transform_rotation,
 };
 use crate::nbt::{Compound, Tag};
 use crate::nbt_tools::nbt_to_snbt;
@@ -119,7 +119,21 @@ impl Block {
     }
 
     /// Transforms this block. Flips first, rotates second.
-    pub fn transform(&mut self, rotation: i32, flip: BVec3) {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidRotationStateError`] (gdpc: `ValueError`) if the "rotation" state is not
+    /// an integer; the block is then unchanged.
+    pub fn transform(
+        &mut self,
+        rotation: i32,
+        flip: BVec3,
+    ) -> Result<(), InvalidRotationStateError> {
+        let block_rotation = self
+            .states
+            .get("rotation")
+            .map(|block_rotation| transform_rotation(block_rotation, rotation, flip))
+            .transpose()?;
         if let Some(axis) = self.states.get("axis") {
             let axis = transform_axis(axis, rotation);
             self.states.insert("axis", axis);
@@ -128,22 +142,29 @@ impl Block {
             let facing = transform_facing(facing, rotation, flip);
             self.states.insert("facing", facing);
         }
-        if let Some(block_rotation) = self.states.get("rotation") {
-            let block_rotation = transform_rotation(block_rotation, rotation, flip);
+        if let Some(block_rotation) = block_rotation {
             self.states.insert("rotation", block_rotation);
         }
         if let Some(half) = self.states.get("half") {
             let half = transform_half(half, flip);
             self.states.insert("half", half);
         }
+        Ok(())
     }
 
     /// Returns a transformed copy of this block. Flips first, rotates second.
-    #[must_use]
-    pub fn transformed(&self, rotation: i32, flip: BVec3) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// See [`transform`](Self::transform).
+    pub fn transformed(
+        &self,
+        rotation: i32,
+        flip: BVec3,
+    ) -> Result<Self, InvalidRotationStateError> {
         let mut block = self.clone();
-        block.transform(rotation, flip);
-        block
+        block.transform(rotation, flip)?;
+        Ok(block)
     }
 
     /// The block states in brackets, such as `"[axis=x,waterlogged=false]"`, or `""` if there are
@@ -212,8 +233,15 @@ impl fmt::Display for Block {
 
 /// Returns transformed copies of a palette of blocks (gdpc: `transformedBlockOrPalette` with a
 /// sequence; for a single block use [`Block::transformed`]).
-#[must_use]
-pub fn transformed_palette(palette: &[Block], rotation: i32, flip: BVec3) -> Vec<Block> {
+///
+/// # Errors
+///
+/// See [`Block::transform`].
+pub fn transformed_palette(
+    palette: &[Block],
+    rotation: i32,
+    flip: BVec3,
+) -> Result<Vec<Block>, InvalidRotationStateError> {
     palette
         .iter()
         .map(|block| block.transformed(rotation, flip))

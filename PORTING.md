@@ -7,8 +7,47 @@ in `tests/<module>.rs`.
 
 Naming: gdpc's camelCase becomes snake_case (`nonZeroSign` → `non_zero_sign`), and `2D`/`3D`
 suffixes become `_2d`/`_3d`. Runtime failures (I/O, HTTP) become `Result` with error enums.
-Invalid arguments that gdpc rejects with `ValueError`/`IndexError` (programmer errors) panic,
-documented under `# Panics`.
+
+**Divergence: no panics.** gdrc builds under a strict clippy config (`Cargo.toml` `[lints]`, the
+union of BeautifulRust and namtao's 2026 toolkit, all `deny`: no `unwrap`/`expect`/indexing/
+`panic!`/unchecked arithmetic in library code). Where gdpc raises `ValueError`/`IndexError`/
+`TypeError` on invalid arguments, gdrc returns an error documented under `# Errors` (it panicked in
+the first, one-to-one port). Integer arithmetic that could overflow (Python ints can't) is
+checked and returns `OverflowError` (`gdrc::error`), alone or wrapped in a module error such as
+`VectorToolsError::Overflow`; arithmetic that provably can't overflow is computed exactly (in
+`i64`, or with `rem_euclid`/`div_euclid`) and stays infallible. The tests unwrap these results,
+so the recorded gdpc errors still match. API changes from the first port:
+- `vector_tools`: new `VectorToolsError` (`Overflow`, `InvalidDimension`, `InvalidRotation`,
+  `InvalidDegrees`, `DivisionByZero`, `IndexOutOfBounds`, `EmptyPointSet`). Fallible: the
+  dimension and rotation helpers, `distance`/`distance2`/`l1_distance`, every shape function
+  (`filled_*`, `line_*`, `circle`, `ellipse`, `cylinder`, `ellipsoid`, `sphere`, `fitting_*`,
+  `cuboid_*`, `neighbors_*`), and the `Rect`/`Box` methods that add or subtract (`end`, `last`,
+  `set_end`, `set_last`, `corners`, `middle`, `center`, `points`, `outline`, `shell`,
+  `wireframe`, `translated`, `dilate[d]`, `erode[d]`, `centered_sub_*`, `between`, `bounding`,
+  `Box::volume`, `squared_distance_to_vec`, `distance_to_vec`). `area`, `contains` and
+  `collides` stay infallible.
+- `block_state_tools`: `InvalidRotationStateError` for unparsable rotation states;
+  `rotate_rotation`/`flip_rotation`/`transform_rotation` and `Block::transform[ed]` return it.
+- `transform`: `apply`, `inv_apply`, `compose`, `inv_compose`, `compose_inv`, `inverted`, `push`,
+  `pop`, `invert` return `Result<_, VectorToolsError>`; `Transform * Transform`,
+  `Transform * IVec3` and `!t` output `Result`; `*=` (`MulAssign`) is gone (use
+  `t = (t * u)?`). The box-transform helpers return `Result<_, OverflowError>`.
+- `world_slice`: lookups (`get_block*`, `get_biome*`, `get_block_state_tag*`,
+  `get_chunk_section_position*`, `get_biome_counts_*`, `get_primary_biome_*`) return `Result`;
+  corrupt palettes are `WorldSliceError::InvalidChunkData`.
+- `editor`: `EditorError` gains `Transform`, `InvalidRotationState`, `Overflow`, `EmptyPalette`,
+  `PaletteIndexOutOfRange`, `DecayIndexOutOfBounds`; `get_*`, `place_*` and `run_command`
+  return it. `multithreading_workers` is a `NonZeroUsize` (0 workers can't be expressed).
+  `push_transform` returns `Result<R, VectorToolsError>`.
+- `geometry`: every `place_*` returns `Result<(), EditorError>`.
+- `editor_tools`: `EditorToolsError` wraps `EditorError` and gains `MissingBlockId`,
+  `UnknownContainer`, `InventoryPosition`; `place_container_block` returns it, the other tools
+  return `EditorError`.
+- `minecraft_tools`: `position_to_inventory_index` returns `InventoryPositionError`; `book_data`
+  returns `Result<String, OverflowError>`.
+- `lookup`: `variate` returns `VariateTypeError` for a `None` variation with a `None` extension.
+- `model`: new `ModelError` (`BlockCountMismatch`, `IndexOutOfRange`, `Overflow`, `Editor`);
+  `new`, `get_block`, `set_block` and `build` return it.
 
 Golden fixtures: much behavior is recorded by running gdpc over many inputs
 (`tests/cases_<module>.py` in the fork) into `tests/fixtures/<module>.json`, regenerated with
@@ -100,8 +139,9 @@ Preserved quirks (pinned by fixtures):
   PyGLM.
 - Lines between equal points are empty; coordinates round half to even (numpy `rint`); thick
   lines (`width > 1`) come back in x-major order, not line order.
-- Filled circles of diameter 1 or 2 panic (gdpc: `IndexError`); unfilled ones contain stray
-  points. `ellipsoid` panics on a zero diameter (gdpc: `ZeroDivisionError`).
+- Filled circles of diameter 1 or 2 fail with `VectorToolsError::IndexOutOfBounds` (gdpc:
+  `IndexError`); unfilled ones contain stray points. `ellipsoid` fails with `DivisionByZero` on a
+  zero diameter (gdpc: `ZeroDivisionError`).
 - Out-of-range fill coordinates wrap on the negative side like numpy indexing.
 - `ellipsoid` and `wireframe`/`shell` of flat boxes yield duplicate points.
 - `collides` counts touching rects/boxes as colliding.
@@ -130,7 +170,7 @@ Deliberate differences:
 - `flip: Vec3bLike | None = None` is a required `BVec3` (pass `BVec3::FALSE`).
 - "rotation" states are parsed with `str::trim` + `parse::<i64>`, which accepts what Python's
   `int()` accepts in practice (sign, surrounding whitespace) but not underscores (`"1_0"`) or
-  non-ASCII digits. Unparsable values panic like gdpc's `ValueError`.
+  non-ASCII digits. Unparsable values return `InvalidRotationStateError` (gdpc: `ValueError`).
 
 Preserved quirks: unknown strings pass through all transform functions unchanged;
 `vector_to_facing` uses only the signs of the components.
@@ -187,7 +227,7 @@ ported; `Debug` serves that role. `from_block_state_tag` ignores non-string `Pro
 | `Transform(translation, rotation, flip)` | `Transform::new(translation, rotation, flip)`; `Default` is the identity |
 | `.translation`/`.rotation`/`.flip` properties | getters, plus `set_*` (`set_rotation` reduces modulo 4) |
 | `apply`, `invApply`, `compose`, `invCompose`, `composeInv`, `push`, `pop`, `inverted`, `invert` | snake_case methods |
-| `a @ b`, `t * vec`, `a @= b`, `~t` | `a * b`, `t * vec`, `a *= b`, `!t` |
+| `a @ b`, `t * vec`, `a @= b`, `~t` | `a * b`, `t * vec`, `a = (a * b)?`, `!t` (all `Result`) |
 | `__repr__` | `Display` (same text, Python `True`/`False`) |
 | `TransformLike`, `toTransform` | `impl From<IVec3> for Transform`; `to_transform(impl Into<Transform>)` |
 | `rotatedBoxTransform`, `rotatedBoxTransformAndSize`, `flippedBoxTransform` | snake_case |
@@ -196,7 +236,7 @@ Tests: `test_fixtures_up_to_date` → 15 `fixture_*` tests (2040 cases); named t
 one-to-one.
 
 Preserved quirk: the constructor keeps an out-of-range rotation (only the setter reduces it), and
-applying such a transform panics (gdpc: `ValueError`).
+applying such a transform returns `VectorToolsError::InvalidRotation` (gdpc: `ValueError`).
 
 NBT reading safety (gdrc addition): nesting deeper than `nbt::MAX_DEPTH` (512, Minecraft's limit)
 is rejected with `NbtError::TooDeep` instead of overflowing the stack. The decompressed size of
@@ -225,7 +265,7 @@ module); the module-level loop variables gdpc leaks (`hexval`, `bid`, `size`, `i
 ported.
 
 Preserved quirks: with no extensions, a `None` variation becomes `"None"`; a `None` variation
-with a `None` extension panics (gdpc: `TypeError`).
+with a `None` extension returns `VariateTypeError` (gdpc: `TypeError`).
 
 ## minecraft_tools
 
@@ -236,7 +276,7 @@ with a `None` extension panics (gdpc: `TypeError`).
 | `bookData(text, title, author, description, desccolor, descIsItalic)` | `book_data(text, &BookOptions)`; `BookOptions::default()` has gdpc's defaults |
 | `signBlock(wood, wall, facing, rotation: str \| int, <sign args>)` | `sign_block(wood, wall, facing, rotation: &str, &SignData)` |
 | `lecternBlock(facing, bookData, page)` | `lectern_block(facing, Option<&str>, i32)` |
-| `positionToInventoryIndex` | `position_to_inventory_index(IVec2, IVec2) -> i32` (panics outside the inventory, gdpc: `ValueError`) |
+| `positionToInventoryIndex` | `position_to_inventory_index(IVec2, IVec2) -> Result<i32, InventoryPositionError>` (outside the inventory, gdpc: `ValueError`) |
 | `getObtrusiveness` (`@deprecated`) | `get_obtrusiveness(&Block) -> u8` (`#[deprecated]`) |
 
 Tests: `test_fixtures_up_to_date` → 7 `fixture_*` tests (68 cases, including 24 book layouts);
@@ -325,7 +365,8 @@ Preserved quirks:
 - Lookups only check whether the chunk section is loaded, not the rect.
 - Biome ties in `get_primary_biome_in_chunk` go to the first biome found.
 
-Corrupt palette indices (out of range) panic at lookup time, like gdpc's `IndexError`.
+Corrupt palette indices (out of range) return `WorldSliceError::InvalidChunkData` at lookup time
+(gdpc: `IndexError`).
 
 ## editor
 
@@ -381,17 +422,18 @@ Preserved quirks:
 - `set_build_area` sends the box's exclusive end as `/setbuildarea`'s inclusive end, so a round
   trip grows the area by one along each axis (`test_set_build_area_sends_exclusive_end`).
 - `place_blocks[_global]` turns buffering on through the setter. Restoring it to off flushes. After
-  an error or panic mid-way, buffering stays on.
+  an error mid-way, buffering stays on.
 - Placing in a cached world slice's columns but outside its height: below, the decay index wraps
-  around numpy-style and marks the top layer; above, it panics (gdpc `IndexError`) after the block
+  around numpy-style and marks the top layer; above, it returns
+  `EditorError::DecayIndexOutOfBounds` (gdpc `IndexError`) after the block
   was placed and cached (`test_placing_{above,below}_cached_world_slice_*`).
 - `run_command` logs only the first result's failure. Buffered commands log every failure.
 - A one-block palette still draws from the picker. The replace check runs before the palette
   draw, and that runs before the "nothing" block check.
 - A non-multithreaded flush clears the block buffer only after a successful request, and the
   command buffer only after its own request.
-- More than one worker logs gdpc's warning; 0 workers panics when multithreading starts
-  (gdpc `ValueError`).
+- More than one worker logs gdpc's warning; 0 workers (gdpc `ValueError` when multithreading
+  starts) can't be expressed: `multithreading_workers` is a `NonZeroUsize`.
 
 ## geometry
 
@@ -423,7 +465,8 @@ Preserved quirks:
   (`test_checkered_box_with_negative_size_places_nothing`).
 - Checkered and striped patterns are placed block by block (each its own request without
   buffering).
-- `axis > 2` in striped patterns panics on the first block (gdpc `IndexError`,
+- `axis > 2` in striped patterns returns `VectorToolsError::InvalidDimension` (wrapped in
+  `EditorError::Transform`) on the first block (gdpc `IndexError`,
   `test_striped_box_with_invalid_axis_raises`).
 
 ## editor_tools
@@ -452,8 +495,8 @@ request, and the test compares the requests as a multiset.
 Deliberate differences:
 - `set_container_item` on a block that is not a container returns
   `EditorToolsError::NotAContainer` (gdpc: `ValueError`), because it depends on the world, not on
-  the arguments. Invalid arguments to `place_container_block` (no ID, unknown container,
-  inventory position out of range) still panic.
+  the arguments. Invalid arguments to `place_container_block` return `MissingBlockId`,
+  `UnknownContainer` or `InventoryPosition`.
 - `flood_search_3d` is iterative, so it has no recursion limit (gdpc raises `RecursionError` for
   regions about 1000 blocks deep). It visits the same positions and returns the same set.
 
@@ -461,7 +504,7 @@ Preserved quirks:
 - `flood_search_3d` ignores `depth` (`test_flood_search_ignores_depth`).
 - `place_container_block` with `replace = false` places only where a block with the same ID already
   is (`test_place_container_block_without_replace_only_places_over_same_block`).
-- An out-of-range inventory position panics after the block and the earlier items were placed
+- An out-of-range inventory position returns an error after the block and the earlier items were placed
   (`test_invalid_container_item_raises_after_placing`).
 - `center_build_area_on_player` floors the radius, so size 0 gives `~1 ... ~-1`
   (`test_center_build_area_floors_negative_radius`).
@@ -484,9 +527,11 @@ buffered + caching). The named quirk tests map one-to-one.
 
 Preserved quirks:
 - Positions are not bounds-checked per axis. Out-of-size positions alias other blocks, negative
-  flat indices count from the end, and only flat indices out of range panic (gdpc `IndexError`;
+  flat indices count from the end, and only flat indices out of range fail with
+  `ModelError::IndexOutOfRange` (gdpc `IndexError`;
   `test_positions_are_not_bounds_checked_per_axis`).
-- A negative size component gives an empty model, and any `blocks` for it panics (gdpc
+- A negative size component gives an empty model, and any `blocks` for it is
+  `ModelError::BlockCountMismatch` (gdpc
   `ValueError`; `test_negative_size_model_is_empty_and_rejects_blocks`).
 - Substitution keys include `None`, so nothing blocks can be substituted into real ones
   (`test_substitutions_can_fill_nothing_blocks`).

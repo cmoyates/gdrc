@@ -21,7 +21,7 @@ use crate::block_state_tools::InvalidRotationStateError;
 use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::interface::{BlockUpdates, Client, DEFAULT_HOST, InterfaceError};
 use crate::transform::Transform;
-use crate::vector_tools::{self, Rect, VectorToolsError, drop_y};
+use crate::vector_tools::{self, Rect, Rotation, VectorToolsError, drop_y};
 use crate::world_slice::{WorldSlice, WorldSliceError, numpy_index};
 
 /// An error from an [`Editor`] operation.
@@ -980,7 +980,14 @@ impl Editor {
     pub fn get_block(&mut self, position: IVec3) -> Result<Block, EditorError> {
         let mut block = self.get_block_global(self.transform.apply(position)?)?;
         let inverse = self.transform.inverted()?;
-        block.transform(inverse.rotation(), inverse.flip())?;
+        // Without rotation or flip, `Block::transform` changes only a "rotation" state
+        // (normalizing it, or failing on a non-integer one).
+        if inverse.rotation() != Rotation::Zero
+            || inverse.flip().any()
+            || block.states.get("rotation").is_some()
+        {
+            block.transform(inverse.rotation(), inverse.flip())?;
+        }
         Ok(block)
     }
 

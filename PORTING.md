@@ -68,6 +68,11 @@ built, and every function taking it is infallible on that account:
   `Palette::try_from` (`EmptyPaletteError`, gdpc: `IndexError` from `random.choice`). The palette
   picker maps a `Palette` to one of its blocks instead of returning an index, so it cannot pick
   out of range. Placing therefore never fails on the palette.
+- Flag-plus-payload arguments become enums or optional structs, so an ignored argument can't be
+  passed: `minecraft_tools::SignMount` (`Wall { facing }` or `Standing { rotation }`, replacing
+  `wall` with both `facing` and `rotation`) for `sign_block`/`place_sign`, and
+  `Option<LecternBook { data, page }>` (the page only exists with a book) for
+  `lectern_data`/`lectern_block`/`place_lectern`.
 
 Golden fixtures: much behavior is recorded by running gdpc over many inputs
 (`tests/cases_<module>.py` in the fork) into `tests/fixtures/<module>.json`, regenerated with
@@ -292,10 +297,10 @@ with a `None` extension returns `VariateTypeError` (gdpc: `TypeError`).
 | gdpc | gdrc |
 |---|---|
 | `signData(frontLine1, ..., isWaxed)` (13 keyword args) | `sign_data(&SignData)`; `SignData { front: SignSide, back: SignSide, is_waxed }`, `SignSide { lines: [&str; 4], color, is_glowing }`, all `Default` |
-| `lecternData(bookData, page)` | `lectern_data(Option<&str>, i32)` |
+| `lecternData(bookData, page)` | `lectern_data(Option<LecternBook { data, page }>)` |
 | `bookData(text, title, author, description, desccolor, descIsItalic)` | `book_data(text, &BookOptions)`; `BookOptions::default()` has gdpc's defaults |
-| `signBlock(wood, wall, facing, rotation: str \| int, <sign args>)` | `sign_block(wood, wall, facing, rotation: &str, &SignData)` |
-| `lecternBlock(facing, bookData, page)` | `lectern_block(facing, Option<&str>, i32)` |
+| `signBlock(wood, wall, facing, rotation: str \| int, <sign args>)` | `sign_block(wood, SignMount::Wall { facing } \| SignMount::Standing { rotation }, &SignData)` |
+| `lecternBlock(facing, bookData, page)` | `lectern_block(facing, Option<LecternBook>)` |
 | `positionToInventoryIndex` | `position_to_inventory_index(IVec2, IVec2) -> Result<i32, InventoryPositionError>` (outside the inventory, gdpc: `ValueError`) |
 | `getObtrusiveness` (`@deprecated`) | `get_obtrusiveness(&Block) -> u8` (`#[deprecated]`) |
 
@@ -495,8 +500,8 @@ Preserved quirks:
 |---|---|
 | `centerBuildAreaOnPlayer(editor, size)` | `center_build_area_on_player(&mut Editor, IVec3) -> Result<Box, _>` |
 | `flood_search_3D(editor, origin, boundingBox, search_block_ids, diagonal, depth) -> set` | `flood_search_3d(.., &[&str], bool, i32) -> Result<HashSet<IVec3>, _>` |
-| `placeSign(editor, position, wood, wall, facing, rotation, frontLine1, ..., isWaxed)` | `place_sign(editor, position, wood, wall, facing, rotation: &str, &SignData)` (see minecraft_tools) |
-| `placeLectern(editor, position, facing, bookData, page)` | `place_lectern(editor, position, facing, Option<&str>, i32)` |
+| `placeSign(editor, position, wood, wall, facing, rotation, frontLine1, ..., isWaxed)` | `place_sign(editor, position, wood, SignMount, &SignData)` (see minecraft_tools) |
+| `placeLectern(editor, position, facing, bookData, page)` | `place_lectern(editor, position, facing, Option<LecternBook>)` |
 | `placeContainerBlock(editor, position, block=None, items=None, replace=True)` | `place_container_block(editor, position, Option<&Block>, &[(IVec2, &str, i32)], bool)`; give gdpc's 2-tuples amount 1 |
 | `setContainerItem(editor, position, itemPosition, item, amount)` | `set_container_item(..) -> Result<(), EditorToolsError>` |
 | `getOptimalFacingDirection` (deprecated) | `#[deprecated] get_optimal_facing_direction -> Result<Vec<&'static str>, _>` |

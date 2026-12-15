@@ -9,8 +9,8 @@ use std::sync::LazyLock;
 use common::{check_cases, int, iv2, load_fixture};
 use gdrc::block::Block;
 use gdrc::minecraft_tools::{
-    BookOptions, SignData, SignSide, book_data, lectern_block, lectern_data,
-    position_to_inventory_index, sign_block, sign_data,
+    BookOptions, LecternBook, SignData, SignMount, SignSide, book_data, lectern_block,
+    lectern_data, position_to_inventory_index, sign_block, sign_data,
 };
 use glam::IVec2;
 use serde_json::{Value, json};
@@ -46,7 +46,14 @@ fn block_json(block: &Block) -> Value {
 fn run_case(name: &str, a: &Value) -> Value {
     match name {
         "signData" => json!(sign_data(&sign_from(a))),
-        "lecternData" => json!(lectern_data(a["bookData"].as_str(), int(&a["page"]))),
+        "lecternData" => {
+            let page = int(&a["page"]);
+            json!(lectern_data(
+                a["bookData"]
+                    .as_str()
+                    .map(|data| LecternBook { data, page })
+            ))
+        }
         "bookData" => {
             let defaults = BookOptions::default();
             let options = BookOptions {
@@ -63,19 +70,26 @@ fn run_case(name: &str, a: &Value) -> Value {
                 Some(Value::Number(n)) => n.to_string(),
                 other => other.and_then(Value::as_str).unwrap_or("0").to_owned(),
             };
-            block_json(&sign_block(
-                string(a, "wood", "oak"),
-                boolean(a, "wall", false),
+            let mount = if boolean(a, "wall", false) {
+                SignMount::Wall {
+                    facing: string(a, "facing", "north"),
+                }
+            } else {
+                SignMount::Standing {
+                    rotation: &rotation,
+                }
+            };
+            block_json(&sign_block(string(a, "wood", "oak"), mount, &sign_from(a)))
+        }
+        "lecternBlock" => {
+            let page = a.get("page").map_or(0, int);
+            block_json(&lectern_block(
                 string(a, "facing", "north"),
-                &rotation,
-                &sign_from(a),
+                a.get("bookData")
+                    .and_then(Value::as_str)
+                    .map(|data| LecternBook { data, page }),
             ))
         }
-        "lecternBlock" => block_json(&lectern_block(
-            string(a, "facing", "north"),
-            a.get("bookData").and_then(Value::as_str),
-            a.get("page").map_or(0, int),
-        )),
         "positionToInventoryIndex" => {
             json!(
                 position_to_inventory_index(iv2(&a["position"]), iv2(&a["inventorySize"])).unwrap()

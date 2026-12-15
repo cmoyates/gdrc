@@ -16,7 +16,7 @@ use gdrc::editor_tools::{
     EditorToolsError, center_build_area_on_player, flood_search_3d, place_container_block,
     place_lectern, place_sign, set_container_item,
 };
-use gdrc::minecraft_tools::{SignData, SignSide};
+use gdrc::minecraft_tools::{LecternBook, SignData, SignMount, SignSide};
 use gdrc::vector_tools::Box;
 use glam::{IVec2, IVec3};
 use serde_json::{Value, json};
@@ -66,9 +66,15 @@ fn place_sign_op(editor: &mut Editor, a: &Value) -> Result<(), String> {
         editor,
         iv3(&a["position"]),
         text(a, "wood", "oak"),
-        flag(a, "wall"),
-        text(a, "facing", "north"),
-        &rotation,
+        if flag(a, "wall") {
+            SignMount::Wall {
+                facing: text(a, "facing", "north"),
+            }
+        } else {
+            SignMount::Standing {
+                rotation: &rotation,
+            }
+        },
         &sign,
     )
     .map_err(editor_error_name)
@@ -126,14 +132,16 @@ fn editor_tools_op(editor: &mut Editor, op: &str, a: &Value) -> Result<Value, St
             Value::Null
         }
         "placeLectern" => {
-            let book = a.get("bookData").and_then(Value::as_str);
             let page = a.get("page").map_or(0, int);
+            let book = a
+                .get("bookData")
+                .and_then(Value::as_str)
+                .map(|data| LecternBook { data, page });
             place_lectern(
                 editor,
                 iv3(&a["position"]),
                 text(a, "facing", "north"),
                 book,
-                page,
             )
             .map_err(editor_error_name)?;
             Value::Null

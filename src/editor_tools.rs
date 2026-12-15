@@ -10,7 +10,8 @@ use crate::editor::{Editor, EditorError};
 use crate::error::{OverflowError, TryArith};
 use crate::interface::InterfaceError;
 use crate::minecraft_tools::{
-    InventoryPositionError, SignData, lectern_block, position_to_inventory_index, sign_block,
+    InventoryPositionError, LecternBook, SignData, SignMount, lectern_block,
+    position_to_inventory_index, sign_block,
 };
 use crate::vector_tools::{Box, neighbors_3d};
 
@@ -156,7 +157,7 @@ pub fn flood_search_3d(
     Ok(result)
 }
 
-/// Places a sign; see [`sign_block`]. A wall sign uses `facing`, a standing sign `rotation`.
+/// Places a sign; see [`sign_block`].
 ///
 /// # Errors
 ///
@@ -165,17 +166,10 @@ pub fn place_sign(
     editor: &mut Editor,
     position: IVec3,
     wood: &str,
-    wall: bool,
-    facing: &str,
-    rotation: &str,
+    mount: SignMount<'_>,
     sign: &SignData<'_>,
 ) -> Result<(), EditorError> {
-    let (facing, rotation) = if wall {
-        (facing, "0")
-    } else {
-        ("north", rotation)
-    };
-    let block = sign_block(wood, wall, facing, rotation, sign);
+    let block = sign_block(wood, mount, sign);
     editor.place_block(position, &block, None).map(drop)
 }
 
@@ -188,11 +182,10 @@ pub fn place_lectern(
     editor: &mut Editor,
     position: IVec3,
     facing: &str,
-    book_data: Option<&str>,
-    page: i32,
+    book: Option<LecternBook<'_>>,
 ) -> Result<(), EditorError> {
     editor
-        .place_block(position, &lectern_block(facing, book_data, page), None)
+        .place_block(position, &lectern_block(facing, book), None)
         .map(drop)
 }
 

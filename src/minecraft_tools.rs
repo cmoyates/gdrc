@@ -119,14 +119,22 @@ pub fn sign_data(sign: &SignData<'_>) -> String {
     format!("{{{}}}", fields.join(","))
 }
 
-/// Returns an SNBT string with lectern data, or `""` if `book_data` is `None`.
-///
-/// `book_data` should be an SNBT string defining a book, such as the output of [`book_data`].
+/// A book on a lectern, open at a page (gdpc: `bookData` and `page`; the page only exists with
+/// a book).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LecternBook<'a> {
+    /// An SNBT string defining a book, such as the output of [`book_data`].
+    pub data: &'a str,
+    /// The page it is open at.
+    pub page: i32,
+}
+
+/// Returns an SNBT string with lectern data, or `""` without a book.
 #[must_use]
-pub fn lectern_data(book_data: Option<&str>, page: i32) -> String {
-    book_data.map_or_else(String::new, |book_data| {
+pub fn lectern_data(book: Option<LecternBook<'_>>) -> String {
+    book.map_or_else(String::new, |LecternBook { data, page }| {
         format!(
-            "{{Book: {{id: \"minecraft:written_book\", Count: 1b, components: {book_data}, Page: {page}}}}}"
+            "{{Book: {{id: \"minecraft:written_book\", Count: 1b, components: {data}, Page: {page}}}}}"
         )
     })
 }
@@ -343,28 +351,35 @@ pub fn book_data(text: &str, options: &BookOptions<'_>) -> Result<String, Overfl
 // Block generating utilities
 // =================================================================================================
 
+/// How a sign is mounted (gdpc: the `wall` flag, which selects whether `facing` or `rotation` is
+/// used; the other one is ignored).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SignMount<'a> {
+    /// A wall sign, with a "facing" state such as `"north"`.
+    Wall {
+        /// The "facing" block state.
+        facing: &'a str,
+    },
+    /// A standing sign, with a "rotation" state from `"0"` to `"15"`.
+    Standing {
+        /// The "rotation" block state.
+        rotation: &'a str,
+    },
+}
+
 /// Returns a sign block.
-///
-/// If `wall`, the sign is a wall sign and `facing` is used; otherwise it is a standing sign and
-/// `rotation` is used.
 #[must_use]
-pub fn sign_block(
-    wood: &str,
-    wall: bool,
-    facing: &str,
-    rotation: &str,
-    sign: &SignData<'_>,
-) -> Block {
-    let (id, states) = if wall {
-        (
+pub fn sign_block(wood: &str, mount: SignMount<'_>, sign: &SignData<'_>) -> Block {
+    let (id, states) = match mount {
+        SignMount::Wall { facing } => (
             format!("minecraft:{wood}_wall_sign"),
             BlockStates::from([("facing", facing)]),
-        )
-    } else {
-        (
+        ),
+        SignMount::Standing { rotation } => (
             format!("minecraft:{wood}_sign"),
             BlockStates::from([("rotation", rotation)]),
-        )
+        ),
     };
     Block {
         id: Some(id),
@@ -373,16 +388,14 @@ pub fn sign_block(
     }
 }
 
-/// Returns a lectern block, holding a book if `book_data` is given.
-///
-/// `book_data` should be an SNBT string defining a book, such as the output of [`book_data`].
+/// Returns a lectern block, holding `book` if given.
 #[must_use]
-pub fn lectern_block(facing: &str, book_data: Option<&str>, page: i32) -> Block {
-    let has_book = if book_data.is_some() { "true" } else { "false" };
+pub fn lectern_block(facing: &str, book: Option<LecternBook<'_>>) -> Block {
+    let has_book = if book.is_some() { "true" } else { "false" };
     Block {
         id: Some("minecraft:lectern".to_owned()),
         states: BlockStates::from([("facing", facing), ("has_book", has_book)]),
-        data: Some(lectern_data(book_data, page)),
+        data: Some(lectern_data(book)),
     }
 }
 

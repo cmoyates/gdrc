@@ -1904,14 +1904,99 @@ pub fn loop_2d(begin: IVec2, end: IVec2) -> impl Iterator<Item = IVec2> + use<> 
 /// Iterates over all points between `begin` and `end` (end-exclusive), stepping towards `end` in
 /// each axis. gdpc's one-argument form is `loop_3d(IVec3::ZERO, end)`.
 pub fn loop_3d(begin: IVec3, end: IVec3) -> impl Iterator<Item = IVec3> + use<> {
-    let ys = python_range(begin.y, end.y, step_towards(begin.y, end.y));
-    let zs = python_range(begin.z, end.z, step_towards(begin.z, end.z));
-    python_range(begin.x, end.x, step_towards(begin.x, end.x)).flat_map(move |x| {
-        let zs = zs.clone();
-        ys.clone()
-            .flat_map(move |y| zs.clone().map(move |z| IVec3::new(x, y, z)))
-    })
+    Loop3d::new(begin, end)
 }
+
+/// Whether `value` is still inside a Python `range(.., end, step)`.
+const fn in_python_range(value: i32, end: i32, step: i32) -> bool {
+    if step > 0 { value < end } else { value > end }
+}
+
+/// The values a Python `range(value, end, step)` with `step` ±1 has left.
+fn python_range_len(value: i32, end: i32, step: i32) -> u64 {
+    if in_python_range(value, end, step) {
+        i64::from(end).abs_diff(i64::from(value))
+    } else {
+        0
+    }
+}
+
+/// [`loop_3d`]'s iterator: an odometer over x (slowest), y, z (fastest), each a Python range
+/// with step ±1 towards its end. The same points as three nested `python_range`s.
+#[derive(Debug, Clone)]
+struct Loop3d {
+    begin: IVec3,
+    end: IVec3,
+    step: IVec3,
+    next: Option<IVec3>,
+}
+
+impl Loop3d {
+    fn new(begin: IVec3, end: IVec3) -> Self {
+        let step = IVec3::new(
+            step_towards(begin.x, end.x),
+            step_towards(begin.y, end.y),
+            step_towards(begin.z, end.z),
+        );
+        let nonempty = in_python_range(begin.x, end.x, step.x)
+            && in_python_range(begin.y, end.y, step.y)
+            && in_python_range(begin.z, end.z, step.z);
+        Self {
+            begin,
+            end,
+            step,
+            next: nonempty.then_some(begin),
+        }
+    }
+
+    /// The next value of one axis' range after `value`, if any.
+    fn advance(value: i32, end: i32, step: i32) -> Option<i32> {
+        value
+            .checked_add(step)
+            .filter(|&next| in_python_range(next, end, step))
+    }
+}
+
+impl Iterator for Loop3d {
+    type Item = IVec3;
+
+    #[inline]
+    fn next(&mut self) -> Option<IVec3> {
+        let current = self.next?;
+        self.next = if let Some(z) = Self::advance(current.z, self.end.z, self.step.z) {
+            Some(IVec3::new(current.x, current.y, z))
+        } else if let Some(y) = Self::advance(current.y, self.end.y, self.step.y) {
+            Some(IVec3::new(current.x, y, self.begin.z))
+        } else {
+            Self::advance(current.x, self.end.x, self.step.x)
+                .map(|x| IVec3::new(x, self.begin.y, self.begin.z))
+        };
+        Some(current)
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let Some(current) = self.next else {
+            return (0, Some(0));
+        };
+        let rows = python_range_len(self.begin.y, self.end.y, self.step.y);
+        let columns = python_range_len(self.begin.z, self.end.z, self.step.z);
+        let x_left = python_range_len(current.x, self.end.x, self.step.x);
+        let y_left = python_range_len(current.y, self.end.y, self.step.y);
+        let z_left = python_range_len(current.z, self.end.z, self.step.z);
+        // Points in the full x-planes after this one, the full rows after this one, and this row.
+        let remaining = u128::from(x_left.saturating_sub(1))
+            .saturating_mul(u128::from(rows))
+            .saturating_mul(u128::from(columns))
+            .saturating_add(
+                u128::from(y_left.saturating_sub(1)).saturating_mul(u128::from(columns)),
+            )
+            .saturating_add(u128::from(z_left));
+        let remaining = usize::try_from(remaining).ok();
+        (remaining.unwrap_or(usize::MAX), remaining)
+    }
+}
+
+impl std::iter::FusedIterator for Loop3d {}
 
 /// Iterates over all points in the rect between `corner1` and `corner2` (inclusive).
 ///
@@ -2966,7 +3051,7 @@ pub fn neighbors_3d(
 mod tests {
     use glam::IVec3;
 
-    use super::line_3d;
+    use super::{Loop3d, line_3d, python_range, step_towards};
 
     /// A thick line whose grid offset (`min - width`) lies below `i32::MIN` while every point of
     /// the line fits: only the points are converted back to `i32`, so this is not an overflow.
@@ -2976,6 +3061,53 @@ mod tests {
             let begin = axis * (i32::MIN + 2);
             let points = line_3d(begin, axis * (i32::MIN + 4), 3).unwrap();
             assert_eq!(points.iter().map(|p| p.min_element()).min(), Some(i32::MIN));
+        }
+    }
+
+    /// The nested-range form `loop_3d` had before its odometer iterator.
+    fn nested_loop_3d(begin: IVec3, end: IVec3) -> Vec<IVec3> {
+        let ys = python_range(begin.y, end.y, step_towards(begin.y, end.y));
+        let zs = python_range(begin.z, end.z, step_towards(begin.z, end.z));
+        python_range(begin.x, end.x, step_towards(begin.x, end.x))
+            .flat_map(move |x| {
+                let zs = zs.clone();
+                ys.clone()
+                    .flat_map(move |y| zs.clone().map(move |z| IVec3::new(x, y, z)))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn loop_3d_matches_nested_ranges() {
+        let near_max = i32::MAX - 2;
+        let near_min = i32::MIN + 2;
+        let cases = [
+            (IVec3::ZERO, IVec3::new(3, 4, 5)),
+            (IVec3::new(3, 4, 5), IVec3::ZERO),
+            (IVec3::new(-2, 5, 1), IVec3::new(2, 1, 4)),
+            (IVec3::new(1, 1, 1), IVec3::new(1, 5, 5)),
+            (IVec3::new(1, 1, 1), IVec3::new(3, 3, 1)),
+            (IVec3::splat(near_max), IVec3::splat(i32::MAX)),
+            (IVec3::splat(near_min), IVec3::splat(i32::MIN)),
+            (
+                IVec3::new(near_max, 0, near_min),
+                IVec3::new(i32::MAX, 2, i32::MIN),
+            ),
+        ];
+        for (begin, end) in cases {
+            let expected = nested_loop_3d(begin, end);
+            let mut iterator = Loop3d::new(begin, end);
+            let mut actual = Vec::new();
+            loop {
+                let left = expected.len().checked_sub(actual.len()).unwrap();
+                assert_eq!(iterator.size_hint(), (left, Some(left)), "{begin} {end}");
+                let Some(point) = iterator.next() else {
+                    break;
+                };
+                actual.push(point);
+            }
+            assert_eq!(actual, expected, "{begin} {end}");
+            assert_eq!(iterator.next(), None);
         }
     }
 }

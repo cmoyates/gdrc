@@ -26,6 +26,7 @@ const HORIZONTAL_FACINGS: [&str; 4] = ["north", "east", "south", "west"];
 // =================================================================================================
 
 /// Converts `facing` to the corresponding "rotation" block state string.
+#[must_use]
 pub fn facing_to_rotation(facing: &str) -> Option<&'static str> {
     match facing {
         "south" => Some("0"),
@@ -39,6 +40,7 @@ pub fn facing_to_rotation(facing: &str) -> Option<&'static str> {
 /// Converts `rotation` to the nearest corresponding "facing" block state string.
 ///
 /// Like gdpc, only the exact strings `"0"`..`"15"` are recognized.
+#[must_use]
 pub fn rotation_to_facing(rotation: &str) -> Option<&'static str> {
     match rotation {
         "0" | "1" | "2" | "15" => Some("south"),
@@ -55,7 +57,8 @@ pub fn rotation_to_facing(rotation: &str) -> Option<&'static str> {
 
 /// Returns the "axis" block state string for the direction vector `vec`, or `None` unless exactly
 /// one component is non-zero.
-pub fn vector_to_axis(vec: IVec3) -> Option<&'static str> {
+#[must_use]
+pub const fn vector_to_axis(vec: IVec3) -> Option<&'static str> {
     match (vec.x != 0, vec.y != 0, vec.z != 0) {
         (true, false, false) => Some("x"),
         (false, true, false) => Some("y"),
@@ -65,6 +68,7 @@ pub fn vector_to_axis(vec: IVec3) -> Option<&'static str> {
 }
 
 /// Returns the direction vector for the "axis" block state string `axis`.
+#[must_use]
 pub fn axis_to_vector(axis: &str) -> Option<IVec3> {
     match axis {
         "x" => Some(IVec3::X),
@@ -76,7 +80,8 @@ pub fn axis_to_vector(axis: &str) -> Option<IVec3> {
 
 /// Returns the "facing" block state string for the direction vector `vec` (only the signs
 /// matter), or `None` unless exactly one component is non-zero.
-pub fn vector_to_facing(vec: IVec3) -> Option<&'static str> {
+#[must_use]
+pub const fn vector_to_facing(vec: IVec3) -> Option<&'static str> {
     match (vec.x.signum(), vec.y.signum(), vec.z.signum()) {
         (0, 0, -1) => Some("north"),
         (0, 0, 1) => Some("south"),
@@ -89,6 +94,7 @@ pub fn vector_to_facing(vec: IVec3) -> Option<&'static str> {
 }
 
 /// Returns the direction vector for the "facing" block state string `facing`.
+#[must_use]
 pub fn facing_to_vector(facing: &str) -> Option<IVec3> {
     match facing {
         "north" => Some(IVec3::NEG_Z),
@@ -112,6 +118,7 @@ pub fn rotation_to_vector(rotation: &str) -> Option<IVec3> {
 
 /// Returns the rotated "axis" block state string. Strings other than `"x"`/`"z"` are returned
 /// unchanged.
+#[must_use]
 pub fn rotate_axis(axis: &str, rotation: i32) -> String {
     let strings = ["x", "z"];
     match strings.iter().position(|&s| s == axis) {
@@ -124,12 +131,14 @@ pub fn rotate_axis(axis: &str, rotation: i32) -> String {
 }
 
 /// Returns the transformed "axis" block state string (flipping does not affect axes).
+#[must_use]
 pub fn transform_axis(axis: &str, rotation: i32) -> String {
     rotate_axis(axis, rotation)
 }
 
 /// Returns the rotated "facing" block state string. Non-horizontal and unknown strings are
 /// returned unchanged.
+#[must_use]
 pub fn rotate_facing(facing: &str, rotation: i32) -> String {
     match HORIZONTAL_FACINGS.iter().position(|&s| s == facing) {
         Some(index) => {
@@ -142,6 +151,7 @@ pub fn rotate_facing(facing: &str, rotation: i32) -> String {
 }
 
 /// Returns the flipped "facing" block state string.
+#[must_use]
 pub fn flip_facing(facing: &str, flip: BVec3) -> String {
     let flipped = match facing {
         "east" if flip.x => "west",
@@ -156,11 +166,13 @@ pub fn flip_facing(facing: &str, flip: BVec3) -> String {
 }
 
 /// Returns the transformed "facing" block state string. Flips first, rotates second.
+#[must_use]
 pub fn transform_facing(facing: &str, rotation: i32, flip: BVec3) -> String {
     rotate_facing(&flip_facing(facing, flip), rotation)
 }
 
 /// Returns the inverted "facing" block state string.
+#[must_use]
 pub fn invert_facing(facing: &str) -> Option<&'static str> {
     match facing {
         "north" => Some("south"),
@@ -194,6 +206,7 @@ fn parse_rotation_state(value: &str) -> i64 {
 /// # Panics
 ///
 /// Panics (gdpc: `ValueError`) if `block_state_rotation` is not an integer.
+#[must_use]
 pub fn rotate_rotation(block_state_rotation: &str, rotation: i32) -> String {
     (parse_rotation_state(block_state_rotation) + 4 * i64::from(rotation))
         .rem_euclid(16)
@@ -205,6 +218,7 @@ pub fn rotate_rotation(block_state_rotation: &str, rotation: i32) -> String {
 /// # Panics
 ///
 /// Panics (gdpc: `ValueError`) if `rotation` is not an integer.
+#[must_use]
 pub fn flip_rotation(rotation: &str, flip: BVec3) -> String {
     let mut value = parse_rotation_state(rotation);
     if flip.x {
@@ -221,12 +235,14 @@ pub fn flip_rotation(rotation: &str, flip: BVec3) -> String {
 /// # Panics
 ///
 /// Panics (gdpc: `ValueError`) if `block_state_rotation` is not an integer.
+#[must_use]
 pub fn transform_rotation(block_state_rotation: &str, rotation: i32, flip: BVec3) -> String {
     rotate_rotation(&flip_rotation(block_state_rotation, flip), rotation)
 }
 
 /// Returns the inverted "half" block state string. Only `"bottom"`/`"top"` are inverted (doors
 /// use `"lower"`/`"upper"`, which are left unchanged).
+#[must_use]
 pub fn invert_half(half: &str) -> String {
     match half {
         "bottom" => "top",
@@ -237,6 +253,7 @@ pub fn invert_half(half: &str) -> String {
 }
 
 /// Returns the flipped "half" block state string.
+#[must_use]
 pub fn flip_half(half: &str, flip: BVec3) -> String {
     if flip.y {
         invert_half(half)
@@ -246,6 +263,7 @@ pub fn flip_half(half: &str, flip: BVec3) -> String {
 }
 
 /// Returns the transformed "half" block state string.
+#[must_use]
 pub fn transform_half(half: &str, flip: BVec3) -> String {
     flip_half(half, flip)
 }

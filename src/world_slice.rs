@@ -355,47 +355,56 @@ impl WorldSlice {
     }
 
     /// The rect of block coordinates this slice covers.
-    pub fn rect(&self) -> Rect {
+    #[must_use]
+    pub const fn rect(&self) -> Rect {
         self.rect
     }
 
     /// The rect of chunk coordinates this slice covers.
-    pub fn chunk_rect(&self) -> Rect {
+    #[must_use]
+    pub const fn chunk_rect(&self) -> Rect {
         self.chunk_rect
     }
 
     /// The minimum block y coordinate.
-    pub fn y_begin(&self) -> i32 {
+    #[must_use]
+    pub const fn y_begin(&self) -> i32 {
         self.y_begin
     }
 
     /// The maximum block y coordinate (exclusive): the build height plus one.
-    pub fn y_end(&self) -> i32 {
+    #[must_use]
+    pub const fn y_end(&self) -> i32 {
         self.y_begin + self.y_size
     }
 
     /// The number of blocks along y.
-    pub fn y_size(&self) -> i32 {
+    #[must_use]
+    pub const fn y_size(&self) -> i32 {
         self.y_size
     }
 
     /// The box of block coordinates this slice covers (gdpc: `box`).
+    #[must_use]
     pub fn bounding_box(&self) -> Box {
         self.rect.to_box(self.y_begin, self.y_size)
     }
 
     /// The parsed chunk NBT, as described in the GDMC HTTP interface API.
-    pub fn nbt(&self) -> &NbtFile {
+    #[must_use]
+    pub const fn nbt(&self) -> &NbtFile {
         &self.nbt
     }
 
     /// The heightmaps, by type, in the order they were requested. Each is indexed `[x, z]`
     /// (local) and holds absolute y values.
+    #[must_use]
     pub fn heightmaps(&self) -> &[(String, Array2<i32>)] {
         &self.heightmaps
     }
 
     /// The heightmap of type `name`.
+    #[must_use]
     pub fn heightmap(&self, name: &str) -> Option<&Array2<i32>> {
         self.heightmaps
             .iter()
@@ -405,11 +414,13 @@ impl WorldSlice {
 
     /// The local position of the chunk section that contains the global `block_position`
     /// (with the section's absolute y index).
+    #[must_use]
     pub fn get_chunk_section_position_global(&self, block_position: IVec3) -> IVec3 {
         (block_position >> 4) - add_y(self.chunk_rect.offset, 0)
     }
 
     /// The local position of the chunk section that contains the local `block_position`.
+    #[must_use]
     pub fn get_chunk_section_position(&self, block_position: IVec3) -> IVec3 {
         self.get_chunk_section_position_global(self.to_global(block_position))
     }
@@ -428,6 +439,7 @@ impl WorldSlice {
     /// # Panics
     ///
     /// Panics if the chunk data is corrupt (a palette index out of range).
+    #[must_use]
     pub fn get_block_state_tag_global(&self, position: IVec3) -> Option<&Compound> {
         let section = self.chunk_section_global(position)?;
         let index = python_mod(position.y, 16) * 256
@@ -441,6 +453,7 @@ impl WorldSlice {
     /// # Panics
     ///
     /// Panics if the chunk data is corrupt (a palette index out of range).
+    #[must_use]
     pub fn get_block_state_tag(&self, position: IVec3) -> Option<&Compound> {
         self.get_block_state_tag_global(self.to_global(position))
     }
@@ -451,6 +464,7 @@ impl WorldSlice {
     ///
     /// Panics if the chunk data is corrupt (a palette index out of range, or a palette entry
     /// without a `Name`).
+    #[must_use]
     pub fn get_block_global(&self, position: IVec3) -> Block {
         let Some(state) = self.get_block_state_tag_global(position) else {
             return Block::new("minecraft:void_air");
@@ -464,6 +478,7 @@ impl WorldSlice {
     /// # Panics
     ///
     /// Panics if the chunk data is corrupt.
+    #[must_use]
     pub fn get_block(&self, position: IVec3) -> Block {
         self.get_block_global(self.to_global(position))
     }
@@ -475,6 +490,7 @@ impl WorldSlice {
     /// # Panics
     ///
     /// Panics if the chunk data is corrupt (a palette index out of range).
+    #[must_use]
     pub fn get_biome_global(&self, position: IVec3) -> String {
         let Some(section) = self.chunk_section_global(position) else {
             return String::new();
@@ -489,6 +505,7 @@ impl WorldSlice {
     /// # Panics
     ///
     /// Panics if the chunk data is corrupt.
+    #[must_use]
     pub fn get_biome(&self, position: IVec3) -> String {
         self.get_biome_global(self.to_global(position))
     }
@@ -499,6 +516,7 @@ impl WorldSlice {
     /// # Panics
     ///
     /// Panics if the chunk data is corrupt.
+    #[must_use]
     pub fn get_biome_counts_in_chunk_global(
         &self,
         position: IVec3,
@@ -521,6 +539,7 @@ impl WorldSlice {
     /// # Panics
     ///
     /// Panics if the chunk data is corrupt.
+    #[must_use]
     pub fn get_biome_counts_in_chunk(&self, position: IVec3) -> Option<Vec<(String, usize)>> {
         self.get_biome_counts_in_chunk_global(self.to_global(position))
     }
@@ -531,6 +550,7 @@ impl WorldSlice {
     /// # Panics
     ///
     /// Panics if the chunk data is corrupt.
+    #[must_use]
     pub fn get_primary_biome_in_chunk_global(&self, position: IVec3) -> Option<String> {
         let counts = self.get_biome_counts_in_chunk_global(position)?;
         let max = counts.iter().map(|(_, count)| *count).max()?;
@@ -545,6 +565,7 @@ impl WorldSlice {
     /// # Panics
     ///
     /// Panics if the chunk data is corrupt.
+    #[must_use]
     pub fn get_primary_biome_in_chunk(&self, position: IVec3) -> Option<String> {
         self.get_primary_biome_in_chunk_global(self.to_global(position))
     }

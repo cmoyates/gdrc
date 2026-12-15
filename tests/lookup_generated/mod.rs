@@ -4,10 +4,10 @@ use gdrc::lookup;
 use serde_json::{Value, json};
 
 /// Converts one constant to the fixture's JSON form.
-pub(crate) type ToJson = fn() -> Value;
+pub type ToJson = fn() -> Value;
 
 /// Every `gdrc::lookup` constant, with its conversion.
-pub(crate) const RUST_CONSTANTS: &[(&str, ToJson)] = &[
+pub const RUST_CONSTANTS: &[(&str, ToJson)] = &[
     ("DYE_COLORS", || json!(lookup::DYE_COLORS)),
     ("GRASS_COLORS", || json!(lookup::GRASS_COLORS)),
     ("FOLIAGE_COLORS", || json!(lookup::FOLIAGE_COLORS)),

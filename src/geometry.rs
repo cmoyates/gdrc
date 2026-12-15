@@ -35,7 +35,7 @@ fn place_transformed_shape<Points: IntoIterator<Item = IVec3>>(
         .map(drop)
 }
 
-fn has_zero_size(size: IVec3) -> bool {
+const fn has_zero_size(size: IVec3) -> bool {
     size.x == 0 || size.y == 0 || size.z == 0
 }
 

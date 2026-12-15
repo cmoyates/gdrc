@@ -17,14 +17,14 @@ use serde_json::{Value, json};
 
 use super::{bv3, int, iv2, iv3, j2, j3};
 
-pub(crate) fn hex_to_bytes(hex: &str) -> Vec<u8> {
+pub fn hex_to_bytes(hex: &str) -> Vec<u8> {
     (0..hex.len())
         .step_by(2)
         .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex"))
         .collect()
 }
 
-pub(crate) fn bytes_to_hex(bytes: &[u8]) -> String {
+pub fn bytes_to_hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::new(), |mut hex, byte| {
         write!(hex, "{byte:02x}").expect("write to string");
@@ -32,7 +32,7 @@ pub(crate) fn bytes_to_hex(bytes: &[u8]) -> String {
     })
 }
 
-pub(crate) fn body_of(spec: &Value) -> Vec<u8> {
+pub fn body_of(spec: &Value) -> Vec<u8> {
     spec.get("bodyHex").and_then(Value::as_str).map_or_else(
         || {
             spec.get("body")
@@ -47,7 +47,7 @@ pub(crate) fn body_of(spec: &Value) -> Vec<u8> {
 
 /// A mock GDMC server answering every request with the next queued response, recording the
 /// requests as fixture-style JSON.
-pub(crate) struct ReplayServer {
+pub struct ReplayServer {
     server: ServerGuard,
     requests: Arc<Mutex<Vec<Value>>>,
     _mocks: Vec<Mock>,
@@ -179,7 +179,7 @@ impl ReplayServer {
     }
 }
 
-pub(crate) fn transform_from(spec: &Value) -> Transform {
+pub fn transform_from(spec: &Value) -> Transform {
     Transform::new(
         spec.get("translation").map_or(IVec3::ZERO, iv3),
         spec.get("rotation").map_or(0, int),
@@ -187,7 +187,7 @@ pub(crate) fn transform_from(spec: &Value) -> Transform {
     )
 }
 
-pub(crate) fn transform_json(transform: &Transform) -> Value {
+pub fn transform_json(transform: &Transform) -> Value {
     let flip = transform.flip();
     json!({
         "translation": j3(transform.translation()),
@@ -196,7 +196,7 @@ pub(crate) fn transform_json(transform: &Transform) -> Value {
     })
 }
 
-pub(crate) fn block_from(spec: &Value) -> Block {
+pub fn block_from(spec: &Value) -> Block {
     let states: BlockStates = spec
         .get("states")
         .and_then(Value::as_array)
@@ -222,16 +222,16 @@ pub(crate) fn block_from(spec: &Value) -> Block {
     }
 }
 
-pub(crate) fn block_json(block: &Block) -> Value {
+pub fn block_json(block: &Block) -> Value {
     let states: Vec<Value> = block.states.iter().map(|(k, v)| json!([k, v])).collect();
     json!({"id": block.id, "states": states, "data": block.data})
 }
 
-pub(crate) fn box_json(build_area: &Box) -> Value {
+pub fn box_json(build_area: &Box) -> Value {
     json!({"offset": j3(build_area.offset), "size": j3(build_area.size)})
 }
 
-pub(crate) fn slice_json(slice: &WorldSlice) -> Value {
+pub fn slice_json(slice: &WorldSlice) -> Value {
     let names: Vec<&str> = slice.heightmaps().iter().map(|(n, _)| n.as_str()).collect();
     json!({
         "rect": {"offset": j2(slice.rect().offset), "size": j2(slice.rect().size)},
@@ -250,12 +250,12 @@ fn positions(args: &Value) -> Vec<IVec3> {
         .collect()
 }
 
-pub(crate) fn usize_of(value: &Value) -> usize {
+pub fn usize_of(value: &Value) -> usize {
     usize::try_from(value.as_u64().expect("unsigned")).expect("fits in usize")
 }
 
 /// Builds an editor like `cases_editor._Runner`: 0 retries, the `n % len` palette picker.
-pub(crate) fn editor_for(settings: &Value, host: String) -> Editor {
+pub fn editor_for(settings: &Value, host: String) -> Editor {
     let flag = |key: &str| settings.get(key).and_then(Value::as_bool).unwrap_or(false);
     let defaults = EditorOptions::default();
     let mut editor = Editor::new(EditorOptions {
@@ -289,14 +289,14 @@ pub(crate) fn editor_for(settings: &Value, host: String) -> Editor {
 
 /// Runs an operation of another module (gdpc: `_Runner.runExtra`); `Err` holds the gdpc exception
 /// name. The scenario runner flushes the buffer after it, like `runModuleFunction`.
-pub(crate) type ModuleOp = dyn Fn(&mut Editor, &str, &Value) -> Result<Value, String>;
+pub type ModuleOp = dyn Fn(&mut Editor, &str, &Value) -> Result<Value, String>;
 
 /// A [`ModuleOp`] for scenarios with editor operations only.
 #[expect(
     clippy::panic_in_result_fn,
     reason = "unknown fixture ops are a test bug"
 )]
-pub(crate) fn no_module_ops(_: &mut Editor, op: &str, _: &Value) -> Result<Value, String> {
+pub fn no_module_ops(_: &mut Editor, op: &str, _: &Value) -> Result<Value, String> {
     panic!("unknown op {op}")
 }
 
@@ -326,7 +326,7 @@ const PANIC: &str = "panic";
 const PANICKING_ERRORS: [&str; 4] = ["IndexError", "ValueError", "KeyError", "TypeError"];
 
 /// The `replace` argument: one ID or a list.
-pub(crate) fn replace_of(args: &Value) -> Option<Vec<&str>> {
+pub fn replace_of(args: &Value) -> Option<Vec<&str>> {
     args.get("replace").map(|r| match r {
         Value::String(id) => vec![id.as_str()],
         other => other
@@ -340,7 +340,7 @@ pub(crate) fn replace_of(args: &Value) -> Option<Vec<&str>> {
 
 /// A block or palette argument (`{"palette": [...]}`), owned so it can be borrowed as a
 /// [`BlockOrPalette`].
-pub(crate) enum BlockArg {
+pub enum BlockArg {
     Block(Block),
     Palette(Vec<Block>),
 }
@@ -564,7 +564,7 @@ fn run_editor_op(
     }))
 }
 
-pub(crate) fn record(editor: &mut Editor, op: &Value, args: &Value, module_op: &ModuleOp) -> Value {
+pub fn record(editor: &mut Editor, op: &Value, args: &Value, module_op: &ModuleOp) -> Value {
     match run_op(editor, op.as_str().expect("op"), args, module_op) {
         Ok(result) => json!({"op": op, "args": args, "result": result}),
         Err(error) => json!({"op": op, "args": args, "error": error}),
@@ -572,7 +572,7 @@ pub(crate) fn record(editor: &mut Editor, op: &Value, args: &Value, module_op: &
 }
 
 /// Replays fixture scenario `name` and asserts gdrc's results and requests match gdpc's.
-pub(crate) fn check_scenario(fixture: &Value, name: &str, module_op: &ModuleOp) {
+pub fn check_scenario(fixture: &Value, name: &str, module_op: &ModuleOp) {
     let scenario = &fixture["scenarios"][name];
     let transcript = scenario["transcript"].as_array().expect("transcript");
     let server = ReplayServer::from_transcript(transcript);

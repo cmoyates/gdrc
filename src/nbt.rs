@@ -49,26 +49,28 @@ pub enum Tag {
 
 impl Tag {
     /// The tag type id.
-    pub fn type_id(&self) -> u8 {
+    #[must_use]
+    pub const fn type_id(&self) -> u8 {
         match self {
-            Tag::Byte(_) => 1,
-            Tag::Short(_) => 2,
-            Tag::Int(_) => 3,
-            Tag::Long(_) => 4,
-            Tag::Float(_) => 5,
-            Tag::Double(_) => 6,
-            Tag::ByteArray(_) => 7,
-            Tag::String(_) => 8,
-            Tag::List(_) => 9,
-            Tag::Compound(_) => 10,
-            Tag::IntArray(_) => 11,
-            Tag::LongArray(_) => 12,
+            Self::Byte(_) => 1,
+            Self::Short(_) => 2,
+            Self::Int(_) => 3,
+            Self::Long(_) => 4,
+            Self::Float(_) => 5,
+            Self::Double(_) => 6,
+            Self::ByteArray(_) => 7,
+            Self::String(_) => 8,
+            Self::List(_) => 9,
+            Self::Compound(_) => 10,
+            Self::IntArray(_) => 11,
+            Self::LongArray(_) => 12,
         }
     }
 
     /// The string value, if this is a `TAG_String`.
+    #[must_use]
     pub fn as_str(&self) -> Option<&str> {
-        if let Tag::String(value) = self {
+        if let Self::String(value) = self {
             Some(value)
         } else {
             None
@@ -76,8 +78,9 @@ impl Tag {
     }
 
     /// The compound, if this is a `TAG_Compound`.
-    pub fn as_compound(&self) -> Option<&Compound> {
-        if let Tag::Compound(value) = self {
+    #[must_use]
+    pub const fn as_compound(&self) -> Option<&Compound> {
+        if let Self::Compound(value) = self {
             Some(value)
         } else {
             None
@@ -85,8 +88,9 @@ impl Tag {
     }
 
     /// The list, if this is a `TAG_List`.
-    pub fn as_list(&self) -> Option<&List> {
-        if let Tag::List(value) = self {
+    #[must_use]
+    pub const fn as_list(&self) -> Option<&List> {
+        if let Self::List(value) = self {
             Some(value)
         } else {
             None
@@ -94,19 +98,21 @@ impl Tag {
     }
 
     /// The integer value, if this is a `TAG_Byte`, `TAG_Short`, `TAG_Int` or `TAG_Long`.
+    #[must_use]
     pub fn as_i64(&self) -> Option<i64> {
         match *self {
-            Tag::Byte(v) => Some(i64::from(v)),
-            Tag::Short(v) => Some(i64::from(v)),
-            Tag::Int(v) => Some(i64::from(v)),
-            Tag::Long(v) => Some(v),
+            Self::Byte(v) => Some(i64::from(v)),
+            Self::Short(v) => Some(i64::from(v)),
+            Self::Int(v) => Some(i64::from(v)),
+            Self::Long(v) => Some(v),
             _ => None,
         }
     }
 
     /// The values, if this is a `TAG_Long_Array`.
+    #[must_use]
     pub fn as_long_array(&self) -> Option<&[i64]> {
-        if let Tag::LongArray(value) = self {
+        if let Self::LongArray(value) = self {
             Some(value)
         } else {
             None
@@ -131,11 +137,13 @@ pub struct Compound {
 
 impl Compound {
     /// Creates an empty compound.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// The first tag named `name`.
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<&Tag> {
         self.entries
             .iter()
@@ -144,6 +152,7 @@ impl Compound {
     }
 
     /// Whether a tag named `name` exists.
+    #[must_use]
     pub fn contains_key(&self, name: &str) -> bool {
         self.get(name).is_some()
     }
@@ -159,11 +168,13 @@ impl Compound {
     }
 
     /// Number of tags.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether the compound has no tags.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -216,7 +227,7 @@ impl NbtFile {
     /// # Errors
     ///
     /// Returns an error if the data is truncated or malformed, or the root is not a compound.
-    pub fn from_bytes(data: &[u8]) -> Result<NbtFile, NbtError> {
+    pub fn from_bytes(data: &[u8]) -> Result<Self, NbtError> {
         let mut reader = Reader {
             data,
             position: 0,
@@ -228,7 +239,7 @@ impl NbtFile {
         }
         let name = reader.string()?;
         let root = reader.compound()?;
-        Ok(NbtFile { name, root })
+        Ok(Self { name, root })
     }
 
     /// Parses gzip-compressed NBT data (like `nbt.NBTFile(fileobj=...)`).
@@ -239,13 +250,14 @@ impl NbtFile {
     /// # Errors
     ///
     /// Returns an error if decompression fails or the data is malformed.
-    pub fn from_gzip_bytes(data: &[u8]) -> Result<NbtFile, NbtError> {
+    pub fn from_gzip_bytes(data: &[u8]) -> Result<Self, NbtError> {
         let mut decompressed = Vec::new();
         GzDecoder::new(data).read_to_end(&mut decompressed)?;
-        NbtFile::from_bytes(&decompressed)
+        Self::from_bytes(&decompressed)
     }
 
     /// Serializes to uncompressed NBT data (like `write_file(buffer=...)`).
+    #[must_use]
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = vec![10];
         write_string(&mut out, &self.name);

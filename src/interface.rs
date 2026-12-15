@@ -280,7 +280,7 @@ impl Client {
 
     /// Sets how many times a request that fails to connect is retried (3 seconds apart).
     #[must_use]
-    pub fn with_retries(mut self, retries: u32) -> Self {
+    pub const fn with_retries(mut self, retries: u32) -> Self {
         self.retries = retries;
         self
     }
@@ -294,17 +294,20 @@ impl Client {
     }
 
     /// The host.
+    #[must_use]
     pub fn host(&self) -> &str {
         &self.host
     }
 
     /// The number of retries.
-    pub fn retries(&self) -> u32 {
+    #[must_use]
+    pub const fn retries(&self) -> u32 {
         self.retries
     }
 
     /// The timeout.
-    pub fn timeout(&self) -> Option<Duration> {
+    #[must_use]
+    pub const fn timeout(&self) -> Option<Duration> {
         self.timeout
     }
 
@@ -879,7 +882,7 @@ fn build_agent(timeout: Option<Duration>) -> ureq::Agent {
 }
 
 /// Errors that `requests` reports as `ConnectionError`, which gdpc retries.
-fn is_connection_error(error: &ureq::Error) -> bool {
+const fn is_connection_error(error: &ureq::Error) -> bool {
     matches!(
         error,
         ureq::Error::ConnectionFailed | ureq::Error::HostNotFound | ureq::Error::Io(_)

@@ -1,6 +1,6 @@
 //! Port of gdpc `tests/test_block_state_tools.py`.
 
-mod common;
+pub mod common;
 
 use std::sync::LazyLock;
 
@@ -13,7 +13,7 @@ static FIXTURE: LazyLock<Value> = LazyLock::new(|| load_fixture("block_state_too
 
 /// gdpc lookups raise `KeyError`/`ValueError`; the Rust lookups return `None`. Turn `None` back
 /// into a panic so the recorded errors line up.
-fn found<T>(value: Option<T>) -> T {
+const fn found<T>(value: Option<T>) -> T {
     value.expect("lookup failed (gdpc raises KeyError/ValueError)")
 }
 

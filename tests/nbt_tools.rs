@@ -1,7 +1,7 @@
 //! Port of gdpc `tests/test_nbt_tools.py`, plus round-trip tests for the in-house NBT module
 //! (which replaces the Python `nbt` package).
 
-mod common;
+pub mod common;
 
 use std::sync::LazyLock;
 

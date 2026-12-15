@@ -79,6 +79,7 @@ pub struct OrderedByLookupDict<K, V> {
 
 impl<K: Hash + Eq + Clone, V> OrderedByLookupDict<K, V> {
     /// Creates an empty map with the given maximum size (0 means unbounded).
+    #[must_use]
     pub fn new(max_size: usize) -> Self {
         Self {
             max_size,
@@ -89,7 +90,8 @@ impl<K: Hash + Eq + Clone, V> OrderedByLookupDict<K, V> {
     }
 
     /// The maximum size (0 means unbounded).
-    pub fn max_size(&self) -> usize {
+    #[must_use]
+    pub const fn max_size(&self) -> usize {
         self.max_size
     }
 
@@ -100,11 +102,13 @@ impl<K: Hash + Eq + Clone, V> OrderedByLookupDict<K, V> {
     }
 
     /// Number of entries.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether the map is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -156,7 +160,7 @@ impl<K: Hash + Eq + Clone, V> OrderedByLookupDict<K, V> {
         self.order.values()
     }
 
-    fn take_stamp(&mut self) -> u64 {
+    const fn take_stamp(&mut self) -> u64 {
         let stamp = self.next_stamp;
         self.next_stamp += 1;
         stamp

@@ -3,7 +3,7 @@
 //! `test_fixtures_up_to_date` in Python becomes one Rust test per recorded function
 //! (`fixture_<name>`), each replaying every case in `tests/fixtures/vector_tools.json`.
 
-mod common;
+pub mod common;
 
 use std::sync::LazyLock;
 

@@ -17,11 +17,13 @@ pub struct BlockStates(Vec<(String, String)>);
 
 impl BlockStates {
     /// Creates an empty set of block states.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// The value of state `key`.
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&str> {
         self.0
             .iter()
@@ -50,11 +52,13 @@ impl BlockStates {
     }
 
     /// Number of states.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Whether there are no states.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -136,7 +140,7 @@ impl Block {
 
     /// Returns a transformed copy of this block. Flips first, rotates second.
     #[must_use]
-    pub fn transformed(&self, rotation: i32, flip: BVec3) -> Block {
+    pub fn transformed(&self, rotation: i32, flip: BVec3) -> Self {
         let mut block = self.clone();
         block.transform(rotation, flip);
         block
@@ -144,6 +148,7 @@ impl Block {
 
     /// The block states in brackets, such as `"[axis=x,waterlogged=false]"`, or `""` if there are
     /// none.
+    #[must_use]
     pub fn state_string(&self) -> String {
         if self.states.is_empty() {
             return String::new();
@@ -168,8 +173,8 @@ impl Block {
     pub fn from_block_state_tag(
         block_state_tag: &Compound,
         block_entity_tag: Option<&Compound>,
-    ) -> Option<Block> {
-        let mut block = Block::new(block_state_tag.get("Name")?.as_str()?);
+    ) -> Option<Self> {
+        let mut block = Self::new(block_state_tag.get("Name")?.as_str()?);
         if let Some(properties) = block_state_tag.get("Properties").and_then(Tag::as_compound) {
             for (key, value) in properties.iter() {
                 if let Some(value) = value.as_str() {
@@ -207,6 +212,7 @@ impl fmt::Display for Block {
 
 /// Returns transformed copies of a palette of blocks (gdpc: `transformedBlockOrPalette` with a
 /// sequence; for a single block use [`Block::transformed`]).
+#[must_use]
 pub fn transformed_palette(palette: &[Block], rotation: i32, flip: BVec3) -> Vec<Block> {
     palette
         .iter()

@@ -1,6 +1,6 @@
 //! Port of gdpc `tests/test_minecraft_tools.py`.
 
-mod common;
+pub mod common;
 
 use std::sync::LazyLock;
 

@@ -1,7 +1,7 @@
 //! Port of gdpc `tests/test_lookup.py`.
 
-mod common;
-mod lookup_generated;
+pub mod common;
+pub mod lookup_generated;
 
 use std::sync::LazyLock;
 

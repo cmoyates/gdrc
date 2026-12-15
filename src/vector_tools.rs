@@ -482,7 +482,7 @@ pub const DIAGONALS: [IVec3; 20] = DIAGONALS_3D;
 // =================================================================================================
 
 /// Python's `a // b` (floor division), which pyGLM's `//` also uses.
-pub(crate) fn floor_div(a: i32, b: i32) -> i32 {
+pub(crate) const fn floor_div(a: i32, b: i32) -> i32 {
     let quotient = a / b;
     if a % b != 0 && ((a < 0) != (b < 0)) {
         quotient - 1
@@ -492,7 +492,7 @@ pub(crate) fn floor_div(a: i32, b: i32) -> i32 {
 }
 
 /// Python's `a % b` (the result has the sign of `b`).
-pub(crate) fn python_mod(a: i32, b: i32) -> i32 {
+pub(crate) const fn python_mod(a: i32, b: i32) -> i32 {
     let remainder = a % b;
     if remainder != 0 && ((remainder < 0) != (b < 0)) {
         remainder + b
@@ -501,11 +501,11 @@ pub(crate) fn python_mod(a: i32, b: i32) -> i32 {
     }
 }
 
-fn floor_div_2d(vec: IVec2, divisor: i32) -> IVec2 {
+const fn floor_div_2d(vec: IVec2, divisor: i32) -> IVec2 {
     IVec2::new(floor_div(vec.x, divisor), floor_div(vec.y, divisor))
 }
 
-fn floor_div_3d(vec: IVec3, divisor: i32) -> IVec3 {
+const fn floor_div_3d(vec: IVec3, divisor: i32) -> IVec3 {
     IVec3::new(
         floor_div(vec.x, divisor),
         floor_div(vec.y, divisor),
@@ -584,6 +584,7 @@ impl IntVector for IVec3 {
 /// # Panics
 ///
 /// Panics if `dimension > 2`.
+#[must_use]
 pub fn drop_dimension(vec: IVec3, dimension: usize) -> IVec2 {
     match dimension {
         0 => IVec2::new(vec.y, vec.z),
@@ -598,6 +599,7 @@ pub fn drop_dimension(vec: IVec3, dimension: usize) -> IVec2 {
 /// # Panics
 ///
 /// Panics if `dimension > 2`.
+#[must_use]
 pub fn add_dimension(vec: IVec2, dimension: usize, value: i32) -> IVec3 {
     match dimension {
         0 => IVec3::new(value, vec.x, vec.y),
@@ -608,29 +610,34 @@ pub fn add_dimension(vec: IVec2, dimension: usize, value: i32) -> IVec3 {
 }
 
 /// Returns `vec` without its y-component (i.e., projected on the XZ-plane).
-pub fn drop_y(vec: IVec3) -> IVec2 {
+#[must_use]
+pub const fn drop_y(vec: IVec3) -> IVec2 {
     IVec2::new(vec.x, vec.z)
 }
 
 /// Returns the 3D vector `(vec.x, y, vec.y)`.
-pub fn add_y(vec: IVec2, y: i32) -> IVec3 {
+#[must_use]
+pub const fn add_y(vec: IVec2, y: i32) -> IVec3 {
     IVec3::new(vec.x, y, vec.y)
 }
 
 /// Returns `vec` with its y-component set to `y`.
-pub fn set_y(vec: IVec3, y: i32) -> IVec3 {
+#[must_use]
+pub const fn set_y(vec: IVec3, y: i32) -> IVec3 {
     IVec3::new(vec.x, y, vec.z)
 }
 
 /// Returns `vec` modulo `modulus` with Python's modulo semantics (the result has the sign of
 /// `modulus`), unlike glam's `%`.
-pub fn true_mod_2d(vec: IVec2, modulus: i32) -> IVec2 {
+#[must_use]
+pub const fn true_mod_2d(vec: IVec2, modulus: i32) -> IVec2 {
     IVec2::new(python_mod(vec.x, modulus), python_mod(vec.y, modulus))
 }
 
 /// Returns `vec` modulo `modulus` with Python's modulo semantics (the result has the sign of
 /// `modulus`), unlike glam's `%`.
-pub fn true_mod_3d(vec: IVec3, modulus: i32) -> IVec3 {
+#[must_use]
+pub const fn true_mod_3d(vec: IVec3, modulus: i32) -> IVec3 {
     IVec3::new(
         python_mod(vec.x, modulus),
         python_mod(vec.y, modulus),
@@ -639,7 +646,8 @@ pub fn true_mod_3d(vec: IVec3, modulus: i32) -> IVec3 {
 }
 
 /// Returns the vector perpendicular to `vec` that points to its right and has the same length.
-pub fn perpendicular(vec: IVec2) -> IVec2 {
+#[must_use]
+pub const fn perpendicular(vec: IVec2) -> IVec2 {
     IVec2::new(vec.y, -vec.x)
 }
 
@@ -648,6 +656,7 @@ pub fn perpendicular(vec: IVec2) -> IVec2 {
 /// # Panics
 ///
 /// Panics if `rotation` is not in `0..=3`.
+#[must_use]
 pub fn rotate_2d(vec: IVec2, rotation: i32) -> IVec2 {
     match rotation {
         0 => vec,
@@ -663,6 +672,7 @@ pub fn rotate_2d(vec: IVec2, rotation: i32) -> IVec2 {
 /// # Panics
 ///
 /// Panics if `rotation` is not in `0..=3`.
+#[must_use]
 pub fn rotate_3d(vec: IVec3, rotation: i32) -> IVec3 {
     add_y(rotate_2d(drop_y(vec), rotation), vec.y)
 }
@@ -672,6 +682,7 @@ pub fn rotate_3d(vec: IVec3, rotation: i32) -> IVec3 {
 /// # Panics
 ///
 /// Panics if `degrees` is not a multiple of 90.
+#[must_use]
 pub fn rotate_2d_deg(vec: IVec2, degrees: i32) -> IVec2 {
     assert!(
         degrees % 90 == 0,
@@ -685,12 +696,14 @@ pub fn rotate_2d_deg(vec: IVec2, degrees: i32) -> IVec2 {
 /// # Panics
 ///
 /// Panics if `degrees` is not a multiple of 90.
+#[must_use]
 pub fn rotate_3d_deg(vec: IVec3, degrees: i32) -> IVec3 {
     add_y(rotate_2d_deg(drop_y(vec), degrees), vec.y)
 }
 
 /// Returns the rotation such that applying it after `flip` is equivalent to applying `flip`
 /// after `rotation`.
+#[must_use]
 pub fn flip_rotation_2d(rotation: i32, flip: BVec2) -> i32 {
     let scale = flip_to_scale_2d(flip);
     python_mod(rotation * scale.x * scale.y + 4, 4)
@@ -698,12 +711,14 @@ pub fn flip_rotation_2d(rotation: i32, flip: BVec2) -> i32 {
 
 /// Returns the rotation such that applying it after `flip` is equivalent to applying `flip`
 /// after `rotation`.
+#[must_use]
 pub fn flip_rotation_3d(rotation: i32, flip: BVec3) -> i32 {
     flip_rotation_2d(rotation, BVec2::new(flip.x, flip.z))
 }
 
 /// Returns the effective size of a rect of size `size` rotated by `rotation`.
-pub fn rotate_size_2d(size: IVec2, rotation: i32) -> IVec2 {
+#[must_use]
+pub const fn rotate_size_2d(size: IVec2, rotation: i32) -> IVec2 {
     if rotation == 1 || rotation == 3 {
         IVec2::new(size.y, size.x)
     } else {
@@ -712,31 +727,37 @@ pub fn rotate_size_2d(size: IVec2, rotation: i32) -> IVec2 {
 }
 
 /// Returns the effective size of a box of size `size` rotated in the XZ-plane by `rotation`.
-pub fn rotate_size_3d(size: IVec3, rotation: i32) -> IVec3 {
+#[must_use]
+pub const fn rotate_size_3d(size: IVec3, rotation: i32) -> IVec3 {
     add_y(rotate_size_2d(drop_y(size), rotation), size.y)
 }
 
 /// Returns a vector with 1 where `flip` is false and -1 where it is true.
+#[must_use]
 pub fn flip_to_scale_2d(flip: BVec2) -> IVec2 {
     IVec2::ONE - 2 * IVec2::from(flip)
 }
 
 /// Returns a vector with 1 where `flip` is false and -1 where it is true.
+#[must_use]
 pub fn flip_to_scale_3d(flip: BVec3) -> IVec3 {
     IVec3::ONE - 2 * IVec3::from(flip)
 }
 
 /// Returns whether `scale` flips space in each axis.
+#[must_use]
 pub fn scale_to_flip_2d(scale: IVec2) -> BVec2 {
     scale.cmplt(IVec2::ZERO)
 }
 
 /// Returns whether `scale` flips space in each axis.
+#[must_use]
 pub fn scale_to_flip_3d(scale: IVec3) -> BVec3 {
     scale.cmplt(IVec3::ZERO)
 }
 
 /// Returns the axis-aligned unit vector closest to `vec`.
+#[must_use]
 pub fn to_axis_vector_2d(vec: IVec2) -> IVec2 {
     if vec.x.abs() > vec.y.abs() {
         IVec2::new(non_zero_sign(vec.x), 0)
@@ -746,6 +767,7 @@ pub fn to_axis_vector_2d(vec: IVec2) -> IVec2 {
 }
 
 /// Returns the rotation that rotates (0,-1) closest to `direction`.
+#[must_use]
 pub fn direction_to_rotation(direction: IVec2) -> i32 {
     let vec = to_axis_vector_2d(direction);
     if vec.y < 0 {
@@ -791,12 +813,14 @@ pub fn l1_distance<V: IntVector>(vec_a: V, vec_b: V) -> i64 {
 
 /// Returns the corners of the rect between `corner1` and `corner2`, ordered so that the first is
 /// smaller in each axis.
+#[must_use]
 pub fn ordered_corners_2d(corner1: IVec2, corner2: IVec2) -> (IVec2, IVec2) {
     (corner1.min(corner2), corner1.max(corner2))
 }
 
 /// Returns the corners of the box between `corner1` and `corner2`, ordered so that the first is
 /// smaller in each axis.
+#[must_use]
 pub fn ordered_corners_3d(corner1: IVec3, corner2: IVec3) -> (IVec3, IVec3) {
     (corner1.min(corner2), corner1.max(corner2))
 }
@@ -841,6 +865,7 @@ impl fmt::Display for Rect {
 
 impl Rect {
     /// Creates a rect with the given `offset` and `size`.
+    #[must_use]
     pub const fn new(offset: IVec2, size: IVec2) -> Self {
         Self { offset, size }
     }
@@ -852,16 +877,18 @@ impl Rect {
     }
 
     /// Equivalent to `offset`.
-    pub fn begin(&self) -> IVec2 {
+    #[must_use]
+    pub const fn begin(&self) -> IVec2 {
         self.offset
     }
 
     /// Sets `offset`.
-    pub fn set_begin(&mut self, begin: IVec2) {
+    pub const fn set_begin(&mut self, begin: IVec2) {
         self.offset = begin;
     }
 
     /// Equivalent to `offset + size`.
+    #[must_use]
     pub fn end(&self) -> IVec2 {
         self.offset + self.size
     }
@@ -872,6 +899,7 @@ impl Rect {
     }
 
     /// Equivalent to `offset + size - 1`.
+    #[must_use]
     pub fn last(&self) -> IVec2 {
         self.offset + self.size - 1
     }
@@ -882,21 +910,25 @@ impl Rect {
     }
 
     /// This rect's middle point, rounded down.
+    #[must_use]
     pub fn middle(&self) -> IVec2 {
         self.offset + floor_div_2d(self.size, 2)
     }
 
     /// Equivalent to [`middle`](Self::middle).
+    #[must_use]
     pub fn center(&self) -> IVec2 {
         self.middle()
     }
 
     /// This rect's surface area.
+    #[must_use]
     pub fn area(&self) -> i64 {
         i64::from(self.size.x) * i64::from(self.size.y)
     }
 
     /// This rect's corner points.
+    #[must_use]
     pub fn corners(&self) -> [IVec2; 4] {
         let a = IVec2::new(self.size.x - 1, 0);
         let b = IVec2::new(0, self.size.y - 1);
@@ -909,6 +941,7 @@ impl Rect {
     }
 
     /// Returns whether this rect contains `vec`.
+    #[must_use]
     pub fn contains(&self, vec: IVec2) -> bool {
         let (begin, end) = (self.begin(), self.end());
         begin.x <= vec.x && vec.x < end.x && begin.y <= vec.y && vec.y < end.y
@@ -917,7 +950,8 @@ impl Rect {
     /// Returns whether this rect and `other` have any overlap.
     ///
     /// Like gdpc, this compares with `<=`, so rects that only touch also collide.
-    pub fn collides(&self, other: &Rect) -> bool {
+    #[must_use]
+    pub fn collides(&self, other: &Self) -> bool {
         self.begin().x <= other.end().x
             && self.end().x >= other.begin().x
             && self.begin().y <= other.end().y
@@ -925,6 +959,7 @@ impl Rect {
     }
 
     /// Returns the squared distance between this rect and `vec`.
+    #[must_use]
     pub fn squared_distance_to_vec(&self, vec: IVec2) -> i64 {
         let dx = i64::from(
             (self.begin().x - vec.x)
@@ -945,14 +980,15 @@ impl Rect {
         clippy::as_conversions,
         reason = "matches gdpc's math.sqrt of an int"
     )]
+    #[must_use]
     pub fn distance_to_vec(&self, vec: IVec2) -> f64 {
         (self.squared_distance_to_vec(vec) as f64).sqrt()
     }
 
     /// Returns a copy of this rect, translated by `translation`.
     #[must_use]
-    pub fn translated(&self, translation: IVec2) -> Rect {
-        Rect::new(self.offset + translation, self.size)
+    pub fn translated(&self, translation: IVec2) -> Self {
+        Self::new(self.offset + translation, self.size)
     }
 
     /// Morphologically dilates this rect by `dilation`.
@@ -963,8 +999,8 @@ impl Rect {
 
     /// Returns a copy of this rect, morphologically dilated by `dilation`.
     #[must_use]
-    pub fn dilated(&self, dilation: i32) -> Rect {
-        Rect::new(self.offset - dilation, self.size + dilation * 2)
+    pub fn dilated(&self, dilation: i32) -> Self {
+        Self::new(self.offset - dilation, self.size + dilation * 2)
     }
 
     /// Morphologically erodes this rect by `erosion`.
@@ -974,7 +1010,7 @@ impl Rect {
 
     /// Returns a copy of this rect, morphologically eroded by `erosion`.
     #[must_use]
-    pub fn eroded(&self, erosion: i32) -> Rect {
+    pub fn eroded(&self, erosion: i32) -> Self {
         self.dilated(-erosion)
     }
 
@@ -982,33 +1018,36 @@ impl Rect {
     ///
     /// Like gdpc, this divides with truncation, while [`middle`](Self::middle) floors, so the
     /// two can disagree for negative sizes.
+    #[must_use]
     pub fn centered_sub_rect_offset(&self, size: IVec2) -> IVec2 {
         self.offset + (self.size - size) / 2
     }
 
     /// Returns a rect of size `size` with the same middle as this rect.
     #[must_use]
-    pub fn centered_sub_rect(&self, size: IVec2) -> Rect {
-        Rect::new(self.centered_sub_rect_offset(size), size)
+    pub fn centered_sub_rect(&self, size: IVec2) -> Self {
+        Self::new(self.centered_sub_rect_offset(size), size)
     }
 
     /// Returns the rect between `corner_a` and `corner_b` (inclusive), which may be any opposing
     /// corners.
-    pub fn between(corner_a: IVec2, corner_b: IVec2) -> Rect {
+    #[must_use]
+    pub fn between(corner_a: IVec2, corner_b: IVec2) -> Self {
         let (first, last) = ordered_corners_2d(corner_a, corner_b);
-        Rect::new(first, last - first + 1)
+        Self::new(first, last - first + 1)
     }
 
     /// Returns the smallest rect containing all `points`, or `None` if there are none.
-    pub fn bounding(points: impl IntoIterator<Item = IVec2>) -> Option<Rect> {
+    pub fn bounding(points: impl IntoIterator<Item = IVec2>) -> Option<Self> {
         let mut points = points.into_iter();
         let first = points.next()?;
         let (min, max) = points.fold((first, first), |(min, max), p| (min.min(p), max.max(p)));
-        Some(Rect::new(min, max - min + 1))
+        Some(Self::new(min, max - min + 1))
     }
 
     /// Returns the corresponding box.
-    pub fn to_box(&self, offset_y: i32, size_y: i32) -> Box {
+    #[must_use]
+    pub const fn to_box(&self, offset_y: i32, size_y: i32) -> Box {
         Box::new(add_y(self.offset, offset_y), add_y(self.size, size_y))
     }
 
@@ -1053,6 +1092,7 @@ impl fmt::Display for Box {
 
 impl Box {
     /// Creates a box with the given `offset` and `size`.
+    #[must_use]
     pub const fn new(offset: IVec3, size: IVec3) -> Self {
         Self { offset, size }
     }
@@ -1066,16 +1106,18 @@ impl Box {
     }
 
     /// Equivalent to `offset`.
-    pub fn begin(&self) -> IVec3 {
+    #[must_use]
+    pub const fn begin(&self) -> IVec3 {
         self.offset
     }
 
     /// Sets `offset`.
-    pub fn set_begin(&mut self, begin: IVec3) {
+    pub const fn set_begin(&mut self, begin: IVec3) {
         self.offset = begin;
     }
 
     /// Equivalent to `offset + size`.
+    #[must_use]
     pub fn end(&self) -> IVec3 {
         self.offset + self.size
     }
@@ -1086,6 +1128,7 @@ impl Box {
     }
 
     /// Equivalent to `offset + size - 1`.
+    #[must_use]
     pub fn last(&self) -> IVec3 {
         self.offset + self.size - 1
     }
@@ -1096,21 +1139,25 @@ impl Box {
     }
 
     /// This box's middle point, rounded down.
+    #[must_use]
     pub fn middle(&self) -> IVec3 {
         self.offset + floor_div_3d(self.size, 2)
     }
 
     /// Equivalent to [`middle`](Self::middle).
+    #[must_use]
     pub fn center(&self) -> IVec3 {
         self.middle()
     }
 
     /// This box's volume.
+    #[must_use]
     pub fn volume(&self) -> i64 {
         i64::from(self.size.x) * i64::from(self.size.y) * i64::from(self.size.z)
     }
 
     /// This box's corner points.
+    #[must_use]
     pub fn corners(&self) -> [IVec3; 8] {
         let a = IVec3::new(self.size.x - 1, 0, 0);
         let b = IVec3::new(0, self.size.y - 1, 0);
@@ -1129,6 +1176,7 @@ impl Box {
     }
 
     /// Returns whether this box contains `vec`.
+    #[must_use]
     pub fn contains(&self, vec: IVec3) -> bool {
         let (begin, end) = (self.begin(), self.end());
         begin.x <= vec.x
@@ -1142,7 +1190,8 @@ impl Box {
     /// Returns whether this box and `other` have any overlap.
     ///
     /// Like gdpc, this compares with `<=`, so boxes that only touch also collide.
-    pub fn collides(&self, other: &Box) -> bool {
+    #[must_use]
+    pub fn collides(&self, other: &Self) -> bool {
         let (begin, end) = (self.begin(), self.end());
         let (other_begin, other_end) = (other.begin(), other.end());
         begin.x <= other_end.x
@@ -1154,6 +1203,7 @@ impl Box {
     }
 
     /// Returns the squared distance between this box and `vec`.
+    #[must_use]
     pub fn squared_distance_to_vec(&self, vec: IVec3) -> i64 {
         let (begin, last) = (self.begin(), self.end() - 1);
         let dx = i64::from((begin.x - vec.x).max(0).max(vec.x - last.x));
@@ -1168,14 +1218,15 @@ impl Box {
         clippy::as_conversions,
         reason = "matches gdpc's math.sqrt of an int"
     )]
+    #[must_use]
     pub fn distance_to_vec(&self, vec: IVec3) -> f64 {
         (self.squared_distance_to_vec(vec) as f64).sqrt()
     }
 
     /// Returns a copy of this box, translated by `translation`.
     #[must_use]
-    pub fn translated(&self, translation: IVec3) -> Box {
-        Box::new(self.offset + translation, self.size)
+    pub fn translated(&self, translation: IVec3) -> Self {
+        Self::new(self.offset + translation, self.size)
     }
 
     /// Morphologically dilates this box by `dilation`.
@@ -1186,8 +1237,8 @@ impl Box {
 
     /// Returns a copy of this box, morphologically dilated by `dilation`.
     #[must_use]
-    pub fn dilated(&self, dilation: i32) -> Box {
-        Box::new(self.offset - dilation, self.size + dilation * 2)
+    pub fn dilated(&self, dilation: i32) -> Self {
+        Self::new(self.offset - dilation, self.size + dilation * 2)
     }
 
     /// Morphologically erodes this box by `erosion`.
@@ -1197,40 +1248,43 @@ impl Box {
 
     /// Returns a copy of this box, morphologically eroded by `erosion`.
     #[must_use]
-    pub fn eroded(&self, erosion: i32) -> Box {
+    pub fn eroded(&self, erosion: i32) -> Self {
         self.dilated(-erosion)
     }
 
     /// Returns an offset such that `Box::new(offset, size).middle() == self.middle()`.
     ///
     /// Like gdpc, this divides with truncation, while [`middle`](Self::middle) floors.
+    #[must_use]
     pub fn centered_sub_box_offset(&self, size: IVec3) -> IVec3 {
         self.offset + (self.size - size) / 2
     }
 
     /// Returns a box of size `size` with the same middle as this box.
     #[must_use]
-    pub fn centered_sub_box(&self, size: IVec3) -> Box {
-        Box::new(self.centered_sub_box_offset(size), size)
+    pub fn centered_sub_box(&self, size: IVec3) -> Self {
+        Self::new(self.centered_sub_box_offset(size), size)
     }
 
     /// Returns the box between `corner_a` and `corner_b` (inclusive), which may be any opposing
     /// corners.
-    pub fn between(corner_a: IVec3, corner_b: IVec3) -> Box {
+    #[must_use]
+    pub fn between(corner_a: IVec3, corner_b: IVec3) -> Self {
         let (first, last) = ordered_corners_3d(corner_a, corner_b);
-        Box::new(first, last - first + 1)
+        Self::new(first, last - first + 1)
     }
 
     /// Returns the smallest box containing all `points`, or `None` if there are none.
-    pub fn bounding(points: impl IntoIterator<Item = IVec3>) -> Option<Box> {
+    pub fn bounding(points: impl IntoIterator<Item = IVec3>) -> Option<Self> {
         let mut points = points.into_iter();
         let first = points.next()?;
         let (min, max) = points.fold((first, first), |(min, max), p| (min.min(p), max.max(p)));
-        Some(Box::new(min, max - min + 1))
+        Some(Self::new(min, max - min + 1))
     }
 
     /// Returns this box's XZ-plane as a rect.
-    pub fn to_rect(&self) -> Rect {
+    #[must_use]
+    pub const fn to_rect(&self) -> Rect {
         Rect::new(drop_y(self.offset), drop_y(self.size))
     }
 
@@ -1583,6 +1637,7 @@ fn to_ivec3(coords: &[i64]) -> IVec3 {
 /// Panics (gdpc: `IndexError`) if `points` is empty, or a point or `seed_point` lies outside
 /// `bounding_rect` (by more than one rect size on the negative side: numpy wraps negative
 /// indices around, and so does this port).
+#[must_use]
 pub fn filled_2d(
     points: &[IVec2],
     seed_point: IVec2,
@@ -1616,6 +1671,7 @@ pub fn filled_2d(
 ///
 /// Panics (gdpc: `IndexError`) if `points` is empty, or a point or `seed_point` lies outside
 /// `bounding_box` (see [`filled_2d`] for numpy's negative wrapping).
+#[must_use]
 pub fn filled_3d(
     points: &[IVec3],
     seed_point: IVec3,
@@ -1710,6 +1766,7 @@ fn line_points(begin: &[i32], end: &[i32], width: i32) -> Vec<Vec<i64>> {
 ///
 /// Like gdpc, the line between two equal points is empty, coordinates are rounded half to even,
 /// and a `width > 1` line is returned in x-major order instead of line order.
+#[must_use]
 pub fn line_2d(begin: IVec2, end: IVec2, width: i32) -> Vec<IVec2> {
     line_points(&begin.to_array(), &end.to_array(), width)
         .iter()
@@ -1718,6 +1775,7 @@ pub fn line_2d(begin: IVec2, end: IVec2, width: i32) -> Vec<IVec2> {
 }
 
 /// Returns the points on the line between `begin` and `end` (inclusive). See [`line_2d`].
+#[must_use]
 pub fn line_3d(begin: IVec3, end: IVec3, width: i32) -> Vec<IVec3> {
     line_points(&begin.to_array(), &end.to_array(), width)
         .iter()
@@ -1726,6 +1784,7 @@ pub fn line_3d(begin: IVec3, end: IVec3, width: i32) -> Vec<IVec3> {
 }
 
 /// Returns all points on the lines that connect `points` (and the last to the first if `closed`).
+#[must_use]
 pub fn line_sequence_2d(points: &[IVec2], closed: bool) -> Vec<IVec2> {
     let closing = points.last().zip(points.first()).filter(|_| closed);
     closing
@@ -1736,6 +1795,7 @@ pub fn line_sequence_2d(points: &[IVec2], closed: bool) -> Vec<IVec2> {
 }
 
 /// Returns all points on the lines that connect `points` (and the last to the first if `closed`).
+#[must_use]
 pub fn line_sequence_3d(points: &[IVec3], closed: bool) -> Vec<IVec3> {
     let closing = points.last().zip(points.first()).filter(|_| closed);
     closing
@@ -1752,6 +1812,7 @@ pub fn line_sequence_3d(points: &[IVec3], closed: bool) -> Vec<IVec3> {
 /// # Panics
 ///
 /// Like gdpc (`IndexError`), panics for a filled circle of diameter 1 or 2.
+#[must_use]
 pub fn circle(center: IVec2, diameter: i32, filled: bool) -> Vec<IVec2> {
     if diameter == 0 {
         return Vec::new();
@@ -1801,6 +1862,7 @@ pub fn circle(center: IVec2, diameter: i32, filled: bool) -> Vec<IVec2> {
 /// # Panics
 ///
 /// See [`circle`].
+#[must_use]
 pub fn fitting_circle(corner1: IVec2, corner2: IVec2, filled: bool) -> Vec<IVec2> {
     let (corner1, corner2) = ordered_corners_2d(corner1, corner2);
     let diameter = (corner2 - corner1).min_element() + 1;
@@ -1819,6 +1881,7 @@ pub fn fitting_circle(corner1: IVec2, corner2: IVec2, filled: bool) -> Vec<IVec2
     clippy::as_conversions,
     reason = "mirrors gdpc's float decision parameters"
 )]
+#[must_use]
 pub fn ellipse(center: IVec2, diameters: IVec2, filled: bool) -> Vec<IVec2> {
     if diameters.x == 0 || diameters.y == 0 {
         return Vec::new();
@@ -1851,7 +1914,7 @@ pub fn ellipse(center: IVec2, diameters: IVec2, filled: bool) -> Vec<IVec2> {
     let radii = floor_div_2d(diameters - 1, 2);
     let (rx, ry) = (i64::from(radii.x), i64::from(radii.y));
     let (mut x, mut y) = (0_i64, ry);
-    let mut d1 = (ry * ry - rx * rx * ry) as f64 + 0.25 * (rx * rx) as f64;
+    let mut d1 = 0.25f64.mul_add((rx * rx) as f64, (ry * ry - rx * rx * ry) as f64);
     let mut dx = 2 * ry * ry * x;
     let mut dy = 2 * rx * rx * y;
     let as_i32 = |v: i64| i32::try_from(v).unwrap_or_default();
@@ -1868,9 +1931,10 @@ pub fn ellipse(center: IVec2, diameters: IVec2, filled: bool) -> Vec<IVec2> {
         }
     }
     let (xf, yf) = (x as f64, y as f64);
-    let mut d2 = (ry * ry) as f64 * ((xf + 0.5) * (xf + 0.5))
-        + (rx * rx) as f64 * ((yf - 1.0) * (yf - 1.0))
-        - (rx * rx * ry * ry) as f64;
+    let mut d2 = ((rx * rx) as f64).mul_add(
+        (yf - 1.0) * (yf - 1.0),
+        (ry * ry) as f64 * ((xf + 0.5) * (xf + 0.5)),
+    ) - (rx * rx * ry * ry) as f64;
     while y >= 0 {
         four_points(as_i32(x), as_i32(y));
         y -= 1;
@@ -1891,6 +1955,7 @@ pub fn ellipse(center: IVec2, diameters: IVec2, filled: bool) -> Vec<IVec2> {
 /// # Panics
 ///
 /// See [`ellipse`].
+#[must_use]
 pub fn fitting_ellipse(corner1: IVec2, corner2: IVec2, filled: bool) -> Vec<IVec2> {
     let (corner1, corner2) = ordered_corners_2d(corner1, corner2);
     ellipse(
@@ -1908,6 +1973,7 @@ pub fn fitting_ellipse(corner1: IVec2, corner2: IVec2, filled: bool) -> Vec<IVec
 /// # Panics
 ///
 /// Panics if `axis > 2`.
+#[must_use]
 pub fn cylinder(
     base_center: IVec3,
     diameters: IVec2,
@@ -1932,6 +1998,7 @@ pub fn cylinder(
 /// # Panics
 ///
 /// Panics if `axis > 2`.
+#[must_use]
 pub fn fitting_cylinder(
     corner1: IVec3,
     corner2: IVec3,
@@ -2053,6 +2120,7 @@ pub fn ellipsoid(center: IVec3, diameters: IVec3, hollow: bool) -> Vec<IVec3> {
 /// # Panics
 ///
 /// See [`ellipsoid`].
+#[must_use]
 pub fn fitting_ellipsoid(corner1: IVec3, corner2: IVec3, hollow: bool) -> Vec<IVec3> {
     let (corner1, corner2) = ordered_corners_3d(corner1, corner2);
     ellipsoid(
@@ -2067,6 +2135,7 @@ pub fn fitting_ellipsoid(corner1: IVec3, corner2: IVec3, hollow: bool) -> Vec<IV
 /// # Panics
 ///
 /// Panics if `diameter` is 0 (see [`ellipsoid`]).
+#[must_use]
 pub fn sphere(center: IVec3, diameter: i32, hollow: bool) -> Vec<IVec3> {
     ellipsoid(center, IVec3::splat(diameter), hollow)
 }
@@ -2076,6 +2145,7 @@ pub fn sphere(center: IVec3, diameter: i32, hollow: bool) -> Vec<IVec3> {
 /// # Panics
 ///
 /// See [`ellipsoid`].
+#[must_use]
 pub fn fitting_sphere(corner1: IVec3, corner2: IVec3, hollow: bool) -> Vec<IVec3> {
     let (corner1, corner2) = ordered_corners_3d(corner1, corner2);
     let diameter = (corner2 - corner1).min_element() + 1;
@@ -2084,6 +2154,7 @@ pub fn fitting_sphere(corner1: IVec3, corner2: IVec3, hollow: bool) -> Vec<IVec3
 
 /// Returns the neighbors of `point` within `bounding_rect` (cardinal, plus diagonal if
 /// `diagonal`), `stride` steps away.
+#[must_use]
 pub fn neighbors_2d(point: IVec2, bounding_rect: Rect, diagonal: bool, stride: i32) -> Vec<IVec2> {
     let vectors: &[IVec2] = if diagonal {
         &CARDINALS_AND_DIAGONALS_2D
@@ -2099,6 +2170,7 @@ pub fn neighbors_2d(point: IVec2, bounding_rect: Rect, diagonal: bool, stride: i
 
 /// Returns the neighbors of `point` within `bounding_box` (the six directions, plus all
 /// diagonals if `diagonal`), `stride` steps away.
+#[must_use]
 pub fn neighbors_3d(point: IVec3, bounding_box: Box, diagonal: bool, stride: i32) -> Vec<IVec3> {
     let vectors: &[IVec3] = if diagonal {
         &DIRECTIONS_AND_ALL_DIAGONALS_3D

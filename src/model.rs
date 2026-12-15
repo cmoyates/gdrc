@@ -28,6 +28,7 @@ impl Model {
     ///
     /// Panics if `blocks` is given and its length is not `size.x * size.y * size.z` (so any
     /// `blocks` for a negative volume).
+    #[must_use]
     pub fn new(size: IVec3, blocks: Option<Vec<Option<Block>>>) -> Self {
         let volume = i64::from(size.x) * i64::from(size.y) * i64::from(size.z);
         let blocks = match blocks {
@@ -44,11 +45,13 @@ impl Model {
     }
 
     /// The model's size.
-    pub fn size(&self) -> IVec3 {
+    #[must_use]
+    pub const fn size(&self) -> IVec3 {
         self.size
     }
 
     /// The blocks, in storage order.
+    #[must_use]
     pub fn blocks(&self) -> &[Option<Block>] {
         &self.blocks
     }
@@ -78,6 +81,7 @@ impl Model {
     ///
     /// Panics if the flat index is out of range. Positions outside the size but inside the flat
     /// range alias other positions (gdpc quirk).
+    #[must_use]
     pub fn get_block(&self, position: IVec3) -> Option<&Block> {
         self.blocks[self.index(position)].as_ref()
     }

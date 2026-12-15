@@ -12,6 +12,7 @@ use crate::nbt::{NbtError, NbtFile, Tag};
 /// unless the string contains a single quote and no double quote; Python escapes), compound
 /// keys are never quoted, floats use Python's float `repr`, and byte arrays print unsigned
 /// values.
+#[must_use]
 pub fn nbt_to_snbt(tag: &Tag) -> String {
     let mut out = String::new();
     write_snbt(&mut out, tag);
@@ -19,6 +20,7 @@ pub fn nbt_to_snbt(tag: &Tag) -> String {
 }
 
 /// Converts an NBT file's root compound to SNBT (gdpc: `nbtToSnbt(nbtFile)`).
+#[must_use]
 pub fn nbt_file_to_snbt(file: &NbtFile) -> String {
     let mut out = String::new();
     write_compound(&mut out, file.root.iter());

@@ -1,6 +1,6 @@
 //! Port of gdpc `tests/test_geometry.py`. See `common/scenario.rs` for how scenarios are replayed.
 
-mod common;
+pub mod common;
 
 use std::sync::LazyLock;
 

@@ -12,67 +12,67 @@ use std::path::PathBuf;
 use glam::{BVec2, BVec3, IVec2, IVec3};
 use serde_json::{Value, json};
 
-pub(crate) mod scenario;
+pub mod scenario;
 
 /// Loads `tests/fixtures/<module>.json`.
-pub(crate) fn load_fixture(module: &str) -> Value {
+pub fn load_fixture(module: &str) -> Value {
     let path =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/fixtures/{module}.json"));
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     serde_json::from_str(&text).expect("fixture is valid JSON")
 }
 
-pub(crate) fn int(value: &Value) -> i32 {
+pub fn int(value: &Value) -> i32 {
     i32::try_from(value.as_i64().expect("integer")).expect("fits in i32")
 }
 
-pub(crate) fn boolean(value: &Value) -> bool {
+pub fn boolean(value: &Value) -> bool {
     value.as_bool().expect("bool")
 }
 
-pub(crate) fn iv2(value: &Value) -> IVec2 {
+pub fn iv2(value: &Value) -> IVec2 {
     IVec2::new(int(&value[0]), int(&value[1]))
 }
 
-pub(crate) fn iv3(value: &Value) -> IVec3 {
+pub fn iv3(value: &Value) -> IVec3 {
     IVec3::new(int(&value[0]), int(&value[1]), int(&value[2]))
 }
 
-pub(crate) fn bv2(value: &Value) -> BVec2 {
+pub fn bv2(value: &Value) -> BVec2 {
     BVec2::new(boolean(&value[0]), boolean(&value[1]))
 }
 
-pub(crate) fn bv3(value: &Value) -> BVec3 {
+pub fn bv3(value: &Value) -> BVec3 {
     BVec3::new(boolean(&value[0]), boolean(&value[1]), boolean(&value[2]))
 }
 
-pub(crate) fn iv2_list(value: &Value) -> Vec<IVec2> {
+pub fn iv2_list(value: &Value) -> Vec<IVec2> {
     value.as_array().expect("list").iter().map(iv2).collect()
 }
 
-pub(crate) fn iv3_list(value: &Value) -> Vec<IVec3> {
+pub fn iv3_list(value: &Value) -> Vec<IVec3> {
     value.as_array().expect("list").iter().map(iv3).collect()
 }
 
-pub(crate) fn j2(vec: IVec2) -> Value {
+pub fn j2(vec: IVec2) -> Value {
     json!([vec.x, vec.y])
 }
 
-pub(crate) fn j3(vec: IVec3) -> Value {
+pub fn j3(vec: IVec3) -> Value {
     json!([vec.x, vec.y, vec.z])
 }
 
-pub(crate) fn j2_list(points: impl IntoIterator<Item = IVec2>) -> Value {
+pub fn j2_list(points: impl IntoIterator<Item = IVec2>) -> Value {
     Value::Array(points.into_iter().map(j2).collect())
 }
 
-pub(crate) fn j3_list(points: impl IntoIterator<Item = IVec3>) -> Value {
+pub fn j3_list(points: impl IntoIterator<Item = IVec3>) -> Value {
     Value::Array(points.into_iter().map(j3).collect())
 }
 
 /// Compares JSON values, treating numbers as equal when their f64 values are equal (so `3`
 /// equals `3.0`).
-pub(crate) fn json_eq(a: &Value, b: &Value) -> bool {
+pub fn json_eq(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
         (Value::Array(x), Value::Array(y)) => {
@@ -115,7 +115,7 @@ fn sort_points(value: Value) -> Value {
 
 /// Replays every recorded case of `name` in `cases` through `run_case` and asserts identical
 /// results. Recorded errors must panic.
-pub(crate) fn check_cases(cases: &Value, name: &str, run_case: impl Fn(&str, &Value) -> Value) {
+pub fn check_cases(cases: &Value, name: &str, run_case: impl Fn(&str, &Value) -> Value) {
     let records = cases[name]
         .as_array()
         .unwrap_or_else(|| panic!("no fixture cases for {name}"));

@@ -63,6 +63,7 @@ impl Transform {
     ///
     /// Like gdpc, `rotation` is stored as given (only [`set_rotation`](Self::set_rotation)
     /// reduces it modulo 4); applying a transform with a rotation outside `0..=3` panics.
+    #[must_use]
     pub const fn new(translation: IVec3, rotation: i32, flip: BVec3) -> Self {
         Self {
             translation,
@@ -72,32 +73,35 @@ impl Transform {
     }
 
     /// The translation component.
-    pub fn translation(&self) -> IVec3 {
+    #[must_use]
+    pub const fn translation(&self) -> IVec3 {
         self.translation
     }
 
     /// Sets the translation component.
-    pub fn set_translation(&mut self, translation: IVec3) {
+    pub const fn set_translation(&mut self, translation: IVec3) {
         self.translation = translation;
     }
 
     /// The rotation component.
-    pub fn rotation(&self) -> i32 {
+    #[must_use]
+    pub const fn rotation(&self) -> i32 {
         self.rotation
     }
 
     /// Sets the rotation component, modulo 4.
-    pub fn set_rotation(&mut self, rotation: i32) {
+    pub const fn set_rotation(&mut self, rotation: i32) {
         self.rotation = python_mod(rotation, 4);
     }
 
     /// The flip component.
-    pub fn flip(&self) -> BVec3 {
+    #[must_use]
+    pub const fn flip(&self) -> BVec3 {
         self.flip
     }
 
     /// Sets the flip component.
-    pub fn set_flip(&mut self, flip: BVec3) {
+    pub const fn set_flip(&mut self, flip: BVec3) {
         self.flip = flip;
     }
 
@@ -106,6 +110,7 @@ impl Transform {
     /// # Panics
     ///
     /// Panics if the rotation is outside `0..=3`.
+    #[must_use]
     pub fn apply(&self, vec: IVec3) -> IVec3 {
         rotate_3d(vec * flip_to_scale_3d(self.flip), self.rotation) + self.translation
     }
@@ -115,6 +120,7 @@ impl Transform {
     /// # Panics
     ///
     /// Panics if the rotation is outside `-4..=3`.
+    #[must_use]
     pub fn inv_apply(&self, vec: IVec3) -> IVec3 {
         rotate_3d(vec - self.translation, python_mod(-self.rotation + 4, 4))
             * flip_to_scale_3d(self.flip)
@@ -126,8 +132,8 @@ impl Transform {
     ///
     /// Panics if the rotation of `self` is outside `0..=3`.
     #[must_use]
-    pub fn compose(&self, other: &Transform) -> Transform {
-        Transform::new(
+    pub fn compose(&self, other: &Self) -> Self {
+        Self::new(
             self.apply(other.translation),
             python_mod(
                 self.rotation + flip_rotation_3d(other.rotation, self.flip),
@@ -143,8 +149,8 @@ impl Transform {
     ///
     /// Panics if the rotation of `self` is outside `-4..=3`.
     #[must_use]
-    pub fn inv_compose(&self, other: &Transform) -> Transform {
-        Transform::new(
+    pub fn inv_compose(&self, other: &Self) -> Self {
+        Self::new(
             self.inv_apply(other.translation),
             flip_rotation_3d(python_mod(other.rotation - self.rotation + 4, 4), self.flip),
             self.flip ^ other.flip,
@@ -153,13 +159,13 @@ impl Transform {
 
     /// Returns a transform that applies `self` after the inverse of `other`.
     #[must_use]
-    pub fn compose_inv(&self, other: &Transform) -> Transform {
+    pub fn compose_inv(&self, other: &Self) -> Self {
         let flip = self.flip ^ other.flip;
         let rotation = python_mod(
             self.rotation - flip_rotation_3d(other.rotation, flip) + 4,
             4,
         );
-        Transform::new(
+        Self::new(
             self.translation - rotate_3d(other.translation * flip_to_scale_3d(flip), rotation),
             rotation,
             flip,
@@ -171,7 +177,7 @@ impl Transform {
     /// # Panics
     ///
     /// Panics if the rotation of `self` is outside `0..=3`.
-    pub fn push(&mut self, other: &Transform) {
+    pub fn push(&mut self, other: &Self) {
         self.translation += rotate_3d(
             other.translation * flip_to_scale_3d(self.flip),
             self.rotation,
@@ -184,7 +190,7 @@ impl Transform {
     }
 
     /// Removes the effect of `other` from this transform: the inverse of [`push`](Self::push).
-    pub fn pop(&mut self, other: &Transform) {
+    pub fn pop(&mut self, other: &Self) {
         self.flip ^= other.flip;
         self.rotation = python_mod(
             self.rotation - flip_rotation_3d(other.rotation, self.flip) + 4,
@@ -198,9 +204,9 @@ impl Transform {
 
     /// Returns the inverse of this transform.
     #[must_use]
-    pub fn inverted(&self) -> Transform {
+    pub fn inverted(&self) -> Self {
         let rotation = flip_rotation_3d(python_mod(-self.rotation + 4, 4), self.flip);
-        Transform::new(
+        Self::new(
             -rotate_3d(self.translation * flip_to_scale_3d(self.flip), rotation),
             rotation,
             self.flip,
@@ -213,11 +219,11 @@ impl Transform {
     }
 }
 
-impl Mul<Transform> for Transform {
-    type Output = Transform;
+impl Mul<Self> for Transform {
+    type Output = Self;
 
     /// Composition (gdpc: `self @ other`).
-    fn mul(self, other: Transform) -> Transform {
+    fn mul(self, other: Self) -> Self {
         self.compose(&other)
     }
 }
@@ -231,18 +237,18 @@ impl Mul<IVec3> for Transform {
     }
 }
 
-impl MulAssign<Transform> for Transform {
+impl MulAssign<Self> for Transform {
     /// Push (gdpc: `self @= other`).
-    fn mul_assign(&mut self, other: Transform) {
+    fn mul_assign(&mut self, other: Self) {
         self.push(&other);
     }
 }
 
 impl Not for Transform {
-    type Output = Transform;
+    type Output = Self;
 
     /// Inversion (gdpc: `~self`).
-    fn not(self) -> Transform {
+    fn not(self) -> Self {
         self.inverted()
     }
 }
@@ -254,6 +260,7 @@ pub fn to_transform(transform_like: impl Into<Transform>) -> Transform {
 
 /// Returns a transform that maps the box `((0,0,0), size)` to `box_` under `rotation`, where
 /// `size == rotate_size_3d(box_.size, rotation)`.
+#[must_use]
 pub fn rotated_box_transform(box_: Box, rotation: i32) -> Transform {
     let x = if rotation == 1 || rotation == 2 {
         box_.size.x - 1
@@ -270,6 +277,7 @@ pub fn rotated_box_transform(box_: Box, rotation: i32) -> Transform {
 
 /// Returns `(transform, size)` such that `transform` maps the box `((0,0,0), size)` to `box_`
 /// under `rotation`.
+#[must_use]
 pub fn rotated_box_transform_and_size(box_: Box, rotation: i32) -> (Transform, IVec3) {
     (
         rotated_box_transform(box_, rotation),
@@ -278,6 +286,7 @@ pub fn rotated_box_transform_and_size(box_: Box, rotation: i32) -> (Transform, I
 }
 
 /// Returns a transform that maps the box `((0,0,0), box_.size)` to `box_` under `flip`.
+#[must_use]
 pub fn flipped_box_transform(box_: Box, flip: BVec3) -> Transform {
     Transform::new(box_.offset + (box_.size - 1) * IVec3::from(flip), 0, flip)
 }

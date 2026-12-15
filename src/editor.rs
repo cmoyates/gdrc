@@ -277,7 +277,7 @@ fn flush_commands(
 }
 
 /// [`Editor`] settings (gdpc: the `Editor` constructor's keyword arguments).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditorOptions {
     /// The local coordinate system; see [`Editor::transform`].
     pub transform: Transform,
@@ -397,6 +397,7 @@ impl Editor {
     /// # Panics
     ///
     /// Panics if `options.multithreading` is set and `options.multithreading_workers` is 0.
+    #[must_use]
     pub fn new(options: EditorOptions) -> Self {
         let client = Client::new(options.host)
             .with_retries(options.retries)
@@ -435,12 +436,13 @@ impl Editor {
 
     /// The local coordinate system: most methods without `_global` interpret positions relative
     /// to it, and orient blocks from its point of view.
-    pub fn transform(&self) -> &Transform {
+    #[must_use]
+    pub const fn transform(&self) -> &Transform {
         &self.transform
     }
 
     /// Mutable access to [`transform`](Self::transform).
-    pub fn transform_mut(&mut self) -> &mut Transform {
+    pub const fn transform_mut(&mut self) -> &mut Transform {
         &mut self.transform
     }
 
@@ -465,6 +467,7 @@ impl Editor {
     }
 
     /// The dimension this editor works in; `None` means the interface's default (the overworld).
+    #[must_use]
     pub fn dimension(&self) -> Option<&str> {
         self.dimension.as_deref()
     }
@@ -489,7 +492,8 @@ impl Editor {
     /// Whether block placements are buffered and sent together once
     /// [`buffer_limit`](Self::buffer_limit) blocks are buffered. Block lookups see buffered
     /// blocks.
-    pub fn buffering(&self) -> bool {
+    #[must_use]
+    pub const fn buffering(&self) -> bool {
         self.buffering
     }
 
@@ -507,7 +511,8 @@ impl Editor {
     }
 
     /// The block buffer size.
-    pub fn buffer_limit(&self) -> usize {
+    #[must_use]
+    pub const fn buffer_limit(&self) -> usize {
         self.buffer_limit
     }
 
@@ -526,18 +531,20 @@ impl Editor {
 
     /// Whether the last [`cache_limit`](Self::cache_limit) placed and retrieved blocks are
     /// cached, so lookups at those positions need no request. The buffer takes precedence.
-    pub fn caching(&self) -> bool {
+    #[must_use]
+    pub const fn caching(&self) -> bool {
         self.caching
     }
 
     /// Sets [`caching`](Self::caching).
-    pub fn set_caching(&mut self, caching: bool) {
+    pub const fn set_caching(&mut self, caching: bool) {
         self.caching = caching;
     }
 
     /// The block cache size; 0 means unlimited. The cache evicts the least recently *written*
     /// position (see `PORTING.md`).
-    pub fn cache_limit(&self) -> usize {
+    #[must_use]
+    pub const fn cache_limit(&self) -> usize {
         self.cache_limit
     }
 
@@ -548,7 +555,8 @@ impl Editor {
     }
 
     /// Whether buffer flushes run on worker threads.
-    pub fn multithreading(&self) -> bool {
+    #[must_use]
+    pub const fn multithreading(&self) -> bool {
         self.flush_pool.is_some()
     }
 
@@ -580,7 +588,8 @@ impl Editor {
     }
 
     /// The number of buffer flush worker threads.
-    pub fn multithreading_workers(&self) -> usize {
+    #[must_use]
+    pub const fn multithreading_workers(&self) -> usize {
         self.multithreading_workers
     }
 
@@ -602,7 +611,8 @@ impl Editor {
     /// Whether placed blocks get a block update, as when a player places them.
     ///
     /// Buffered placements always use the value the editor was created with (see `PORTING.md`).
-    pub fn do_block_updates(&self) -> bool {
+    #[must_use]
+    pub const fn do_block_updates(&self) -> bool {
         self.updates.do_block_updates
     }
 
@@ -620,7 +630,8 @@ impl Editor {
     }
 
     /// Whether overwritten blocks drop as items (with their inventory).
-    pub fn spawn_drops(&self) -> bool {
+    #[must_use]
+    pub const fn spawn_drops(&self) -> bool {
         self.updates.spawn_drops
     }
 
@@ -638,7 +649,8 @@ impl Editor {
     }
 
     /// How many times a request that fails to connect is retried.
-    pub fn retries(&self) -> u32 {
+    #[must_use]
+    pub const fn retries(&self) -> u32 {
         self.client.retries()
     }
 
@@ -648,7 +660,8 @@ impl Editor {
     }
 
     /// The timeout for each request.
-    pub fn timeout(&self) -> Option<Duration> {
+    #[must_use]
+    pub const fn timeout(&self) -> Option<Duration> {
         self.client.timeout()
     }
 
@@ -658,6 +671,7 @@ impl Editor {
     }
 
     /// The GDMC HTTP interface address.
+    #[must_use]
     pub fn host(&self) -> &str {
         self.client.host()
     }
@@ -684,14 +698,16 @@ impl Editor {
     }
 
     /// The cached world slice (see [`cache_world_slice`](Self::cache_world_slice)).
-    pub fn world_slice(&self) -> Option<&WorldSlice> {
+    #[must_use]
+    pub const fn world_slice(&self) -> Option<&WorldSlice> {
         self.world_slice.as_ref()
     }
 
     /// Whether each block of the cached world slice is outdated, indexed `[x, y, z]` from the
     /// slice's bounding box offset (so the lowest layer is `y = 0`). `None` without a cached
     /// slice.
-    pub fn world_slice_decay(&self) -> Option<&Array3<bool>> {
+    #[must_use]
+    pub const fn world_slice_decay(&self) -> Option<&Array3<bool>> {
         self.world_slice_decay.as_ref()
     }
 

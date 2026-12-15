@@ -1,6 +1,6 @@
 //! Port of gdpc `tests/test_world_slice.py`, on the same synthetic chunk data.
 
-mod common;
+pub mod common;
 
 use std::sync::LazyLock;
 

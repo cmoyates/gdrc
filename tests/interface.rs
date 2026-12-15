@@ -1,7 +1,7 @@
 //! Port of gdpc `tests/test_interface.py`: replays each recorded case against a mockito server
 //! with the same canned response, then compares the request gdrc sent and its result with gdpc's.
 
-mod common;
+pub mod common;
 
 use std::net::TcpListener;
 use std::sync::{Arc, LazyLock, Mutex};

@@ -16,7 +16,7 @@ const BOOK_PIXELS_PER_LINE: i64 = 114;
 
 /// Width in pixels of a character in a book (without the 1-pixel spacing). Characters outside
 /// gdpc's table are assumed to be 9 wide, the widest supported character.
-fn char_width(c: char) -> i64 {
+const fn char_width(c: char) -> i64 {
     match c {
         'i' | '!' | '|' | ':' | ';' | '\'' | ',' | '.' => 1,
         'l' | '`' => 2,
@@ -104,6 +104,7 @@ fn sign_side_compound(side: &SignSide<'_>) -> String {
 }
 
 /// Returns an SNBT string with sign data.
+#[must_use]
 pub fn sign_data(sign: &SignData<'_>) -> String {
     let mut fields = vec![
         format!("front_text: {}", sign_side_compound(&sign.front)),
@@ -118,6 +119,7 @@ pub fn sign_data(sign: &SignData<'_>) -> String {
 /// Returns an SNBT string with lectern data, or `""` if `book_data` is `None`.
 ///
 /// `book_data` should be an SNBT string defining a book, such as the output of [`book_data`].
+#[must_use]
 pub fn lectern_data(book_data: Option<&str>, page: i32) -> String {
     match book_data {
         None => String::new(),
@@ -334,6 +336,7 @@ pub fn book_data(text: &str, options: &BookOptions<'_>) -> String {
 ///
 /// If `wall`, the sign is a wall sign and `facing` is used; otherwise it is a standing sign and
 /// `rotation` is used.
+#[must_use]
 pub fn sign_block(
     wood: &str,
     wall: bool,
@@ -362,6 +365,7 @@ pub fn sign_block(
 /// Returns a lectern block, holding a book if `book_data` is given.
 ///
 /// `book_data` should be an SNBT string defining a book, such as the output of [`book_data`].
+#[must_use]
 pub fn lectern_block(facing: &str, book_data: Option<&str>, page: i32) -> Block {
     let has_book = if book_data.is_some() { "true" } else { "false" };
     Block {
@@ -380,6 +384,7 @@ pub fn lectern_block(facing: &str, book_data: Option<&str>, page: i32) -> Block 
 /// # Panics
 ///
 /// Panics (gdpc: `ValueError`) if `position` is outside the inventory.
+#[must_use]
 pub fn position_to_inventory_index(position: IVec2, inventory_size: IVec2) -> i32 {
     assert!(
         Rect::new(IVec2::ZERO, inventory_size).contains(position),
@@ -390,6 +395,7 @@ pub fn position_to_inventory_index(position: IVec2, inventory_size: IVec2) -> i3
 
 /// Returns the perceived obtrusiveness of `block`, from 0 (invisible) to 4 (opaque).
 #[deprecated(note = "Deprecated along with the lookup module.")]
+#[must_use]
 pub fn get_obtrusiveness(block: &Block) -> u8 {
     let Some(id) = block.id.as_deref().filter(|id| !id.is_empty()) else {
         return 0;

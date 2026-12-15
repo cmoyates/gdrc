@@ -1,6 +1,6 @@
 //! Port of gdpc `tests/test_model.py`. See `common/scenario.rs` for how scenarios are replayed.
 
-mod common;
+pub mod common;
 
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};

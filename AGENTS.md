@@ -23,6 +23,20 @@ cargo test --doc   # nextest skips doctests
 - Lints are configured in `Cargo.toml` `[lints]` and `clippy.toml` (BeautifulRust config). Fix lints, don't silence them; when you must, use `#[expect(lint, reason = "...")]` on the narrowest item. Never `#![deny(warnings)]` in source.
 - No new dependencies or build-profile changes (LTO, codegen-units, etc.) without asking.
 
+## Benchmarks
+
+divan benches in `benches/` (`shapes`, `blocks`, `world`, `editor`; the editor bench drives a real `Editor` against an in-process HTTP stub). Always `--release` (cargo bench does).
+
+```bash
+cargo bench                                  # all; or --bench shapes, or -- <filter>
+scripts/bench.py run before                  # saves target/bench/before.json (medians)
+scripts/bench.py run after
+scripts/bench.py compare before after        # per-bench change + geomean; exit 1 on regression
+```
+
+- Compare runs made with the same command: results depend on what ran before in the process (e.g. `ellipsoid_filled` is ~3.5x slower in the full suite than alone, from allocator state).
+- Sub-microsecond benches vary ~±5-10% run to run; confirm a win by re-running, alternating before/after.
+
 ## Port workflow (TDD)
 
 Port module by module in dependency order: utils, vector_tools, block_state_tools, nbt_tools, block, transform, lookup, minecraft_tools, interface, world_slice, editor, geometry, editor_tools, model.

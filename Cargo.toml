@@ -79,3 +79,4 @@ enum_glob_use = "allow"
 
 [dev-dependencies]
 mockito = "1.7.2"
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }

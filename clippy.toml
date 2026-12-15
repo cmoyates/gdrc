@@ -1,7 +1,9 @@
-# From BeautifulRust (lints/clippy.toml).
+# From BeautifulRust (lints/clippy.toml), with one change.
 
-# Flag any function with a bool parameter; use a two-variant enum or two methods.
-max-fn-params-bools = 0
+# BeautifulRust sets this to 0 (flag any bool parameter). gdrc ports gdpc's API, whose
+# shape functions take bool flags (filled, hollow, closed, ...), so it keeps clippy's
+# default of 3. New APIs that are not ports should still prefer enums to bool parameters.
+max-fn-params-bools = 3
 
 # Tests may unwrap and print; a panic is the assertion.
 allow-unwrap-in-tests = true

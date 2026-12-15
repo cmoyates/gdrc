@@ -5,8 +5,17 @@ The behavior reference is the characterization suite in the gdpc fork (`cmoyates
 branch `characterization-tests`, `tests/`). Each Python test has a Rust test of the same name
 in `tests/<module>.rs`.
 
-Naming: gdpc's camelCase becomes snake_case (`nonZeroSign` → `non_zero_sign`). Exceptions
-become `Result` with error enums.
+Naming: gdpc's camelCase becomes snake_case (`nonZeroSign` → `non_zero_sign`), and `2D`/`3D`
+suffixes become `_2d`/`_3d`. Runtime failures (I/O, HTTP) become `Result` with error enums.
+Invalid arguments that gdpc rejects with `ValueError`/`IndexError` (programmer errors) panic,
+documented under `# Panics`.
+
+Golden fixtures: much behavior is recorded by running gdpc over many inputs
+(`tests/cases_<module>.py` in the fork) into `tests/fixtures/<module>.json`, regenerated with
+`tests/generate_fixtures.py`. Python's `test_fixtures_up_to_date` checks the JSON matches gdpc;
+on the Rust side it becomes one `fixture_<function>` test per recorded function, which replays
+every case, plus `test_fixtures_up_to_date`, which checks that every recorded function has a Rust
+test. Values that gdpc builds in a `set` are compared sorted.
 
 ## utils
 
@@ -37,3 +46,68 @@ Preserved quirks:
 - `rotate_sequence` does not wrap: `|n| >= len` leaves the sequence unchanged.
 - In `OrderedByLookupDict`, only `get` and `insert` count as look-ups, not `peek` or
   `contains_key`.
+
+## vector_tools
+
+| gdpc | gdrc |
+|---|---|
+| `ivec2`/`ivec3`/`bvec2`/`bvec3` (PyGLM), `Vec2iLike`/`Vec3iLike` | `glam::IVec2`/`IVec3`/`BVec2`/`BVec3` |
+| Constants (`EAST_3D`, `ORDERED_CARDINALS`, ...) | Same names; `frozenset`s and `tuple`s become arrays |
+| `dropDimension`, `addDimension`, `dropY`, `addY`, `setY` | `drop_dimension`, `add_dimension`, `drop_y`, `add_y`, `set_y` (`dimension: usize`) |
+| `trueMod2D/3D`, `perpendicular`, `rotate2D/3D`, `rotate2Ddeg/3Ddeg` | `true_mod_2d/3d`, `perpendicular`, `rotate_2d/3d`, `rotate_2d_deg/3d_deg` |
+| `flipRotation2D/3D`, `rotateSize2D/3D`, `flipToScale2D/3D`, `scaleToFlip2D/3D` | `flip_rotation_2d/3d`, `rotate_size_2d/3d`, `flip_to_scale_2d/3d`, `scale_to_flip_2d/3d` |
+| `toAxisVector2D`, `directionToRotation` | `to_axis_vector_2d`, `direction_to_rotation` |
+| `length`, `length2`, `distance`, `distance2`, `l1Norm`, `l1Distance` | Same (snake_case), generic over the `IntVector` trait (`IVec2`/`IVec3`) |
+| `orderedCorners2D/3D`, `getDimensionality` | `ordered_corners_2d/3d`, `get_dimensionality` |
+| `Rect`, `Box` | `Rect`, `Box` (pub `offset`/`size` fields; property getters are methods, setters are `set_*`; `iter(r)` → `points()`; `repr` → `Display`) |
+| `rectSlice`, `setRectSlice`, `boxSlice`, `setBoxSlice` | `rect_slice`, `set_rect_slice`, `box_slice`, `set_box_slice` (ndarray) |
+| `loop2D/3D`, `cuboid2D/3D` | `loop_2d/3d`, `cuboid_2d/3d` (lazy iterators) |
+| `filled2D/3D`, `filled2DArray/3DArray` | `filled_2d/3d` (return `Vec`) |
+| `line2D/3D`, `line2DArray`/`line3Darray`, `lineSequence2D/3D` | `line_2d/3d`, `line_sequence_2d/3d` (return `Vec`) |
+| `circle`, `fittingCircle`, `ellipse`, `fittingEllipse` | `circle`, `fitting_circle`, `ellipse`, `fitting_ellipse` |
+| `cylinder`, `fittingCylinder`, `ellipsoid`, `fittingEllipsoid`, `sphere`, `fittingSphere` | same, snake_case |
+| `neighbors2D/3D` | `neighbors_2d/3d` |
+
+Tests: `test_fixtures_up_to_date` → 104 `fixture_*` tests (1,879 recorded cases) plus
+`test_fixtures_up_to_date` and `test_constants`. The named quirk tests map one-to-one:
+`test_middle_floors_but_centered_sub_rect_offset_truncates`,
+`test_get_dimensionality_sums_flat_indices`, `test_line_between_equal_points_is_empty`,
+`test_line_rounds_half_to_even`, `test_true_mod_follows_python_modulo`,
+`test_box_wireframe_flat_box_has_duplicates`, `test_ellipsoid_yields_duplicate_octant_points`,
+`test_invalid_arguments_raise_value_error`.
+
+Deliberate differences:
+- Shapes that gdpc yields from a `set` (`circle`, `ellipse`, `fitting_*` 2D, `cylinder`,
+  `fitting_cylinder`, neighbors) come back in a fixed order (sorted, or constant order)
+  instead of hash order. The points are the same.
+- Lazy generators become `Vec` where gdpc builds the whole set anyway; `points()`, `loop_*`,
+  `cuboid_*`, `outline()`, `shell()` and `wireframe()` stay lazy.
+- `*Array` variants returning numpy arrays are folded into the `Vec`-returning functions.
+- `Rect.bounding`/`Box.bounding` return `Option` (gdpc raises on empty input).
+- `loop2D(end)` (one argument) is `loop_2d(IVec2::ZERO, end)`.
+- `cylinder(diameters: int)` is `cylinder(IVec2::splat(d), ...)`.
+- `area`, `volume`, `squared_distance_to_vec`, `length2`, `l1_norm` return `i64` (Python ints
+  don't overflow); other components stay `i32` like glam/PyGLM.
+- `filled_2d/3d` take slices. In gdpc, passing a one-shot generator with no bounding rect
+  consumes it in `Rect.bounding`, leaving nothing to fill. That can't happen in Rust.
+- `set_rect_slice`/`set_box_slice` take a scalar value (numpy also allows arrays).
+- `Rect.translated(int)` is not supported (in gdpc it fails at runtime anyway).
+
+Preserved quirks (pinned by fixtures):
+- `get_dimensionality` subtracts the *sum* of the flat axis indices, not their count; so
+  `fitting_cylinder` misclassifies some flat volumes.
+- `middle` floors (`//`) but `centered_sub_rect/box_offset` and `cylinder` truncate (`/`), like
+  PyGLM.
+- Lines between equal points are empty; coordinates round half to even (numpy `rint`); thick
+  lines (`width > 1`) come back in x-major order, not line order.
+- Filled circles of diameter 1 or 2 panic (gdpc: `IndexError`); unfilled ones contain stray
+  points. `ellipsoid` panics on a zero diameter (gdpc: `ZeroDivisionError`).
+- Out-of-range fill coordinates wrap on the negative side like numpy indexing.
+- `ellipsoid` and `wireframe`/`shell` of flat boxes yield duplicate points.
+- `collides` counts touching rects/boxes as colliding.
+- `length`/`distance` are computed in `f32` (PyGLM `vec2`/`vec3`); `length2`/`distance2`
+  truncate an `f32` result.
+- `with_retries`: see utils.
+
+Rust-side note: the BeautifulRust clippy setting `max-fn-params-bools = 0` is relaxed to clippy's
+default (3) because gdpc's API takes bool flags.

@@ -2,3 +2,4 @@
 //! generation in Minecraft with the GDMC HTTP Interface mod.
 
 pub mod utils;
+pub mod vector_tools;

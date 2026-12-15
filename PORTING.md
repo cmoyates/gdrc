@@ -496,3 +496,17 @@ Related upstream bug (editor): `pushTransform` applies `@=` to the live transfor
 restores a deep copy, so a reference to `editor.transform` taken before the `with` block ends up
 changed (`test_push_transform_mutates_the_previous_transform_object` in gdpc). gdrc's
 `transform()` returns a reference, so this cannot happen.
+
+## Verification
+
+All 14 gdpc modules are ported (`visualizeMaps` is dropped). Commands and results at the last port
+commit:
+
+- gdpc fork, branch `characterization-tests`: `.venv/bin/python -m pytest tests -q`: 94 passed.
+  `tests/generate_fixtures.py` regenerates every fixture; each module's `test_fixtures_up_to_date`
+  checks the committed JSON matches.
+- gdrc: `cargo fmt`, `cargo clippy --all-targets --all-features -- -D warnings` (clean),
+  `cargo nextest run` (278 passed), `cargo test --doc` (ok).
+- Editor-based modules were also mutation-checked by hand. Breaking buffered `doBlockUpdates`,
+  cylinder `tube`/`hollow`, flood-search `diagonal` or model substitutions each fails the
+  matching fixture tests.

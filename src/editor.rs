@@ -38,8 +38,7 @@ pub enum EditorError {
     /// (gdpc: `RuntimeError`).
     #[error("no world slice is cached; call cache_world_slice first")]
     NoWorldSliceCached,
-    /// Applying the transform failed: its rotation is outside `0..=3`, or a coordinate
-    /// overflowed.
+    /// Computing a shape failed (see [`VectorToolsError`]).
     #[error(transparent)]
     Transform(#[from] VectorToolsError),
     /// A block's "rotation" state is not an integer (gdpc: `ValueError`).
@@ -48,17 +47,6 @@ pub enum EditorError {
     /// A coordinate computation overflowed.
     #[error(transparent)]
     Overflow(#[from] OverflowError),
-    /// A block was picked from an empty palette (gdpc: `IndexError`).
-    #[error("cannot choose from an empty sequence")]
-    EmptyPalette,
-    /// The palette picker returned an index outside the palette.
-    #[error("palette picker returned index {index} for a palette of {len} blocks")]
-    PaletteIndexOutOfRange {
-        /// The index the picker returned.
-        index: usize,
-        /// The palette length.
-        len: usize,
-    },
     /// A block was placed in a cached world slice's columns but above its height (gdpc quirk:
     /// `IndexError`, raised after the block was placed).
     #[error("index {index} is out of bounds for the world slice decay axis with size {size}")]
@@ -70,6 +58,88 @@ pub enum EditorError {
     },
 }
 
+/// A non-empty palette of blocks: a first block and any number of others (gdpc: a non-empty
+/// `Sequence[Block]`; an empty one raises `IndexError` when sampled).
+///
+/// Being non-empty by construction, sampling it cannot fail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Palette<'a> {
+    first: &'a Block,
+    rest: &'a [Block],
+}
+
+/// A palette built from an empty sequence (gdpc: `IndexError` when sampled).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("cannot choose from an empty sequence")]
+pub struct EmptyPaletteError;
+
+impl<'a> Palette<'a> {
+    /// The palette of `blocks`, or `None` if it is empty.
+    #[must_use]
+    pub fn new(blocks: &'a [Block]) -> Option<Self> {
+        blocks
+            .split_first()
+            .map(|(first, rest)| Self { first, rest })
+    }
+
+    /// The palette of `first` followed by `rest`.
+    #[must_use]
+    pub const fn from_parts(first: &'a Block, rest: &'a [Block]) -> Self {
+        Self { first, rest }
+    }
+
+    /// The first block.
+    #[must_use]
+    pub const fn first(self) -> &'a Block {
+        self.first
+    }
+
+    /// The block at `index`, if any.
+    #[must_use]
+    pub fn get(self, index: usize) -> Option<&'a Block> {
+        index
+            .checked_sub(1)
+            .map_or(Some(self.first), |rest_index| self.rest.get(rest_index))
+    }
+
+    /// The number of blocks.
+    #[must_use]
+    pub const fn len(self) -> NonZeroUsize {
+        // `rest.len()` is below `usize::MAX` (it is a slice of non-zero-sized `Block`s), so the
+        // sum is exact.
+        NonZeroUsize::MIN.saturating_add(self.rest.len())
+    }
+
+    /// The blocks, in order.
+    pub fn iter(self) -> impl Iterator<Item = &'a Block> {
+        std::iter::once(self.first).chain(self.rest)
+    }
+}
+
+impl<'a> TryFrom<&'a [Block]> for Palette<'a> {
+    type Error = EmptyPaletteError;
+
+    fn try_from(blocks: &'a [Block]) -> Result<Self, Self::Error> {
+        Self::new(blocks).ok_or(EmptyPaletteError)
+    }
+}
+
+impl<'a, const N: usize> TryFrom<&'a [Block; N]> for Palette<'a> {
+    type Error = EmptyPaletteError;
+
+    fn try_from(blocks: &'a [Block; N]) -> Result<Self, Self::Error> {
+        Self::try_from(blocks.as_slice())
+    }
+}
+
+impl<'a> TryFrom<&'a Vec<Block>> for Palette<'a> {
+    type Error = EmptyPaletteError;
+
+    fn try_from(blocks: &'a Vec<Block>) -> Result<Self, Self::Error> {
+        Self::try_from(blocks.as_slice())
+    }
+}
+
 /// A block, or a palette of blocks to sample from (gdpc: `Block | Sequence[Block]`).
 ///
 /// A one-block palette still draws from the palette picker; a single block does not.
@@ -79,7 +149,7 @@ pub enum BlockOrPalette<'a> {
     /// Always this block.
     Block(&'a Block),
     /// A block picked by the editor's palette picker (see [`Editor::set_palette_picker`]).
-    Palette(&'a [Block]),
+    Palette(Palette<'a>),
 }
 
 impl<'a> From<&'a Block> for BlockOrPalette<'a> {
@@ -88,20 +158,8 @@ impl<'a> From<&'a Block> for BlockOrPalette<'a> {
     }
 }
 
-impl<'a> From<&'a [Block]> for BlockOrPalette<'a> {
-    fn from(palette: &'a [Block]) -> Self {
-        Self::Palette(palette)
-    }
-}
-
-impl<'a, const N: usize> From<&'a [Block; N]> for BlockOrPalette<'a> {
-    fn from(palette: &'a [Block; N]) -> Self {
-        Self::Palette(palette)
-    }
-}
-
-impl<'a> From<&'a Vec<Block>> for BlockOrPalette<'a> {
-    fn from(palette: &'a Vec<Block>) -> Self {
+impl<'a> From<Palette<'a>> for BlockOrPalette<'a> {
+    fn from(palette: Palette<'a>) -> Self {
         Self::Palette(palette)
     }
 }
@@ -116,7 +174,9 @@ impl BlockOrPalette<'_> {
         Ok(match self {
             Self::Block(block) => OwnedBlockOrPalette::Block(block.transformed(rotation, flip)?),
             Self::Palette(palette) => OwnedBlockOrPalette::Palette(
+                palette.first().transformed(rotation, flip)?,
                 palette
+                    .rest
                     .iter()
                     .map(|b| b.transformed(rotation, flip))
                     .collect::<Result<_, _>>()?,
@@ -127,14 +187,15 @@ impl BlockOrPalette<'_> {
 
 pub(crate) enum OwnedBlockOrPalette {
     Block(Block),
-    Palette(Vec<Block>),
+    /// The first block and the rest.
+    Palette(Block, Vec<Block>),
 }
 
 impl OwnedBlockOrPalette {
     pub(crate) fn borrowed(&self) -> BlockOrPalette<'_> {
         match self {
             Self::Block(block) => BlockOrPalette::Block(block),
-            Self::Palette(palette) => BlockOrPalette::Palette(palette),
+            Self::Palette(first, rest) => BlockOrPalette::Palette(Palette::from_parts(first, rest)),
         }
     }
 }
@@ -376,7 +437,7 @@ struct UpdateFlags {
     spawn_drops: bool,
 }
 
-type PalettePicker = Box<dyn FnMut(usize) -> usize + Send>;
+type PalettePicker = Box<dyn for<'p> FnMut(Palette<'p>) -> &'p Block + Send>;
 
 /// High-level interaction with the Minecraft world through the GDMC HTTP interface.
 ///
@@ -464,15 +525,22 @@ impl Editor {
             buffer_do_block_updates: true,
             world_slice: None,
             world_slice_decay: None,
-            palette_picker: Box::new(|len| rand::random_range(0..len)),
+            palette_picker: Box::new(|palette| {
+                palette
+                    .get(rand::random_range(0..palette.len().get()))
+                    .unwrap_or_else(|| palette.first())
+            }),
         };
         editor.set_multithreading(options.multithreading);
         editor
     }
 
-    /// Replaces how blocks are picked from a palette: `picker(len)` returns an index below `len`.
-    /// gdrc addition (gdpc always uses `random.choice`), for deterministic placement.
-    pub fn set_palette_picker(&mut self, picker: impl FnMut(usize) -> usize + Send + 'static) {
+    /// Replaces how blocks are picked from a palette: `picker(palette)` returns one of its
+    /// blocks. gdrc addition (gdpc always uses `random.choice`), for deterministic placement.
+    pub fn set_palette_picker(
+        &mut self,
+        picker: impl for<'p> FnMut(Palette<'p>) -> &'p Block + Send + 'static,
+    ) {
         self.palette_picker = Box::new(picker);
     }
 
@@ -1018,7 +1086,7 @@ impl Editor {
                 return Ok(true);
             }
         }
-        let block = self.pick(block)?;
+        let block = self.pick(block);
         if block.is_nothing() {
             return Ok(true);
         }
@@ -1199,19 +1267,10 @@ impl Editor {
     }
 
     /// gdpc: `random.choice` for palettes.
-    fn pick<'b>(&mut self, block: BlockOrPalette<'b>) -> Result<&'b Block, EditorError> {
+    fn pick<'b>(&mut self, block: BlockOrPalette<'b>) -> &'b Block {
         match block {
-            BlockOrPalette::Block(block) => Ok(block),
-            BlockOrPalette::Palette([]) => Err(EditorError::EmptyPalette),
-            BlockOrPalette::Palette(palette) => {
-                let index = (self.palette_picker)(palette.len());
-                palette
-                    .get(index)
-                    .ok_or(EditorError::PaletteIndexOutOfRange {
-                        index,
-                        len: palette.len(),
-                    })
-            }
+            BlockOrPalette::Block(block) => block,
+            BlockOrPalette::Palette(palette) => (self.palette_picker)(palette),
         }
     }
 

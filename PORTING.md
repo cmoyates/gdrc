@@ -34,8 +34,8 @@ so the recorded gdpc errors still match. API changes from the first port:
 - `world_slice`: lookups (`get_block*`, `get_biome*`, `get_block_state_tag*`,
   `get_chunk_section_position*`, `get_biome_counts_*`, `get_primary_biome_*`) return `Result`;
   corrupt palettes are `WorldSliceError::InvalidChunkData`.
-- `editor`: `EditorError` gains `Transform`, `InvalidRotationState`, `Overflow`, `EmptyPalette`,
-  `PaletteIndexOutOfRange`, `DecayIndexOutOfBounds`; `get_*`, `place_*` and `run_command`
+- `editor`: `EditorError` gains `Transform`, `InvalidRotationState`, `Overflow`,
+  `DecayIndexOutOfBounds`; `get_*`, `place_*` and `run_command`
   return it. `multithreading_workers` is a `NonZeroUsize` (0 workers can't be expressed).
   `push_transform` returns `Result<R, OverflowError>`.
 - `geometry`: every `place_*` returns `Result<(), EditorError>`.
@@ -63,6 +63,11 @@ built, and every function taking it is infallible on that account:
   `add_dimension` (both now infallible), `cylinder`, `fitting_cylinder` and the striped and
   cylinder placers in `geometry`. `Axis::try_from(usize)` fails with `InvalidAxisError` (gdpc:
   `ValueError`/`IndexError`). `get_dimensionality` still returns indices.
+- `editor::Palette` is non-empty by construction (a first block plus the rest);
+  `BlockOrPalette::Palette` holds one. Build it with `Palette::new(&[Block]) -> Option` or
+  `Palette::try_from` (`EmptyPaletteError`, gdpc: `IndexError` from `random.choice`). The palette
+  picker maps a `Palette` to one of its blocks instead of returning an index, so it cannot pick
+  out of range. Placing therefore never fails on the palette.
 
 Golden fixtures: much behavior is recorded by running gdpc over many inputs
 (`tests/cases_<module>.py` in the fork) into `tests/fixtures/<module>.json`, regenerated with
@@ -396,7 +401,7 @@ Corrupt palette indices (out of range) return `WorldSliceError::InvalidChunkData
 | `getBuildArea`, `setBuildArea`, `getMinecraftVersion`, `checkConnection` | snake_case |
 | `getBlock[Global]`, `getBiome[Global]` | `get_block[_global]` (`&mut self`: caching writes), `get_biome[_global]` |
 | `placeBlock[Global](position \| positions, block \| palette, replace)` | `place_block[_global]` (one position) and `place_blocks[_global]` (an iterator); `block: impl Into<BlockOrPalette>` (`&Block`, `&[Block]`, `&[Block; N]`, `&Vec<Block>`); `replace: Option<&[&str]>` |
-| `random.choice` for palettes | `set_palette_picker(FnMut(len) -> index)`; default uniform via `rand` |
+| `random.choice` for palettes | `set_palette_picker(for<'p> FnMut(Palette<'p>) -> &'p Block)`; default uniform via `rand` |
 | `flushBuffer`, `awaitBufferFlushes(timeout)` | `flush_buffer()`, `await_buffer_flushes(Option<Duration>)` |
 | `loadWorldSlice(rect, heightmapTypes, cache)` | `load_world_slice(rect, types) -> WorldSlice` (`cache=False`), `cache_world_slice(rect, types) -> &WorldSlice` (`cache=True`) |
 | `updateWorldSlice` (`RuntimeError` if none cached) | `update_world_slice()` (`EditorError::NoWorldSliceCached`) |

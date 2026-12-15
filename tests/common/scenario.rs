@@ -9,7 +9,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
 use gdrc::block::{Block, BlockStates};
-use gdrc::editor::{BlockOrPalette, Editor, EditorError, EditorOptions};
+use gdrc::editor::{BlockOrPalette, Editor, EditorError, EditorOptions, Palette};
 use gdrc::transform::Transform;
 use gdrc::vector_tools::{Box, Rect, Rotation};
 use gdrc::world_slice::WorldSlice;
@@ -348,10 +348,10 @@ pub fn editor_for(settings: &Value, host: String) -> Editor {
         ..defaults
     });
     let mut calls = 0_usize;
-    editor.set_palette_picker(move |len| {
-        let index = calls.checked_rem(len).unwrap();
+    editor.set_palette_picker(move |palette| {
+        let index = calls.checked_rem(palette.len().get()).unwrap();
         calls = calls.checked_add(1).unwrap();
-        index
+        palette.get(index).unwrap()
     });
     editor
 }
@@ -434,7 +434,7 @@ impl BlockArg {
     pub(crate) fn as_arg(&self) -> BlockOrPalette<'_> {
         match self {
             Self::Block(block) => BlockOrPalette::Block(block),
-            Self::Palette(palette) => BlockOrPalette::Palette(palette),
+            Self::Palette(palette) => Palette::try_from(palette).unwrap().into(),
         }
     }
 }
@@ -447,19 +447,15 @@ fn place(editor: &mut Editor, op: &str, args: &Value) -> Result<Value, EditorErr
         .get("palette")
         .map(|p| p.as_array().unwrap().iter().map(block_from).collect());
     let single = block_from(spec);
-    let success = match (op, &palette) {
-        ("placeBlock", None) => editor.place_block(iv3(&args["position"]), &single, replace),
-        ("placeBlock", Some(p)) => editor.place_block(iv3(&args["position"]), p, replace),
-        ("placeBlocks", None) => editor.place_blocks(positions(args), &single, replace),
-        ("placeBlocks", Some(p)) => editor.place_blocks(positions(args), p, replace),
-        ("placeBlockGlobal", None) => {
-            editor.place_block_global(iv3(&args["position"]), &single, replace)
-        }
-        ("placeBlockGlobal", Some(p)) => {
-            editor.place_block_global(iv3(&args["position"]), p, replace)
-        }
-        (_, None) => editor.place_blocks_global(positions(args), &single, replace),
-        (_, Some(p)) => editor.place_blocks_global(positions(args), p, replace),
+    let block: BlockOrPalette<'_> = palette.as_ref().map_or_else(
+        || (&single).into(),
+        |p| Palette::try_from(p).unwrap().into(),
+    );
+    let success = match op {
+        "placeBlock" => editor.place_block(iv3(&args["position"]), block, replace),
+        "placeBlocks" => editor.place_blocks(positions(args), block, replace),
+        "placeBlockGlobal" => editor.place_block_global(iv3(&args["position"]), block, replace),
+        _ => editor.place_blocks_global(positions(args), block, replace),
     }?;
     Ok(json!(success))
 }
@@ -661,8 +657,6 @@ pub fn editor_error_name(error: EditorError) -> String {
         EditorError::Transform(_)
         | EditorError::InvalidRotationState(_)
         | EditorError::Overflow(_)
-        | EditorError::EmptyPalette
-        | EditorError::PaletteIndexOutOfRange { .. }
         | EditorError::DecayIndexOutOfBounds { .. } => PANIC.to_owned(),
         other => format!("{other:?}"),
     }

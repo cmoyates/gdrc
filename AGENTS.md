@@ -20,7 +20,7 @@ cargo nextest run
 cargo test --doc   # nextest skips doctests
 ```
 
-- Lints are configured in `Cargo.toml` `[lints]` and `clippy.toml` (BeautifulRust config, minus library-only lints). Fix lints, don't silence them; when you must, use `#[expect(lint, reason = "...")]` on the narrowest item. Never `#![deny(warnings)]` in source.
+- Lints are configured in `Cargo.toml` `[lints]` and `clippy.toml` (BeautifulRust config). Fix lints, don't silence them; when you must, use `#[expect(lint, reason = "...")]` on the narrowest item. Never `#![deny(warnings)]` in source.
 - No new dependencies or build-profile changes (LTO, codegen-units, etc.) without asking.
 
 ## Port workflow (TDD)

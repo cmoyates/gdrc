@@ -122,16 +122,17 @@ pub(crate) fn python_float_repr(value: f64) -> String {
     let digit_count = i32::try_from(digits.len()).unwrap_or(i32::MAX);
     let body = if (-4..16).contains(&exponent) {
         if exponent >= 0 {
-            let integer_len = exponent + 1;
+            let integer_len = exponent.saturating_add(1);
             if digit_count <= integer_len {
-                let zeros = usize::try_from(integer_len - digit_count).unwrap_or(0);
+                let zeros = usize::try_from(integer_len.saturating_sub(digit_count)).unwrap_or(0);
                 format!("{digits}{}.0", "0".repeat(zeros))
             } else {
                 let split = usize::try_from(integer_len).unwrap_or(0);
-                format!("{}.{}", &digits[..split], &digits[split..])
+                let (integer, fraction) = digits.split_at_checked(split).unwrap_or((&digits, ""));
+                format!("{integer}.{fraction}")
             }
         } else {
-            let zeros = usize::try_from(-exponent - 1).unwrap_or(0);
+            let zeros = usize::try_from(exponent.saturating_neg().saturating_sub(1)).unwrap_or(0);
             format!("0.{}{digits}", "0".repeat(zeros))
         }
     } else {

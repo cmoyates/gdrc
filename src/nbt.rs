@@ -287,9 +287,10 @@ impl Reader<'_> {
     fn take<const N: usize>(&mut self) -> Result<[u8; N], NbtError> {
         let bytes = self
             .data
-            .get(self.position..self.position + N)
+            .get(self.position..self.position.saturating_add(N))
             .ok_or(NbtError::UnexpectedEof)?;
-        self.position += N;
+        // Exact: `get` succeeded, so the end is within `data`.
+        self.position = self.position.saturating_add(N);
         Ok(bytes.try_into().unwrap_or([0; N]))
     }
 
@@ -329,9 +330,9 @@ impl Reader<'_> {
         if self.depth >= MAX_DEPTH {
             return Err(NbtError::TooDeep);
         }
-        self.depth += 1;
+        self.depth = self.depth.saturating_add(1);
         let result = read(self);
-        self.depth -= 1;
+        self.depth = self.depth.saturating_sub(1);
         result
     }
 
@@ -406,7 +407,7 @@ fn write_string(out: &mut Vec<u8>, value: &str) {
     let bytes = value.as_bytes();
     let len = u16::try_from(bytes.len()).unwrap_or(u16::MAX);
     out.extend(len.to_be_bytes());
-    out.extend(&bytes[..usize::from(len)]);
+    out.extend(bytes.get(..usize::from(len)).unwrap_or(bytes));
 }
 
 fn write_compound(out: &mut Vec<u8>, compound: &Compound) {

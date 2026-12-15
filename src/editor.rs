@@ -1,6 +1,7 @@
-//! Port of gdpc `editor`: [`Editor`], high-level interaction with the Minecraft world through the
-//! GDMC HTTP interface, with a local coordinate system, block buffering and caching,
-//! multithreaded buffer flushing and a cached [`WorldSlice`].
+//! Port of gdpc `editor`: [`Editor`], high-level interaction with the Minecraft world.
+//!
+//! The editor talks to the GDMC HTTP interface, with a local coordinate system, block buffering
+//! and caching, multithreaded buffer flushing and a cached [`WorldSlice`].
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -781,10 +782,10 @@ impl Editor {
         position: Option<IVec3>,
         sync_with_buffer: bool,
     ) -> Result<(), InterfaceError> {
-        let command = match position {
-            Some(p) => format!("execute positioned {} {} {} run {command}", p.x, p.y, p.z),
-            None => command.to_owned(),
-        };
+        let command = position.map_or_else(
+            || command.to_owned(),
+            |p| format!("execute positioned {} {} {} run {command}", p.x, p.y, p.z),
+        );
         if self.buffering && sync_with_buffer {
             self.command_buffer.push(command);
             return Ok(());

@@ -124,12 +124,11 @@ pub fn sign_data(sign: &SignData<'_>) -> String {
 /// `book_data` should be an SNBT string defining a book, such as the output of [`book_data`].
 #[must_use]
 pub fn lectern_data(book_data: Option<&str>, page: i32) -> String {
-    match book_data {
-        None => String::new(),
-        Some(book_data) => format!(
+    book_data.map_or_else(String::new, |book_data| {
+        format!(
             "{{Book: {{id: \"minecraft:written_book\", Count: 1b, components: {book_data}, Page: {page}}}}}"
-        ),
-    }
+        )
+    })
 }
 
 /// The metadata of a written book (gdpc: the keyword arguments of `bookData`).
@@ -182,14 +181,15 @@ impl BookWriter {
         let spaces_left = self.pixels_left.div_euclid(4).try_add(3)?;
         let spaces = |count: i64| " ".repeat(usize::try_from(count).unwrap_or(0));
         let to_print = std::mem::take(&mut self.to_print);
-        let line = if let Some(text) = to_print.strip_prefix("\\c") {
-            let half = spaces(spaces_left.div_euclid(2));
-            format!("{half}{}{half}", drop_last_char(text))
-        } else if let Some(text) = to_print.strip_prefix("\\r") {
-            format!("{}{}", spaces(spaces_left), drop_last_char(text))
-        } else {
-            to_print
+        let aligned = match (to_print.strip_prefix("\\c"), to_print.strip_prefix("\\r")) {
+            (Some(text), _) => {
+                let half = spaces(spaces_left.div_euclid(2));
+                Some(format!("{half}{}{half}", drop_last_char(text)))
+            }
+            (None, Some(text)) => Some(format!("{}{}", spaces(spaces_left), drop_last_char(text))),
+            (None, None) => None,
         };
+        let line = aligned.unwrap_or(to_print);
         self.push_to_page(&line);
         Ok(())
     }

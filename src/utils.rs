@@ -8,7 +8,13 @@ use std::path::Path;
 /// Returns the sign of `x`: -1, 0 or 1.
 pub fn sign<T: PartialOrd + Default + Copy>(x: T) -> i32 {
     let zero = T::default();
-    i32::from(x > zero) - i32::from(x < zero)
+    if x > zero {
+        1
+    } else if x < zero {
+        -1
+    } else {
+        0
+    }
 }
 
 /// Returns the sign of `x`, except that `non_zero_sign(0) == 1`.
@@ -57,7 +63,8 @@ pub fn with_retries<T, E>(
         match function() {
             Err(error) if retries > 0 && is_retryable(&error) => {
                 on_retry(&error, retries);
-                retries -= 1;
+                // Exact: `retries > 0` here.
+                retries = retries.saturating_sub(1);
             }
             result => return result,
         }
@@ -152,7 +159,9 @@ impl<K: Hash + Eq + Clone, V> OrderedByLookupDict<K, V> {
 
     /// Iterates over the entries from least to most recently looked up.
     pub fn iter(&self) -> impl Iterator<Item = (&K, &V)> {
-        self.order.values().map(|key| (key, &self.entries[key].0))
+        self.order
+            .values()
+            .filter_map(|key| self.entries.get(key).map(|(value, _)| (key, value)))
     }
 
     /// Iterates over the keys from least to most recently looked up.
@@ -162,7 +171,8 @@ impl<K: Hash + Eq + Clone, V> OrderedByLookupDict<K, V> {
 
     const fn take_stamp(&mut self) -> u64 {
         let stamp = self.next_stamp;
-        self.next_stamp += 1;
+        // A u64 counter incremented once per look-up does not saturate in practice.
+        self.next_stamp = self.next_stamp.saturating_add(1);
         stamp
     }
 
@@ -194,7 +204,8 @@ pub fn read_file_bytes(file_path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
 /// Like gdpc, `n` does not wrap around: if `|n| >= len`, the sequence is unchanged.
 pub fn rotate_sequence<T>(sequence: &[T], n: isize) -> impl Iterator<Item = &T> {
     let split = python_slice_index(n, sequence.len());
-    sequence[split..].iter().chain(&sequence[..split])
+    let (head, tail) = sequence.split_at_checked(split).unwrap_or((sequence, &[]));
+    tail.iter().chain(head)
 }
 
 /// Resolves a Python slice bound against a sequence of length `len`.

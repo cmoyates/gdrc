@@ -515,9 +515,11 @@ impl Client {
             .json()?;
         results
             .iter()
-            .map(|entry| match entry.get("message") {
-                Some(message) => Ok(Err(python_str(message))),
-                None => python_int(entry.get("status")).map(Ok),
+            .map(|entry| {
+                entry.get("message").map_or_else(
+                    || python_int(entry.get("status")).map(Ok),
+                    |message| Ok(Err(python_str(message))),
+                )
             })
             .collect()
     }
@@ -724,17 +726,21 @@ impl Client {
         &self,
         request: &HeightmapRequest<'_>,
     ) -> Result<Array2<i32>, InterfaceError> {
-        let mut heightmap_type = request.heightmap_type;
-        let (blocks, y_bounds) = if let Some(blocks) = request.blocks {
-            let bound = |bound: Option<i32>| bound.map_or_else(String::new, |b| b.to_string());
-            (
-                blocks.join(","),
-                format!("{}..{}", bound(request.y_min), bound(request.y_max)),
-            )
+        let heightmap_type = if request.blocks.is_some() {
+            request.heightmap_type
         } else {
-            heightmap_type = heightmap_type.or(Some("WORLD_SURFACE"));
-            (String::new(), String::new())
+            request.heightmap_type.or(Some("WORLD_SURFACE"))
         };
+        let (blocks, y_bounds) = request.blocks.map_or_else(
+            || (String::new(), String::new()),
+            |blocks| {
+                let bound = |bound: Option<i32>| bound.map_or_else(String::new, |b| b.to_string());
+                (
+                    blocks.join(","),
+                    format!("{}..{}", bound(request.y_min), bound(request.y_max)),
+                )
+            },
+        );
         let mut query = Query::default();
         query
             .push_opt("type", heightmap_type)

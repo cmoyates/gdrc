@@ -11,6 +11,8 @@
 
 use std::collections::BTreeSet;
 
+use thiserror::Error;
+
 mod data;
 
 pub use data::*;
@@ -28,6 +30,11 @@ pub enum Extensions<'a> {
     Many(&'a [Option<&'a str>]),
 }
 
+/// A `None` variation combined with a `None` extension in [`variate`] (gdpc: `TypeError`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("sequence item 0: expected str instance, NoneType found")]
+pub struct VariateTypeError;
+
 /// Generates block variations.
 ///
 /// For each variation, each extension is appended (or prepended if `is_prefix`) with
@@ -35,27 +42,28 @@ pub enum Extensions<'a> {
 ///
 /// Preserved quirk: with [`Extensions::None`], a `None` variation becomes the string `"None"`.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics (gdpc: `TypeError`) if a `None` variation is combined with a `None` extension.
+/// Returns [`VariateTypeError`] (gdpc: `TypeError`) if a `None` variation is combined with a
+/// `None` extension.
 pub fn variate<'a>(
     variations: impl IntoIterator<Item = impl Into<Option<&'a str>>>,
     extensions: Extensions<'_>,
     is_prefix: bool,
     separator: &str,
     namespace: Option<&str>,
-) -> BTreeSet<String> {
+) -> Result<BTreeSet<String>, VariateTypeError> {
     let variations: Vec<Option<&str>> = variations.into_iter().map(Into::into).collect();
     let prefix = namespace.map_or_else(String::new, |namespace| format!("{namespace}:"));
     let joined: BTreeSet<String> = match extensions {
         Extensions::None => variations
             .iter()
-            .map(|variation| variation.unwrap_or("None").to_owned())
-            .collect(),
+            .map(|variation| Ok(variation.unwrap_or("None").to_owned()))
+            .collect::<Result<_, _>>()?,
         Extensions::One(extension) => variations
             .iter()
             .map(|&variation| join(variation, Some(extension), is_prefix, separator))
-            .collect(),
+            .collect::<Result<_, _>>()?,
         Extensions::Many(extensions) => variations
             .iter()
             .flat_map(|&variation| {
@@ -63,12 +71,12 @@ pub fn variate<'a>(
                     .iter()
                     .map(move |&extension| join(variation, extension, is_prefix, separator))
             })
-            .collect(),
+            .collect::<Result<_, _>>()?,
     };
-    joined
+    Ok(joined
         .into_iter()
         .map(|joined| format!("{prefix}{joined}"))
-        .collect()
+        .collect())
 }
 
 fn join(
@@ -76,15 +84,15 @@ fn join(
     extension: Option<&str>,
     is_prefix: bool,
     separator: &str,
-) -> String {
+) -> Result<String, VariateTypeError> {
     let (first, second) = if is_prefix {
         (extension, variation)
     } else {
         (variation, extension)
     };
     match (first, second) {
-        (Some(first), Some(second)) => format!("{first}{separator}{second}"),
-        (Some(only), None) | (None, Some(only)) => only.to_owned(),
-        (None, None) => panic!("sequence item 0: expected str instance, NoneType found"),
+        (Some(first), Some(second)) => Ok(format!("{first}{separator}{second}")),
+        (Some(only), None) | (None, Some(only)) => Ok(only.to_owned()),
+        (None, None) => Err(VariateTypeError),
     }
 }

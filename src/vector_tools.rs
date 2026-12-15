@@ -539,7 +539,7 @@ pub(crate) fn floor_div(a: i32, b: i32) -> Result<i32, VectorToolsError> {
         return Err(VectorToolsError::DivisionByZero);
     }
     let quotient = a.checked_div(b).or_overflow()?;
-    if a.wrapping_rem(b) != 0 && ((a < 0) != (b < 0)) {
+    if a.checked_rem(b).unwrap_or(0) != 0 && ((a < 0) != (b < 0)) {
         Ok(quotient.try_sub(1)?)
     } else {
         Ok(quotient)
@@ -555,8 +555,8 @@ pub(crate) fn python_mod(a: i32, b: i32) -> Result<i32, VectorToolsError> {
     if b == 0 {
         return Err(VectorToolsError::DivisionByZero);
     }
-    // `wrapping_rem` is exact here: it only wraps for `i32::MIN % -1`, whose remainder is 0.
-    let remainder = a.wrapping_rem(b);
+    // Exact: `checked_rem` only fails (b != 0) for `i32::MIN % -1`, whose remainder is 0.
+    let remainder = a.checked_rem(b).unwrap_or(0);
     if remainder != 0 && ((remainder < 0) != (b < 0)) {
         Ok(remainder.try_add(b)?)
     } else {
@@ -844,6 +844,29 @@ pub fn flip_rotation_2d(rotation: i32, flip: BVec2) -> i32 {
 #[must_use]
 pub fn flip_rotation_3d(rotation: i32, flip: BVec3) -> i32 {
     flip_rotation_2d(rotation, BVec2::new(flip.x, flip.z))
+}
+
+/// Componentwise `v / 2`, truncating toward zero like glam's `/` (exact: halving cannot
+/// overflow).
+trait Halve {
+    fn halved(self) -> Self;
+}
+
+impl Halve for IVec2 {
+    fn halved(self) -> Self {
+        Self::new(self.x / 2, self.y / 2)
+    }
+}
+
+impl Halve for IVec3 {
+    fn halved(self) -> Self {
+        Self::new(self.x / 2, self.y / 2, self.z / 2)
+    }
+}
+
+/// See [`Halve`].
+fn halve<V: Halve>(vector: V) -> V {
+    vector.halved()
 }
 
 /// `value % 4` with Python's modulo (always in `0..4`).
@@ -1232,7 +1255,7 @@ impl Rect {
     ///
     /// Overflow if the result overflows.
     pub fn centered_sub_rect_offset(&self, size: IVec2) -> Result<IVec2, OverflowError> {
-        let half = self.size.try_sub(size)? / 2;
+        let half = halve(self.size.try_sub(size)?);
         self.offset.try_add(half)
     }
 
@@ -1559,7 +1582,7 @@ impl Box {
     ///
     /// Overflow if the result overflows.
     pub fn centered_sub_box_offset(&self, size: IVec3) -> Result<IVec3, OverflowError> {
-        let half = self.size.try_sub(size)? / 2;
+        let half = halve(self.size.try_sub(size)?);
         self.offset.try_add(half)
     }
 
@@ -2022,7 +2045,7 @@ pub fn filled_2d(
         Some(rect) => rect,
         None => Rect::bounding(points.iter().copied())?.ok_or(VectorToolsError::EmptyPointSet)?,
     };
-    let points: Vec<[i32; 2]> = points.iter().map(|p| p.to_array()).collect();
+    let points: Vec<[i32; 2]> = points.iter().map(IVec2::to_array).collect();
     Ok(filled_points(
         &points,
         seed_point.to_array(),
@@ -2051,7 +2074,7 @@ pub fn filled_3d(
         Some(box_) => box_,
         None => Box::bounding(points.iter().copied())?.ok_or(VectorToolsError::EmptyPointSet)?,
     };
-    let points: Vec<[i32; 3]> = points.iter().map(|p| p.to_array()).collect();
+    let points: Vec<[i32; 3]> = points.iter().map(IVec3::to_array).collect();
     Ok(filled_points(
         &points,
         seed_point.to_array(),
@@ -2326,42 +2349,45 @@ pub fn ellipse(
     };
     let radii = floor_div_2d(diameters.try_sub(IVec2::ONE)?, 2)?;
     let (rx, ry) = (i64::from(radii.x), i64::from(radii.y));
-    let (rx_squared, ry_squared) = (rx.try_mul(rx)?, ry.try_mul(ry)?);
-    let (two_rx_squared, two_ry_squared) = (rx_squared.try_mul(2)?, ry_squared.try_mul(2)?);
+    let (width_radius_squared, height_radius_squared) = (rx.try_mul(rx)?, ry.try_mul(ry)?);
+    let (two_width_radius_squared, two_height_radius_squared) = (
+        width_radius_squared.try_mul(2)?,
+        height_radius_squared.try_mul(2)?,
+    );
     let (mut x, mut y) = (0_i64, ry);
     let mut d1 = 0.25f64.mul_add(
-        rx_squared as f64,
-        ry_squared.try_sub(rx_squared.try_mul(ry)?)? as f64,
+        width_radius_squared as f64,
+        height_radius_squared.try_sub(width_radius_squared.try_mul(ry)?)? as f64,
     );
-    let mut dx = two_ry_squared.try_mul(x)?;
-    let mut dy = two_rx_squared.try_mul(y)?;
+    let mut dx = two_height_radius_squared.try_mul(x)?;
+    let mut dy = two_width_radius_squared.try_mul(y)?;
     while dx < dy {
         four_points(x, y)?;
         x = x.try_add(1)?;
-        dx = dx.try_add(two_ry_squared)?;
+        dx = dx.try_add(two_height_radius_squared)?;
         if d1 < 0.0 {
-            d1 += dx.try_add(ry_squared)? as f64;
+            d1 += dx.try_add(height_radius_squared)? as f64;
         } else {
             y = y.try_sub(1)?;
-            dy = dy.try_sub(two_rx_squared)?;
-            d1 += dx.try_sub(dy)?.try_add(ry_squared)? as f64;
+            dy = dy.try_sub(two_width_radius_squared)?;
+            d1 += dx.try_sub(dy)?.try_add(height_radius_squared)? as f64;
         }
     }
     let (xf, yf) = (x as f64, y as f64);
-    let mut d2 = (rx_squared as f64).mul_add(
+    let mut d2 = (width_radius_squared as f64).mul_add(
         (yf - 1.0) * (yf - 1.0),
-        ry_squared as f64 * ((xf + 0.5) * (xf + 0.5)),
-    ) - rx_squared.try_mul(ry_squared)? as f64;
+        height_radius_squared as f64 * ((xf + 0.5) * (xf + 0.5)),
+    ) - width_radius_squared.try_mul(height_radius_squared)? as f64;
     while y >= 0 {
         four_points(x, y)?;
         y = y.try_sub(1)?;
-        dy = dy.try_sub(two_rx_squared)?;
+        dy = dy.try_sub(two_width_radius_squared)?;
         if d2 > 0.0 {
-            d2 += rx_squared.try_sub(dy)? as f64;
+            d2 += width_radius_squared.try_sub(dy)? as f64;
         } else {
             x = x.try_add(1)?;
-            dx = dx.try_add(two_ry_squared)?;
-            d2 += dx.try_sub(dy)?.try_add(rx_squared)? as f64;
+            dx = dx.try_add(two_height_radius_squared)?;
+            d2 += dx.try_sub(dy)?.try_add(width_radius_squared)? as f64;
         }
     }
     Ok(sorted_2d(points))
@@ -2401,7 +2427,7 @@ pub fn cylinder(
         return Ok(Vec::new());
     }
     let diameters_minus_one = diameters.try_sub(IVec2::ONE)?;
-    let corner1 = base_center.try_sub(add_dimension(diameters_minus_one / 2, axis, 0)?)?;
+    let corner1 = base_center.try_sub(add_dimension(halve(diameters_minus_one), axis, 0)?)?;
     let corner2 = corner1.try_add(add_dimension(
         diameters_minus_one,
         axis,

@@ -53,10 +53,43 @@ pub(crate) struct ReplayServer {
     _mocks: Vec<Mock>,
 }
 
+/// A queued response. Within a run of `unordered` entries, a request gets the response recorded
+/// for the same request (up to block order), wherever it is in the run.
+struct QueuedResponse {
+    unordered_request: Option<String>,
+    body: Vec<u8>,
+}
+
+fn next_response(queue: &mut VecDeque<QueuedResponse>, request: &Value) -> Vec<u8> {
+    let key = normalized_request(request);
+    let position = queue
+        .iter()
+        .take_while(|entry| entry.unordered_request.is_some())
+        .position(|entry| entry.unordered_request.as_deref() == Some(key.as_str()))
+        .unwrap_or(0);
+    queue
+        .remove(position)
+        .map(|entry| entry.body)
+        .unwrap_or_default()
+}
+
 impl ReplayServer {
+    /// Serves `responses` in order.
     pub(crate) fn new(responses: Vec<Vec<u8>>) -> Self {
+        Self::with_queue(
+            responses
+                .into_iter()
+                .map(|body| QueuedResponse {
+                    unordered_request: None,
+                    body,
+                })
+                .collect(),
+        )
+    }
+
+    fn with_queue(queue: VecDeque<QueuedResponse>) -> Self {
         let mut server = Server::new();
-        let queue = Arc::new(Mutex::new(VecDeque::from(responses)));
+        let queue = Arc::new(Mutex::new(queue));
         let requests = Arc::new(Mutex::new(Vec::new()));
         let mocks = ["GET", "PUT", "POST"]
             .into_iter()
@@ -87,8 +120,9 @@ impl ReplayServer {
                             Ok(text) => recorded["body"] = json!(text),
                             Err(_) => recorded["bodyHex"] = json!(bytes_to_hex(body)),
                         }
+                        let response = next_response(&mut queue.lock().expect("lock"), &recorded);
                         sink.lock().expect("lock").push(recorded);
-                        queue.lock().expect("lock").pop_front().unwrap_or_default()
+                        response
                     })
                     .create()
             })
@@ -104,10 +138,17 @@ impl ReplayServer {
         for entry in transcript {
             assert_eq!(entry["response"]["status"], 200, "replay serves only 200s");
         }
-        Self::new(
+        Self::with_queue(
             transcript
                 .iter()
-                .map(|entry| body_of(&entry["response"]))
+                .map(|entry| QueuedResponse {
+                    unordered_request: entry
+                        .get("unordered")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false)
+                        .then(|| normalized_request(&entry["request"])),
+                    body: body_of(&entry["response"]),
+                })
                 .collect(),
         )
     }
@@ -549,7 +590,7 @@ pub(crate) fn check_scenario(fixture: &Value, name: &str, module_op: &ModuleOp) 
                 module_op,
             )
         };
-        if actual != normalized_errors(expected) {
+        if normalized_errors(&actual) != normalized_errors(expected) {
             failures.push(format!("expected {expected}\n     got {actual}"));
         }
     }
@@ -558,21 +599,7 @@ pub(crate) fn check_scenario(fixture: &Value, name: &str, module_op: &ModuleOp) 
         editor.await_buffer_flushes(None);
     }
     let actual_requests = server.requests();
-    for (index, entry) in transcript.iter().enumerate() {
-        let expected = &entry["request"];
-        let unordered = entry
-            .get("unordered")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        match actual_requests.get(index) {
-            Some(actual) if actual == expected => {}
-            Some(actual) if unordered && same_blocks(actual, expected) => {}
-            Some(actual) => failures.push(format!(
-                "request {index}: expected {expected}\n     got {actual}"
-            )),
-            None => failures.push(format!("request {index} missing: {expected}")),
-        }
-    }
+    compare_requests(transcript, &actual_requests, &mut failures);
     for extra in actual_requests.iter().skip(transcript.len()) {
         failures.push(format!("unexpected request {extra}"));
     }
@@ -593,23 +620,66 @@ fn normalized_errors(record: &Value) -> Value {
     record
 }
 
-/// Whether two requests are equal up to the order of the blocks in their bodies.
-fn same_blocks(actual: &Value, expected: &Value) -> bool {
-    let entries = |request: &Value| -> Vec<String> {
-        let body = request["body"].as_str().unwrap_or_default();
-        let mut entries: Vec<String> = body
+/// Compares requests in order, except that each run of consecutive `unordered` transcript entries
+/// is compared as a multiset of requests, with the blocks in their bodies sorted.
+fn compare_requests(transcript: &[Value], actual: &[Value], failures: &mut Vec<String>) {
+    let is_unordered = |entry: &Value| {
+        entry
+            .get("unordered")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    };
+    let mut index = 0;
+    while index < transcript.len() {
+        let run = if is_unordered(&transcript[index]) {
+            transcript[index..]
+                .iter()
+                .take_while(|entry| is_unordered(entry))
+                .count()
+        } else {
+            1
+        };
+        let expected: Vec<&Value> = transcript[index..index + run]
+            .iter()
+            .map(|entry| &entry["request"])
+            .collect();
+        let got: Vec<&Value> = actual.iter().skip(index).take(run).collect();
+        let matches = if run == 1 && !is_unordered(&transcript[index]) {
+            got.first() == expected.first()
+        } else {
+            sorted_requests(&got) == sorted_requests(&expected)
+        };
+        if !matches {
+            failures.push(format!(
+                "requests {index}..{}: expected {}\n     got {}",
+                index + run,
+                Value::Array(expected.into_iter().cloned().collect()),
+                Value::Array(got.into_iter().cloned().collect()),
+            ));
+        }
+        index += run;
+    }
+}
+
+/// `request` as a string, with the blocks in its body sorted.
+fn normalized_request(request: &Value) -> String {
+    let mut request = request.clone();
+    if let Some(body) = request.get("body").and_then(Value::as_str) {
+        let mut entries: Vec<&str> = body
             .trim_start_matches('[')
             .trim_end_matches(']')
             .split(r#",{"x":"#)
-            .map(|entry| entry.trim_start_matches(r#"{"x":"#).to_owned())
+            .map(|entry| entry.trim_start_matches(r#"{"x":"#))
             .collect();
-        entries.sort();
-        entries
-    };
-    let without_body = |request: &Value| {
-        let mut request = request.clone();
-        request["body"] = Value::Null;
-        request
-    };
-    without_body(actual) == without_body(expected) && entries(actual) == entries(expected)
+        entries.sort_unstable();
+        request["body"] = json!(entries.join("|"));
+    }
+    request.to_string()
+}
+
+/// Requests normalized by [`normalized_request`], sorted.
+fn sorted_requests(requests: &[&Value]) -> Vec<String> {
+    let mut normalized: Vec<String> = requests.iter().map(|r| normalized_request(r)).collect();
+    normalized.sort();
+    normalized
 }

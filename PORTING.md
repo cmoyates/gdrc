@@ -425,3 +425,44 @@ Preserved quirks:
   buffering).
 - `axis > 2` in striped patterns panics on the first block (gdpc `IndexError`,
   `test_striped_box_with_invalid_axis_raises`).
+
+## editor_tools
+
+| gdpc | gdrc |
+|---|---|
+| `centerBuildAreaOnPlayer(editor, size)` | `center_build_area_on_player(&mut Editor, IVec3) -> Result<Box, _>` |
+| `flood_search_3D(editor, origin, boundingBox, search_block_ids, diagonal, depth) -> set` | `flood_search_3d(.., &[&str], bool, i32) -> Result<HashSet<IVec3>, _>` |
+| `placeSign(editor, position, wood, wall, facing, rotation, frontLine1, ..., isWaxed)` | `place_sign(editor, position, wood, wall, facing, rotation: &str, &SignData)` (see minecraft_tools) |
+| `placeLectern(editor, position, facing, bookData, page)` | `place_lectern(editor, position, facing, Option<&str>, i32)` |
+| `placeContainerBlock(editor, position, block=None, items=None, replace=True)` | `place_container_block(editor, position, Option<&Block>, &[(IVec2, &str, i32)], bool)`; give gdpc's 2-tuples amount 1 |
+| `setContainerItem(editor, position, itemPosition, item, amount)` | `set_container_item(..) -> Result<(), EditorToolsError>` |
+| `getOptimalFacingDirection` (deprecated) | `#[deprecated] get_optimal_facing_direction -> Result<Vec<&'static str>, _>` |
+| `_CONTAINER_BLOCK_ID_TO_INVENTORY_SIZE` | private `CONTAINER_INVENTORY_SIZES` (same 28 IDs) |
+
+Tests: gdpc `tests/cases_editor_tools.py` runs 28 calls through the editor scenario runner in three
+scenarios (identity transform, transformed, buffered + rotated). They cover build area centering
+(including a negative radius), flood searches (orthogonal and diagonal), every sign/lectern
+option, containers (default chest, items with and without amounts, `replace=False` both ways, the
+three `ValueError`s), container items, and optimal facing.
+
+Flood searches visit neighbors in gdpc's set order, which gdrc does not reproduce. Their requests
+are marked `unordered`: the replay server answers each one with the response recorded for the same
+request, and the test compares the requests as a multiset.
+
+Deliberate differences:
+- `set_container_item` on a block that is not a container returns
+  `EditorToolsError::NotAContainer` (gdpc: `ValueError`), because it depends on the world, not on
+  the arguments. Invalid arguments to `place_container_block` (no ID, unknown container,
+  inventory position out of range) still panic.
+- `flood_search_3d` is iterative, so it has no recursion limit (gdpc raises `RecursionError` for
+  regions about 1000 blocks deep). It visits the same positions and returns the same set.
+
+Preserved quirks:
+- `flood_search_3d` ignores `depth` (`test_flood_search_ignores_depth`).
+- `place_container_block` with `replace = false` places only where a block with the same ID already
+  is (`test_place_container_block_without_replace_only_places_over_same_block`).
+- An out-of-range inventory position panics after the block and the earlier items were placed
+  (`test_invalid_container_item_raises_after_placing`).
+- `center_build_area_on_player` floors the radius, so size 0 gives `~1 ... ~-1`
+  (`test_center_build_area_floors_negative_radius`).
+- Item commands use `sync_with_buffer`, so with buffering they run after the next flush.

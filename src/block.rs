@@ -172,15 +172,29 @@ impl Block {
     /// none.
     #[must_use]
     pub fn state_string(&self) -> String {
-        if self.states.is_empty() {
-            return String::new();
+        let mut out = String::new();
+        // Writing into a `String` cannot fail.
+        let _ = self.write_state_string(&mut out);
+        out
+    }
+
+    /// Writes [`state_string`](Self::state_string) to `out` without intermediate strings.
+    fn write_state_string(&self, out: &mut impl fmt::Write) -> fmt::Result {
+        let mut states = self.states.iter();
+        let Some((key, value)) = states.next() else {
+            return Ok(());
+        };
+        out.write_char('[')?;
+        out.write_str(key)?;
+        out.write_char('=')?;
+        out.write_str(value)?;
+        for (key, value) in states {
+            out.write_char(',')?;
+            out.write_str(key)?;
+            out.write_char('=')?;
+            out.write_str(value)?;
         }
-        let states: Vec<String> = self
-            .states
-            .iter()
-            .map(|(k, v)| format!("{k}={v}"))
-            .collect();
-        format!("[{}]", states.join(","))
+        out.write_char(']')
     }
 
     /// Whether this is a "nothing" block (no ID).
@@ -223,12 +237,9 @@ impl fmt::Display for Block {
         let Some(id) = self.id.as_deref().filter(|id| !id.is_empty()) else {
             return Ok(());
         };
-        write!(
-            f,
-            "{id}{}{}",
-            self.state_string(),
-            self.data.as_deref().unwrap_or_default()
-        )
+        f.write_str(id)?;
+        self.write_state_string(f)?;
+        f.write_str(self.data.as_deref().unwrap_or_default())
     }
 }
 

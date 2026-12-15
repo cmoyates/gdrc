@@ -179,3 +179,26 @@ one-to-one.
 Deliberate differences: `__repr__` (an `eval`-able Python string used for model dumps) is not
 ported; `Debug` serves that role. `from_block_state_tag` ignores non-string `Properties` values
 (Python would `str()` them; chunk data only has strings).
+
+## transform
+
+| gdpc | gdrc |
+|---|---|
+| `Transform(translation, rotation, flip)` | `Transform::new(translation, rotation, flip)`; `Default` is the identity |
+| `.translation`/`.rotation`/`.flip` properties | getters, plus `set_*` (`set_rotation` reduces modulo 4) |
+| `apply`, `invApply`, `compose`, `invCompose`, `composeInv`, `push`, `pop`, `inverted`, `invert` | snake_case methods |
+| `a @ b`, `t * vec`, `a @= b`, `~t` | `a * b`, `t * vec`, `a *= b`, `!t` |
+| `__repr__` | `Display` (same text, Python `True`/`False`) |
+| `TransformLike`, `toTransform` | `impl From<IVec3> for Transform`; `to_transform(impl Into<Transform>)` |
+| `rotatedBoxTransform`, `rotatedBoxTransformAndSize`, `flippedBoxTransform` | snake_case |
+
+Tests: `test_fixtures_up_to_date` → 15 `fixture_*` tests (2040 cases); named tests map
+one-to-one.
+
+Preserved quirk: the constructor keeps an out-of-range rotation (only the setter reduces it), and
+applying such a transform panics (gdpc: `ValueError`).
+
+NBT reading safety (gdrc addition): nesting deeper than `nbt::MAX_DEPTH` (512, Minecraft's limit)
+is rejected with `NbtError::TooDeep` instead of overflowing the stack. The decompressed size of
+gzip NBT is not limited, because structure files can be large; the data comes from local files
+or the local GDMC server.

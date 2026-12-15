@@ -13,6 +13,10 @@ use thiserror::Error;
 /// Tag type id of `TAG_End`, used as the element type of empty lists.
 pub const TAG_END: u8 = 0;
 
+/// Maximum nesting depth of lists and compounds when reading (Minecraft's own limit). Deeper
+/// data is rejected with [`NbtError::TooDeep`] instead of overflowing the stack.
+pub const MAX_DEPTH: usize = 512;
+
 /// An NBT tag value.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -195,6 +199,9 @@ pub enum NbtError {
     /// The root tag is not a compound.
     #[error("NBT root tag has type {0}, expected a compound (10)")]
     RootNotCompound(u8),
+    /// Lists and compounds are nested deeper than [`MAX_DEPTH`].
+    #[error("NBT data is nested deeper than {MAX_DEPTH} levels")]
+    TooDeep,
     /// A string was not valid UTF-8.
     #[error("NBT string is not valid UTF-8")]
     InvalidUtf8,
@@ -210,7 +217,11 @@ impl NbtFile {
     ///
     /// Returns an error if the data is truncated or malformed, or the root is not a compound.
     pub fn from_bytes(data: &[u8]) -> Result<NbtFile, NbtError> {
-        let mut reader = Reader { data, position: 0 };
+        let mut reader = Reader {
+            data,
+            position: 0,
+            depth: 0,
+        };
         let type_id = reader.u8()?;
         if type_id != 10 {
             return Err(NbtError::RootNotCompound(type_id));
@@ -221,6 +232,9 @@ impl NbtFile {
     }
 
     /// Parses gzip-compressed NBT data (like `nbt.NBTFile(fileobj=...)`).
+    ///
+    /// The decompressed size is not limited (structure files can be large): only pass data from
+    /// sources you trust as much as the local GDMC server.
     ///
     /// # Errors
     ///
@@ -254,6 +268,7 @@ impl NbtFile {
 struct Reader<'a> {
     data: &'a [u8],
     position: usize,
+    depth: usize,
 }
 
 impl Reader<'_> {
@@ -294,17 +309,33 @@ impl Reader<'_> {
         String::from_utf8(bytes.to_vec()).map_err(|_| NbtError::InvalidUtf8)
     }
 
-    fn compound(&mut self) -> Result<Compound, NbtError> {
-        let mut compound = Compound::new();
-        loop {
-            let type_id = self.u8()?;
-            if type_id == TAG_END {
-                return Ok(compound);
-            }
-            let name = self.string()?;
-            let tag = self.payload(type_id)?;
-            compound.push(name, tag);
+    /// Runs `read` one nesting level deeper, failing past [`MAX_DEPTH`].
+    fn nested<T>(
+        &mut self,
+        read: impl FnOnce(&mut Self) -> Result<T, NbtError>,
+    ) -> Result<T, NbtError> {
+        if self.depth >= MAX_DEPTH {
+            return Err(NbtError::TooDeep);
         }
+        self.depth += 1;
+        let result = read(self);
+        self.depth -= 1;
+        result
+    }
+
+    fn compound(&mut self) -> Result<Compound, NbtError> {
+        self.nested(|reader| {
+            let mut compound = Compound::new();
+            loop {
+                let type_id = reader.u8()?;
+                if type_id == TAG_END {
+                    return Ok(compound);
+                }
+                let name = reader.string()?;
+                let tag = reader.payload(type_id)?;
+                compound.push(name, tag);
+            }
+        })
     }
 
     fn payload(&mut self, type_id: u8) -> Result<Tag, NbtError> {
@@ -323,9 +354,11 @@ impl Reader<'_> {
             9 => {
                 let element_type = self.u8()?;
                 let len = self.length()?;
-                let items = (0..len)
-                    .map(|_| self.payload(element_type))
-                    .collect::<Result<Vec<_>, _>>()?;
+                let items = self.nested(|reader| {
+                    (0..len)
+                        .map(|_| reader.payload(element_type))
+                        .collect::<Result<Vec<_>, _>>()
+                })?;
                 Tag::List(List {
                     element_type,
                     items,

@@ -5,8 +5,10 @@ pub mod block;
 pub mod block_state_tools;
 pub mod nbt;
 pub mod nbt_tools;
+pub mod transform;
 pub mod utils;
 pub mod vector_tools;
 
 pub use block::Block;
+pub use transform::Transform;
 pub use vector_tools::{Box, Rect};

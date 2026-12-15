@@ -108,3 +108,16 @@ fn test_truncated_data_is_an_error() {
     assert!(NbtFile::from_bytes(&bytes[..bytes.len() - 3]).is_err());
     assert!(NbtFile::from_bytes(&[1, 0, 0]).is_err());
 }
+
+#[test]
+fn test_deeply_nested_data_is_rejected() {
+    // A root compound holding a list of lists ... nested 600 deep (more than MAX_DEPTH).
+    let mut bytes = vec![10, 0, 0, 9, 0, 0];
+    for _ in 0..600 {
+        bytes.extend([9, 0, 0, 0, 1]);
+    }
+    assert!(matches!(
+        NbtFile::from_bytes(&bytes),
+        Err(gdrc::nbt::NbtError::TooDeep)
+    ));
+}

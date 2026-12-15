@@ -48,6 +48,12 @@ so the recorded gdpc errors still match. API changes from the first port:
 - `model`: new `ModelError` (`BlockCountMismatch`, `IndexOutOfRange`, `Overflow`, `Editor`);
   `new`, `get_block`, `set_block` and `build` return it.
 
+**Global rules (`clippy.toml` `disallowed-methods`).** Integer methods that overflow without an
+operator (`i32/i64::abs`, `pow`, glam's `IVec2/3::{abs, dot, length_squared, distance_squared,
+element_sum, element_product}`) are banned in favor of checked/saturating forms, because
+`arithmetic_side_effects` only sees operators. All randomness goes through the editor's palette
+picker: `rand::{random, random_range, rng}` are banned except in its default (`random_pick`).
+
 **Divergence: illegal states are unrepresentable.** Where gdpc validates an argument at run time,
 gdrc uses a type that can only hold valid values, so the check happens once, when the value is
 built, and every function taking it is infallible on that account:

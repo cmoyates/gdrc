@@ -464,6 +464,17 @@ pub struct Editor {
     palette_picker: PalettePicker,
 }
 
+/// The default palette picker: uniform, like gdpc's `random.choice`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the one sanctioned source of randomness; replaceable via Editor::set_palette_picker"
+)]
+fn random_pick(palette: Palette<'_>) -> &Block {
+    palette
+        .get(rand::random_range(0..palette.len().get()))
+        .unwrap_or_else(|| palette.first())
+}
+
 /// A cached world slice with, for each of its blocks, whether it is outdated.
 struct CachedWorldSlice {
     slice: WorldSlice,
@@ -528,11 +539,7 @@ impl Editor {
             },
             buffer_do_block_updates: true,
             world_slice: None,
-            palette_picker: Box::new(|palette| {
-                palette
-                    .get(rand::random_range(0..palette.len().get()))
-                    .unwrap_or_else(|| palette.first())
-            }),
+            palette_picker: Box::new(random_pick),
         };
         editor.set_multithreading(options.multithreading);
         editor

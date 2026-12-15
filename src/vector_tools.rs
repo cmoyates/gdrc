@@ -2206,7 +2206,7 @@ fn line_points<const N: usize>(
     width: i32,
 ) -> Result<Vec<[i32; N]>, VectorToolsError> {
     let delta = local_coords(end, begin);
-    let max_delta = delta.iter().map(|d| d.abs()).max().unwrap_or(0);
+    let max_delta = delta.iter().map(|d| d.saturating_abs()).max().unwrap_or(0);
     if max_delta == 0 {
         return Ok(Vec::new());
     }

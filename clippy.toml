@@ -9,3 +9,32 @@ max-fn-params-bools = 3
 # Only the test exemption both sources grant. Tests may unwrap; a panic is the assertion.
 # Not exempted in tests: expect, panic, indexing/slicing, print.
 allow-unwrap-in-tests = true
+
+# Global rules (gdrc divergence from gdpc). `arithmetic_side_effects` only sees operators; these
+# methods overflow (panic in debug, wrap in release) without one. Use the `checked_*` or
+# `saturating_*` method, or the `TryArith` helpers, and say which bound makes it exact.
+disallowed-methods = [
+    { path = "i32::abs", reason = "overflows for i32::MIN", replacement = "i32::checked_abs" },
+    { path = "i64::abs", reason = "overflows for i64::MIN", replacement = "i64::checked_abs" },
+    { path = "i32::pow", reason = "can overflow", replacement = "i32::checked_pow" },
+    { path = "i64::pow", reason = "can overflow", replacement = "i64::checked_pow" },
+    { path = "u32::pow", reason = "can overflow", replacement = "u32::checked_pow" },
+    { path = "usize::pow", reason = "can overflow", replacement = "usize::checked_pow" },
+    { path = "glam::IVec2::abs", reason = "overflows for i32::MIN components" },
+    { path = "glam::IVec3::abs", reason = "overflows for i32::MIN components" },
+    { path = "glam::IVec2::dot", reason = "can overflow; multiply and add with TryArith" },
+    { path = "glam::IVec3::dot", reason = "can overflow; multiply and add with TryArith" },
+    { path = "glam::IVec2::length_squared", reason = "can overflow; use TryArith" },
+    { path = "glam::IVec3::length_squared", reason = "can overflow; use TryArith" },
+    { path = "glam::IVec2::distance_squared", reason = "can overflow; use TryArith" },
+    { path = "glam::IVec3::distance_squared", reason = "can overflow; use TryArith" },
+    { path = "glam::IVec2::element_sum", reason = "can overflow; use TryArith" },
+    { path = "glam::IVec3::element_sum", reason = "can overflow; use TryArith" },
+    { path = "glam::IVec2::element_product", reason = "can overflow; use TryArith" },
+    { path = "glam::IVec3::element_product", reason = "can overflow; use TryArith" },
+    # Placement must be reproducible: all randomness goes through the editor's palette picker
+    # (`Editor::set_palette_picker`), whose default is the one allowed use.
+    { path = "rand::random", reason = "randomness goes through Editor::set_palette_picker" },
+    { path = "rand::random_range", reason = "randomness goes through Editor::set_palette_picker" },
+    { path = "rand::rng", reason = "randomness goes through Editor::set_palette_picker" },
+]

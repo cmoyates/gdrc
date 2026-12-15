@@ -1,5 +1,7 @@
 //! Blocks and transforms: per-block work on every placement (`block`, `block_state_tools`,
-//! `transform`). Run: `cargo bench --bench blocks`.
+//! `transform`). Results are unwrapped, so a failure aborts the run.
+//! Run: `cargo bench --bench blocks`.
+#![expect(clippy::unwrap_used, reason = "benchmark code: failures abort the run")]
 
 use std::hint::black_box;
 
@@ -38,20 +40,31 @@ fn sign() -> Block {
 #[divan::bench]
 fn block_transformed_stairs(bencher: Bencher<'_, '_>) {
     let block = stairs();
-    bencher
-        .bench(|| black_box(&block).transformed(Rotation::Quarter, BVec3::new(true, false, false)));
+    bencher.bench(|| {
+        black_box(&block)
+            .transformed(Rotation::Quarter, BVec3::new(true, false, false))
+            .unwrap()
+    });
 }
 
 #[divan::bench]
 fn block_transformed_sign(bencher: Bencher<'_, '_>) {
     let block = sign();
-    bencher.bench(|| black_box(&block).transformed(Rotation::Half, BVec3::new(false, false, true)));
+    bencher.bench(|| {
+        black_box(&block)
+            .transformed(Rotation::Half, BVec3::new(false, false, true))
+            .unwrap()
+    });
 }
 
 #[divan::bench]
 fn block_transformed_plain(bencher: Bencher<'_, '_>) {
     let block = Block::new("minecraft:stone");
-    bencher.bench(|| black_box(&block).transformed(Rotation::Quarter, BVec3::FALSE));
+    bencher.bench(|| {
+        black_box(&block)
+            .transformed(Rotation::Quarter, BVec3::FALSE)
+            .unwrap()
+    });
 }
 
 #[divan::bench]
@@ -79,6 +92,7 @@ fn rotation_state(bencher: Bencher<'_, '_>) {
             Rotation::Quarter,
             BVec3::new(false, false, true),
         )
+        .unwrap()
     });
 }
 
@@ -89,7 +103,11 @@ fn transform_apply(bencher: Bencher<'_, '_>) {
         Rotation::Quarter,
         BVec3::new(true, false, false),
     );
-    bencher.bench(|| black_box(&transform).apply(black_box(IVec3::new(5, 2, 9))));
+    bencher.bench(|| {
+        black_box(&transform)
+            .apply(black_box(IVec3::new(5, 2, 9)))
+            .unwrap()
+    });
 }
 
 #[divan::bench]
@@ -104,5 +122,5 @@ fn transform_compose(bencher: Bencher<'_, '_>) {
         Rotation::Half,
         BVec3::new(false, false, true),
     );
-    bencher.bench(|| black_box(&outer).compose(black_box(&inner)));
+    bencher.bench(|| black_box(&outer).compose(black_box(&inner)).unwrap());
 }

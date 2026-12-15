@@ -32,7 +32,7 @@ fn rect(chunks: usize) -> Rect {
 #[divan::bench(args = CHUNKS)]
 fn nbt_decode(bencher: Bencher<'_, '_>, chunks: usize) {
     let bytes = world_data::world_nbt(chunks, chunks).to_bytes();
-    bencher.bench(|| NbtFile::from_bytes(black_box(&bytes)));
+    bencher.bench(|| NbtFile::from_bytes(black_box(&bytes)).unwrap());
 }
 
 #[divan::bench(args = CHUNKS)]
@@ -46,7 +46,7 @@ fn slice_from_nbt(bencher: Bencher<'_, '_>, chunks: usize) {
     let nbt = world_data::world_nbt(chunks, chunks);
     bencher
         .with_inputs(|| nbt.clone())
-        .bench_values(|nbt| WorldSlice::from_nbt(rect(chunks), nbt, None));
+        .bench_values(|nbt| WorldSlice::from_nbt(rect(chunks), nbt, None).unwrap());
 }
 
 /// Every block in a 16×16×16 region of a 4×4-chunk slice.
@@ -55,6 +55,11 @@ fn slice_get_block(bencher: Bencher<'_, '_>) {
     let slice = WorldSlice::from_nbt(rect(4), world_data::world_nbt(4, 4), None).unwrap();
     let base = slice.bounding_box().offset;
     let positions: Vec<IVec3> = loop_3d(base, base + IVec3::splat(16)).collect();
+    let found = positions
+        .iter()
+        .filter(|&&p| slice.get_block(p).is_ok())
+        .count();
+    assert_eq!(found, positions.len(), "every position is inside the slice");
     bencher.counter(ItemsCount::new(positions.len())).bench(|| {
         positions
             .iter()
@@ -68,6 +73,11 @@ fn slice_get_biome(bencher: Bencher<'_, '_>) {
     let slice = WorldSlice::from_nbt(rect(4), world_data::world_nbt(4, 4), None).unwrap();
     let base = slice.bounding_box().offset;
     let positions: Vec<IVec3> = loop_3d(base, base + IVec3::new(16, 4, 16)).collect();
+    let found = positions
+        .iter()
+        .filter(|&&p| slice.get_biome(p).is_ok())
+        .count();
+    assert_eq!(found, positions.len(), "every position is inside the slice");
     bencher.counter(ItemsCount::new(positions.len())).bench(|| {
         positions
             .iter()

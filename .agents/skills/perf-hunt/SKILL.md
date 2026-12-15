@@ -21,10 +21,9 @@ Run the whole pass yourself: pick workloads, baseline, fix the biggest bottlenec
 The harness (see `AGENTS.md` "Benchmarks"):
 
 ```bash
-cargo bench --bench shapes -- ellipsoid       # one bench file, filtered
-scripts/bench.py run before -- --bench shapes # save medians to target/bench/before.json
-scripts/bench.py run after  -- --bench shapes
-scripts/bench.py compare before after         # per-bench change, geomean, exit 1 on regression
+scripts/bench.py run before --repeat 3 --filter '^shapes::'   # each function in its own process
+scripts/bench.py run after  --repeat 3 --filter '^shapes::'
+scripts/bench.py compare before after   # change vs per-bench noise band, geomean, exit 1 on regression
 ```
 
 | Bench file | Covers | Library code |
@@ -34,10 +33,10 @@ scripts/bench.py compare before after         # per-bench change, geomean, exit 
 | `world` | NBT decode/encode, `WorldSlice::from_nbt`, `get_block`/`get_biome` | `nbt.rs`, `world_slice.rs` |
 | `editor` | the library as a whole: `Editor` + `geometry` placing a cuboid and a small house, and reading through a cached slice, against an in-process HTTP stub | `editor.rs`, `geometry.rs`, `interface.rs` |
 
-- Compare only runs made with the **same command**: results depend on what ran earlier in the process (allocator state; `ellipsoid_filled` is ~3.5× slower in the full `shapes` run than filtered alone).
-- Sub-microsecond benches move ±5–10 % between identical runs. Before claiming a win, repeat the baseline against itself, then alternate A–B–A–B. A change within the noise is not a win.
-- Don't run benchmarks while other heavy jobs (another bench, a build) share the machine; they skew each other. Apple-silicon efficiency cores make this worse.
-- When a workload the user cares about has no bench, add one (a small `#[divan::bench]` in the matching file) before optimizing it, and commit it separately.
+- Only compare `bench.py` runs. A plain `cargo bench` runs a whole file in one process, where allocator state from earlier benches shifts later ones (`ellipsoid_filled` measured 3.5× apart).
+- `compare` treats a change as real only beyond max(3 %, the spread between repeats). Use `--repeat 3`+, and alternate before/after for small effects. Don't benchmark while builds or other benches run (Apple-silicon efficiency cores make contention worse).
+- The behavior oracle is the fixtures **plus** `tests/output_snapshots.rs` (digests of outputs at bench scale, including order, duplicates, errors and request bodies). Never regenerate its snapshot file to make a change pass.
+- When a workload the user cares about has no bench, add one (a small `#[divan::bench]` that unwraps its result) before optimizing it, and commit it separately.
 
 ## Find the expensive work
 

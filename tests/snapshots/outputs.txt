@@ -1,0 +1,293 @@
+02c67196e4c50f91 5884 block state helpers
+7b52d471f18833cd 22035 block transformed
+4d27ec1d796694c4 632 box points Box { offset: IVec3(-3, 5, 1), size: IVec3(1, 9, 4) }
+1fa0aa3397176988 400 box points Box { offset: IVec3(-3, 5, 1), size: IVec3(6, 1, 4) }
+9ee22aeeabf86dc4 6 box points Box { offset: IVec3(0, 0, 0), size: IVec3(0, 4, 4) }
+a8de6cd42da52368 591876 box points Box { offset: IVec3(0, 0, 0), size: IVec3(32, 32, 32) }
+e439e9597a2fb338 8196 box points Box { offset: IVec3(0, 0, 0), size: IVec3(8, 8, 8) }
+9ee22aeeabf86dc4 6 box points Box { offset: IVec3(2, 2, 2), size: IVec3(-4, 3, 5) }
+921e4d627b75efcf 18 box points Box { offset: IVec3(2147483645, 2147483645, 2147483645), size: IVec3(5, 5, 5) }
+0b9288e53d55d085 876 box shell Box { offset: IVec3(-3, 5, 1), size: IVec3(1, 9, 4) }
+139114e9be1c6718 796 box shell Box { offset: IVec3(-3, 5, 1), size: IVec3(6, 1, 4) }
+1fcb9ad6dfead4be 268 box shell Box { offset: IVec3(0, 0, 0), size: IVec3(0, 4, 4) }
+46725e614e88884c 103176 box shell Box { offset: IVec3(0, 0, 0), size: IVec3(32, 32, 32) }
+65a881e00f899d70 4740 box shell Box { offset: IVec3(0, 0, 0), size: IVec3(8, 8, 8) }
+3f8e035eb1599086 951 box shell Box { offset: IVec3(2, 2, 2), size: IVec3(-4, 3, 5) }
+921e4d627b75efcf 18 box shell Box { offset: IVec3(2147483645, 2147483645, 2147483645), size: IVec3(5, 5, 5) }
+3c0df2153b9a62e2 702 box wireframe Box { offset: IVec3(-3, 5, 1), size: IVec3(1, 9, 4) }
+73cfc1a03bc82240 532 box wireframe Box { offset: IVec3(-3, 5, 1), size: IVec3(6, 1, 4) }
+cd48e6d1a12f687a 400 box wireframe Box { offset: IVec3(0, 0, 0), size: IVec3(0, 4, 4) }
+071bcca9b7f9aa3c 6516 box wireframe Box { offset: IVec3(0, 0, 0), size: IVec3(32, 32, 32) }
+bd8de2274e48a3e8 1284 box wireframe Box { offset: IVec3(0, 0, 0), size: IVec3(8, 8, 8) }
+160af0b98d097d58 664 box wireframe Box { offset: IVec3(2, 2, 2), size: IVec3(-4, 3, 5) }
+921e4d627b75efcf 18 box wireframe Box { offset: IVec3(2147483645, 2147483645, 2147483645), size: IVec3(5, 5, 5) }
+81935302402369fc 73 circle 1 f=false
+205fc651ac255f32 43 circle 1 f=true
+2ee8129e425c5cb4 164 circle 2 f=false
+4f5c1fc98b74c700 43 circle 2 f=true
+c91c4a93ebedbf7e 1204 circle 30 f=false
+aac48e63d986f178 9908 circle 30 f=true
+0355b196ad83909e 282 circle 9 f=false
+0f33aaa1bf37292c 793 circle 9 f=true
+16811fe544c00bd4 5586 cylinder X [5, 12] -5 t=false h=false
+921392c1f7b54297 3428 cylinder X [5, 12] -5 t=false h=true
+8a224cc62c8cc1e3 2570 cylinder X [5, 12] -5 t=true h=false
+8a224cc62c8cc1e3 2570 cylinder X [5, 12] -5 t=true h=true
+1e63f34cce9db03a 774 cylinder X [5, 12] 1 t=false h=false
+1e63f34cce9db03a 774 cylinder X [5, 12] 1 t=false h=true
+fe626e2b15ec75f5 358 cylinder X [5, 12] 1 t=true h=false
+fe626e2b15ec75f5 358 cylinder X [5, 12] 1 t=true h=true
+e0aa8e9d99202a20 25796 cylinder X [5, 12] 32 t=false h=false
+3ad43942789c8b3e 12718 cylinder X [5, 12] 32 t=false h=true
+d4d6ea30f0d10330 11860 cylinder X [5, 12] 32 t=true h=false
+d4d6ea30f0d10330 11860 cylinder X [5, 12] 32 t=true h=true
+595ff7bf6a071476 411192 cylinder X [64, 64] -5 t=false h=false
+f53a9f333eadbb5e 133814 cylinder X [64, 64] -5 t=false h=true
+38471ef7eaef3930 23458 cylinder X [64, 64] -5 t=true h=false
+38471ef7eaef3930 23458 cylinder X [64, 64] -5 t=true h=true
+96b70312146904ae 56944 cylinder X [64, 64] 1 t=false h=false
+96b70312146904ae 56944 cylinder X [64, 64] 1 t=false h=true
+89337a3e6dbc0e02 3254 cylinder X [64, 64] 1 t=true h=false
+89337a3e6dbc0e02 3254 cylinder X [64, 64] 1 t=true h=true
+340d80f0e99a6c68 1897732 cylinder X [64, 64] 32 t=false h=false
+edcc7558a48bed4c 218584 cylinder X [64, 64] 32 t=false h=true
+f8d2c18587d474b8 108228 cylinder X [64, 64] 32 t=true h=false
+f8d2c18587d474b8 108228 cylinder X [64, 64] 32 t=true h=true
+7e75c133b09a5931 4296 cylinder X [7, 7] -5 t=false h=false
+c25ffb942b9f0b5d 2553 cylinder X [7, 7] -5 t=false h=true
+fdc89957c23028f4 1860 cylinder X [7, 7] -5 t=true h=false
+fdc89957c23028f4 1860 cylinder X [7, 7] -5 t=true h=true
+729d935b9792fef0 596 cylinder X [7, 7] 1 t=false h=false
+729d935b9792fef0 596 cylinder X [7, 7] 1 t=false h=true
+ddaffca6a8f62a84 260 cylinder X [7, 7] 1 t=true h=false
+ddaffca6a8f62a84 260 cylinder X [7, 7] 1 t=true h=true
+ddc70c67fbdfe83a 19836 cylinder X [7, 7] 32 t=false h=false
+43087781feaf88f8 9273 cylinder X [7, 7] 32 t=false h=true
+1c1df2713ed70718 8580 cylinder X [7, 7] 32 t=true h=false
+1c1df2713ed70718 8580 cylinder X [7, 7] 32 t=true h=true
+9dc9b14c577c91a4 6036 cylinder X [8, 8] -5 t=false h=false
+bdef8e6ba49af1a8 3380 cylinder X [8, 8] -5 t=false h=true
+86256d382a3ff280 2324 cylinder X [8, 8] -5 t=true h=false
+86256d382a3ff280 2324 cylinder X [8, 8] -5 t=true h=true
+86634aedb390a0c4 836 cylinder X [8, 8] 1 t=false h=false
+86634aedb390a0c4 836 cylinder X [8, 8] 1 t=false h=true
+7d02b6e90cdec7e0 324 cylinder X [8, 8] 1 t=true h=false
+7d02b6e90cdec7e0 324 cylinder X [8, 8] 1 t=true h=true
+aa3d165111280590 27876 cylinder X [8, 8] 32 t=false h=false
+bffc50425a085068 11780 cylinder X [8, 8] 32 t=false h=true
+8fe062f420673838 10724 cylinder X [8, 8] 32 t=true h=false
+8fe062f420673838 10724 cylinder X [8, 8] 32 t=true h=true
+7e7c13c0adb492dc 5538 cylinder Y [5, 12] -5 t=false h=false
+11167866912afe01 3406 cylinder Y [5, 12] -5 t=false h=true
+a68210f950de6ef9 2548 cylinder Y [5, 12] -5 t=true h=false
+a68210f950de6ef9 2548 cylinder Y [5, 12] -5 t=true h=true
+e198a25f175b50aa 774 cylinder Y [5, 12] 1 t=false h=false
+e198a25f175b50aa 774 cylinder Y [5, 12] 1 t=false h=true
+ea4594113071cf7d 358 cylinder Y [5, 12] 1 t=true h=false
+ea4594113071cf7d 358 cylinder Y [5, 12] 1 t=true h=true
+c54d8a63a4304ff8 25844 cylinder Y [5, 12] 32 t=false h=false
+8616aca40e079108 12740 cylinder Y [5, 12] 32 t=false h=true
+3bd64c36597be47a 11882 cylinder Y [5, 12] 32 t=true h=false
+3bd64c36597be47a 11882 cylinder Y [5, 12] 32 t=true h=true
+c84c40c48b78a0e2 408460 cylinder Y [64, 64] -5 t=false h=false
+0fddabfb03156f02 133768 cylinder Y [64, 64] -5 t=false h=true
+cd5ad32a931ba8f0 23296 cylinder Y [64, 64] -5 t=true h=false
+cd5ad32a931ba8f0 23296 cylinder Y [64, 64] -5 t=true h=true
+e96ed769bc66d138 57004 cylinder Y [64, 64] 1 t=false h=false
+e96ed769bc66d138 57004 cylinder Y [64, 64] 1 t=false h=true
+d73012785948e450 3256 cylinder Y [64, 64] 1 t=true h=false
+d73012785948e450 3256 cylinder Y [64, 64] 1 t=true h=true
+ce24614d4fc325a2 1902804 cylinder Y [64, 64] 32 t=false h=false
+cb8a3448c3091c12 218940 cylinder Y [64, 64] 32 t=false h=true
+3bf517e7cf5b2878 108468 cylinder Y [64, 64] 32 t=true h=false
+3bf517e7cf5b2878 108468 cylinder Y [64, 64] 32 t=true h=true
+1e0eab288ee8f3e3 4280 cylinder Y [7, 7] -5 t=false h=false
+c09cc729e4fab20e 2558 cylinder Y [7, 7] -5 t=false h=true
+4b2e6e3988335149 1865 cylinder Y [7, 7] -5 t=true h=false
+4b2e6e3988335149 1865 cylinder Y [7, 7] -5 t=true h=true
+7edc0cf754b03e9d 599 cylinder Y [7, 7] 1 t=false h=false
+7edc0cf754b03e9d 599 cylinder Y [7, 7] 1 t=false h=true
+055c23297423cb41 263 cylinder Y [7, 7] 1 t=true h=false
+055c23297423cb41 263 cylinder Y [7, 7] 1 t=true h=true
+eb10137d87ee709b 19969 cylinder Y [7, 7] 32 t=false h=false
+210973b91a341a12 9385 cylinder Y [7, 7] 32 t=false h=true
+e7be1f2fe6df411c 8692 cylinder Y [7, 7] 32 t=true h=false
+e7be1f2fe6df411c 8692 cylinder Y [7, 7] 32 t=true h=true
+a4a3a9948f433f56 6012 cylinder Y [8, 8] -5 t=false h=false
+45999b4e3967f156 3388 cylinder Y [8, 8] -5 t=false h=true
+6db3813a13b61d1e 2332 cylinder Y [8, 8] -5 t=true h=false
+6db3813a13b61d1e 2332 cylinder Y [8, 8] -5 t=true h=true
+16acfd47d283b620 840 cylinder Y [8, 8] 1 t=false h=false
+16acfd47d283b620 840 cylinder Y [8, 8] 1 t=false h=true
+b81419f507c00500 328 cylinder Y [8, 8] 1 t=true h=false
+b81419f507c00500 328 cylinder Y [8, 8] 1 t=true h=true
+1ce04be6eca8c88e 28056 cylinder Y [8, 8] 32 t=false h=false
+b3c1dc28e5ec469e 11928 cylinder Y [8, 8] 32 t=false h=true
+c367ee7dfe7a2b5e 10872 cylinder Y [8, 8] 32 t=true h=false
+c367ee7dfe7a2b5e 10872 cylinder Y [8, 8] 32 t=true h=true
+d9be774fc28faaac 5504 cylinder Z [5, 12] -5 t=false h=false
+1daf777f2ec85bf0 3393 cylinder Z [5, 12] -5 t=false h=true
+fceee428fb053d3a 2533 cylinder Z [5, 12] -5 t=true h=false
+fceee428fb053d3a 2533 cylinder Z [5, 12] -5 t=true h=true
+5555983f94225942 974 cylinder Z [5, 12] 1 t=false h=false
+5555983f94225942 974 cylinder Z [5, 12] 1 t=false h=true
+5555983f94225942 974 cylinder Z [5, 12] 1 t=true h=false
+5555983f94225942 974 cylinder Z [5, 12] 1 t=true h=true
+12f410639c4e9564 25956 cylinder Z [5, 12] 32 t=false h=false
+f9048e1f9cc4d214 12796 cylinder Z [5, 12] 32 t=false h=true
+b8cf570fcc052b56 11936 cylinder Z [5, 12] 32 t=true h=false
+b8cf570fcc052b56 11936 cylinder Z [5, 12] 32 t=true h=true
+bab55206a8f13d60 405728 cylinder Z [64, 64] -5 t=false h=false
+928b44f355697f2e 133722 cylinder Z [64, 64] -5 t=false h=true
+0089e68b3cbcb3dc 23134 cylinder Z [64, 64] -5 t=true h=false
+0089e68b3cbcb3dc 23134 cylinder Z [64, 64] -5 t=true h=true
+cfa3d1ec5f38a334 74948 cylinder Z [64, 64] 1 t=false h=false
+cfa3d1ec5f38a334 74948 cylinder Z [64, 64] 1 t=false h=true
+cfa3d1ec5f38a334 74948 cylinder Z [64, 64] 1 t=true h=false
+cfa3d1ec5f38a334 74948 cylinder Z [64, 64] 1 t=true h=true
+5b0c8bc0933729d0 1907876 cylinder Z [64, 64] 32 t=false h=false
+8e1dc273bb430986 219296 cylinder Z [64, 64] 32 t=false h=true
+6eee51762d9ede2c 108708 cylinder Z [64, 64] 32 t=true h=false
+6eee51762d9ede2c 108708 cylinder Z [64, 64] 32 t=true h=true
+0c5ffd505035c2e8 4243 cylinder Z [7, 7] -5 t=false h=false
+33401112cd9b9354 2542 cylinder Z [7, 7] -5 t=false h=true
+edb98cd8d697e809 1849 cylinder Z [7, 7] -5 t=true h=false
+edb98cd8d697e809 1849 cylinder Z [7, 7] -5 t=true h=true
+15e4b2abc2152c3d 795 cylinder Z [7, 7] 1 t=false h=false
+15e4b2abc2152c3d 795 cylinder Z [7, 7] 1 t=false h=true
+15e4b2abc2152c3d 795 cylinder Z [7, 7] 1 t=true h=false
+15e4b2abc2152c3d 795 cylinder Z [7, 7] 1 t=true h=true
+e09b5df80e9668c4 20006 cylinder Z [7, 7] 32 t=false h=false
+1eb3a81c88553f76 9401 cylinder Z [7, 7] 32 t=false h=true
+975c3d0366399e80 8708 cylinder Z [7, 7] 32 t=true h=false
+975c3d0366399e80 8708 cylinder Z [7, 7] 32 t=true h=true
+331d66c5cb6f214c 5960 cylinder Z [8, 8] -5 t=false h=false
+3bfc3d60d5d5c288 3368 cylinder Z [8, 8] -5 t=false h=true
+2b1bebd26d4ec2f0 2312 cylinder Z [8, 8] -5 t=true h=false
+2b1bebd26d4ec2f0 2312 cylinder Z [8, 8] -5 t=true h=true
+49ca6a2c3256d060 1036 cylinder Z [8, 8] 1 t=false h=false
+49ca6a2c3256d060 1036 cylinder Z [8, 8] 1 t=false h=true
+49ca6a2c3256d060 1036 cylinder Z [8, 8] 1 t=true h=false
+49ca6a2c3256d060 1036 cylinder Z [8, 8] 1 t=true h=true
+85ac97f28be1b0f8 28108 cylinder Z [8, 8] 32 t=false h=false
+f566ae971c4fb530 11948 cylinder Z [8, 8] 32 t=false h=true
+3053853b206c18c0 10892 cylinder Z [8, 8] 32 t=true h=false
+3053853b206c18c0 10892 cylinder Z [8, 8] 32 t=true h=true
+c1b2583c9e103e09 311432 editor requests
+42e8e90a20bbfe18 56 ellipse 1 f=false
+42e8e90a20bbfe18 56 ellipse 1 f=true
+0530cc6aa0c69b3b 134 ellipse 2 f=false
+0530cc6aa0c69b3b 134 ellipse 2 f=true
+a1b1503f77100b5a 1295 ellipse 30 f=false
+561f4cec502c0c19 11260 ellipse 30 f=true
+a6c9eeb21f2c88ae 359 ellipse 9 f=false
+3e22c56735f2d5e3 1135 ellipse 9 f=true
+cde2bcca981cd938 1140 ellipsoid [-6, 4, 7] hollow=false
+e87530366ed56ea8 43 ellipsoid [-6, 4, 7] hollow=true
+0f8445c3d6bdb9e4 17 ellipsoid [0, 4, 4] hollow=false
+0f8445c3d6bdb9e4 17 ellipsoid [0, 4, 4] hollow=true
+2eed3915cc38ccd8 148 ellipsoid [1, 1, 1] hollow=false
+2eed3915cc38ccd8 148 ellipsoid [1, 1, 1] hollow=true
+0ab033a6ee638cd8 1164 ellipsoid [1, 7, 3] hollow=false
+0ab033a6ee638cd8 1164 ellipsoid [1, 7, 3] hollow=true
+164ca659a4c861dc 34088 ellipsoid [13, 13, 13] hollow=false
+90e51e86355ac928 10168 ellipsoid [13, 13, 13] hollow=true
+cb12b8514fdb3278 148 ellipsoid [2, 2, 2] hollow=false
+cb12b8514fdb3278 148 ellipsoid [2, 2, 2] hollow=true
+bc3db77be8ded0f8 359000 ellipsoid [32, 32, 32] hollow=false
+77ef6803cb93ba16 52348 ellipsoid [32, 32, 32] hollow=true
+717dbc700d3619d0 3716 ellipsoid [5, 5, 5] hollow=false
+1c4446924e76a430 2564 ellipsoid [5, 5, 5] hollow=true
+98c07af0de6f32d6 11836 ellipsoid [5, 9, 14] hollow=false
+05a61510d8979f84 5576 ellipsoid [5, 9, 14] hollow=true
+1a2de4d041ecec08 2803852 ellipsoid [64, 64, 64] hollow=false
+3cc8f17be7148bf8 214056 ellipsoid [64, 64, 64] hollow=true
+cb13dbf885eead3e 7296 ellipsoid [8, 8, 8] hollow=false
+63afcc7d869845f6 3584 ellipsoid [8, 8, 8] hollow=true
+aac3ea477548750c 3751 filled_2d
+f088154a5fc53ccb 45 filled_2d bounded
+1ea1cdf68700a1b8 34196 filled_3d 16
+85b8a534cdb7c738 47072 filled_3d 16 include
+8373c99028d87af0 301120 filled_3d 32
+78f16e46519e09b0 353592 filled_3d 32 include
+00143d39a75e5778 3536 filled_3d 8
+f4c17aa8da7a4230 6964 filled_3d 8 include
+ec4588f99210f7b5 12674 fitting_cylinder X t=false h=false
+95e3548de594add6 7068 fitting_cylinder X t=false h=true
+b5a10767b534d6dd 6029 fitting_cylinder X t=true h=false
+b5a10767b534d6dd 6029 fitting_cylinder X t=true h=true
+2dd91f71e3d9bc5f 12114 fitting_cylinder Y t=false h=false
+ed887c4a9b7372bc 6788 fitting_cylinder Y t=false h=true
+cda5c4a52e5f10f5 5959 fitting_cylinder Y t=true h=false
+cda5c4a52e5f10f5 5959 fitting_cylinder Y t=true h=true
+c07ad8d50be3a6ab 12424 fitting_cylinder Z t=false h=false
+d9fe66446efa544e 6772 fitting_cylinder Z t=false h=true
+ebce34fd5d38187e 3004 fitting_cylinder Z t=true h=false
+ebce34fd5d38187e 3004 fitting_cylinder Z t=true h=true
+1cc314c292fbb684 31848 fitting_ellipsoid h=false
+74cd21d920eba382 10652 fitting_ellipsoid h=true
+2b55807426f733f0 13804 fitting_sphere h=false
+3dcdaefd1460b49c 5580 fitting_sphere h=true
+3c615c6f21fb14a0 1706 line_2d [-37, 12, -90]
+a69033f9610b0502 234 line_2d [0, 0, 0]
+a2b91834e15487d9 51180 line_2d [1024, 341, 146]
+b03a05d12c2ebf66 5883 line_2d [128, 42, 18]
+7556c4f1e00eebee 758 line_2d [16, 5, 2]
+e5ff5b8319decb0c 385 line_2d [7, 7, 7]
+946e424529a45ef7 1864 line_3d [-37, 12, -90] w1
+48ae3a22f27ff8fa 24725 line_3d [-37, 12, -90] w3
+69b7dae8466ffa37 71 line_3d [0, 0, 0] w1
+4f8099af106cb624 374 line_3d [0, 0, 0] w2
+b50858b6ae1aaaa4 1086 line_3d [0, 0, 0] w3
+1a1251f0b6f58578 4300 line_3d [0, 0, 0] w5
+dc36980f4b325b84 21378 line_3d [1024, 341, 146] w1
+6f3a6e943911413a 2371 line_3d [128, 42, 18] w1
+d35df2cfcbeda53a 31594 line_3d [128, 42, 18] w3
+2751ac6f8142d3c9 271 line_3d [16, 5, 2] w1
+97b748b189782ffd 1405 line_3d [16, 5, 2] w2
+23417ca06a0f53b4 3744 line_3d [16, 5, 2] w3
+ddd4c8bc7b65a040 12643 line_3d [16, 5, 2] w5
+416f8aea9980cfd3 166 line_3d [7, 7, 7] w1
+e0ffc18780b7ce85 911 line_3d [7, 7, 7] w2
+b26964fc0f381327 2469 line_3d [7, 7, 7] w3
+85b11d6f815d1f6f 8598 line_3d [7, 7, 7] w5
+8b82b2f337998306 15184 line_3d wide 64
+9024c471bcb188c1 11023 line_sequence closed=false
+4b8c77c3fbd6243d 11234 line_sequence closed=true
+1d7e99c41f393e11 1312 loop_3d
+0e1d67e54b6c5ca5 652372 nbt bytes
+bc7865ee5633a2c4 8 nbt roundtrip
+9fec73dfc0c6c362 18 nbt truncated
+19af3c68ba4470e1 61 neighbors [-8, -8, -8] d=false s=1
+47a02e7933c9ab9b 61 neighbors [-8, -8, -8] d=false s=3
+677531abe4afe23c 137 neighbors [-8, -8, -8] d=true s=1
+82b816cbeb901cec 137 neighbors [-8, -8, -8] d=true s=3
+d29eda370b32a42f 103 neighbors [0, 0, 0] d=false s=1
+b294bc1cb42cf2df 103 neighbors [0, 0, 0] d=false s=3
+5adf077203380a4f 447 neighbors [0, 0, 0] d=true s=1
+478234775e6f9853 447 neighbors [0, 0, 0] d=true s=3
+9a4291417f460111 73 neighbors [7, 0, -8] d=false s=1
+e2770f41972b5f31 73 neighbors [7, 0, -8] d=false s=3
+374f18c6094a0ef3 195 neighbors [7, 0, -8] d=true s=1
+baa1208664df6117 195 neighbors [7, 0, -8] d=true s=3
+a2577d8d4411a77d 52 neighbors [7, 7, 7] d=false s=1
+6e39196c3e5d5f27 52 neighbors [7, 7, 7] d=false s=3
+163e32bcb0e0b24e 116 neighbors [7, 7, 7] d=true s=1
+fd7060080734f3f6 116 neighbors [7, 7, 7] d=true s=3
+b3bc5f1b90124898 28 overflow cylinder
+b3bc5f1b90124898 28 overflow ellipsoid
+b3bc5f1b90124898 28 overflow line
+b3bc5f1b90124898 28 overflow sphere min
+e7d0654c34bbbd91 455832 slice biomes Rect { offset: IVec2(0, 0), size: IVec2(64, 64) }
+81e8f41bc8f4f481 427184 slice biomes Rect { offset: IVec2(5, 9), size: IVec2(40, 23) }
+02892a2bb6142c56 1752059 slice blocks Rect { offset: IVec2(0, 0), size: IVec2(64, 64) }
+f9b684f8e6577ccc 1731067 slice blocks Rect { offset: IVec2(5, 9), size: IVec2(40, 23) }
+8d23014cb509c9e8 57 slice bounds Rect { offset: IVec2(0, 0), size: IVec2(64, 64) }
+8e04ac61b28c8e25 57 slice bounds Rect { offset: IVec2(5, 9), size: IVec2(40, 23) }
+92dace0749c8a5da 2265 slice heightmaps Rect { offset: IVec2(0, 0), size: IVec2(64, 64) }
+859ce0eef35ce1c7 2269 slice heightmaps Rect { offset: IVec2(5, 9), size: IVec2(40, 23) }
+163e331451e8a738 132 sphere 1
+ae2dec3e621b3b74 20224 sphere 20
+f62477f152fa35fc 2464 sphere 6
+5027282b731d6088 3432 sphere 7
+f4279827e904b1af 7924 transforms

@@ -18,7 +18,7 @@ use std::hint::black_box;
 
 use divan::Bencher;
 use gdrc::block::{Block, BlockStates};
-use gdrc::editor::{BlockOrPalette, Editor, EditorError, EditorOptions, Palette};
+use gdrc::editor::{BlockOrPalette, Editor, EditorOptions, Palette};
 use gdrc::geometry::{place_cuboid, place_cuboid_hollow, place_cylinder, place_line, place_sphere};
 use gdrc::transform::Transform;
 use gdrc::vector_tools::{Axis, Rect, Rotation, loop_3d};
@@ -59,8 +59,8 @@ fn cuboid_16(bencher: Bencher<'_, '_>) {
     bencher
         .with_inputs(editor)
         .bench_local_values(|mut editor| {
-            place_cuboid(&mut editor, IVec3::ZERO, IVec3::splat(15), &stone, None)?;
-            editor.flush_buffer().map_err(EditorError::from)
+            place_cuboid(&mut editor, IVec3::ZERO, IVec3::splat(15), &stone, None).unwrap();
+            editor.flush_buffer().unwrap();
         });
 }
 
@@ -81,7 +81,8 @@ fn house(bencher: Bencher<'_, '_>) {
         .with_inputs(editor)
         .bench_local_values(|mut editor| {
             let walls: BlockOrPalette<'_> = Palette::try_from(&bricks).unwrap().into();
-            place_cuboid_hollow(&mut editor, IVec3::ZERO, IVec3::new(15, 7, 11), walls, None)?;
+            place_cuboid_hollow(&mut editor, IVec3::ZERO, IVec3::new(15, 7, 11), walls, None)
+                .unwrap();
             place_line(
                 &mut editor,
                 IVec3::new(0, 8, 0),
@@ -89,7 +90,8 @@ fn house(bencher: Bencher<'_, '_>) {
                 &stairs,
                 1,
                 None,
-            )?;
+            )
+            .unwrap();
             place_cylinder(
                 &mut editor,
                 IVec3::new(20, 0, 5),
@@ -100,9 +102,10 @@ fn house(bencher: Bencher<'_, '_>) {
                 true,
                 false,
                 None,
-            )?;
-            place_sphere(&mut editor, IVec3::new(20, 12, 5), 7, &glass, true, None)?;
-            editor.flush_buffer().map_err(EditorError::from)
+            )
+            .unwrap();
+            place_sphere(&mut editor, IVec3::new(20, 12, 5), 7, &glass, true, None).unwrap();
+            editor.flush_buffer().unwrap();
         });
 }
 
@@ -119,6 +122,15 @@ fn get_block_cached_slice(bencher: Bencher<'_, '_>) {
                 .bounding_box()
                 .offset;
             let positions: Vec<IVec3> = loop_3d(base, base + IVec3::splat(16)).collect();
+            let found = positions
+                .iter()
+                .filter(|&&p| editor.get_block(p).is_ok())
+                .count();
+            assert_eq!(
+                found,
+                positions.len(),
+                "every block comes from the cached slice"
+            );
             (editor, positions)
         })
         .bench_local_refs(|(editor, positions)| {

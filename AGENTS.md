@@ -26,17 +26,17 @@ cargo test --doc   # nextest skips doctests
 
 ## Benchmarks
 
-divan benches in `benches/` (`shapes`, `blocks`, `world`, `editor`; the editor bench drives a real `Editor` against an in-process HTTP stub). Always `--release` (cargo bench does).
+divan benches in `benches/` (`shapes`, `blocks`, `world`, `editor`; the editor bench drives a real `Editor` against an in-process HTTP stub). Every bench unwraps its result, so it times only the success path. `scripts/bench.py` runs each benchmark function in its own process (in one process, results depend on what ran before, through allocator state).
 
 ```bash
-cargo bench                                  # all; or --bench shapes, or -- <filter>
-scripts/bench.py run before                  # saves target/bench/before.json (medians)
-scripts/bench.py run after
-scripts/bench.py compare before after        # per-bench change + geomean; exit 1 on regression
+scripts/bench.py run before --repeat 3                 # all; saves target/bench/before.json
+scripts/bench.py run after --repeat 3 --filter '^shapes::ellipsoid'
+scripts/bench.py compare before after                  # change vs per-bench noise band; exit 1 on regression
+cargo bench --bench shapes -- ellipsoid                # quick look (one process: don't compare these)
 ```
 
-- Compare runs made with the same command: results depend on what ran before in the process (e.g. `ellipsoid_filled` is ~3.5x slower in the full suite than alone, from allocator state).
-- Sub-microsecond benches vary ~±5-10% run to run; confirm a win by re-running, alternating before/after.
+- `compare` counts a change only beyond max(3 %, the spread between repeats). Use `--repeat 3` or more; alternate before/after runs for small effects. Don't benchmark while builds or other benches run.
+- `tests/output_snapshots.rs` digests outputs at bench scale (point order, duplicates, block strings, errors, request bodies) in `tests/snapshots/outputs.txt`. It is the behavior oracle for performance work: never regenerate it (`UPDATE_SNAPSHOTS=1`) to make an optimization pass.
 
 ## Port workflow (TDD)
 

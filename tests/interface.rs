@@ -558,3 +558,18 @@ fn test_mirror_on_both_axes_becomes_rotation() {
         "{path}"
     );
 }
+
+#[test]
+fn test_place_blocks_escapes_block_ids() {
+    // gdrc difference: gdpc writes the ID unescaped, which lets `"` inject JSON.
+    let weird = Block::new("minecraft:x\",\"data\":\"{}");
+    let (_, _, body) = capture("PUT", "[]", |client| {
+        client
+            .place_blocks([(IVec3::ZERO, &weird)], None, &BlockUpdates::default())
+            .expect("place");
+    });
+    assert_eq!(
+        body,
+        r#"[{"x":0,"y":0,"z":0,"id":"minecraft:x\",\"data\":\"{}"}]"#
+    );
+}

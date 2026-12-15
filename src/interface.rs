@@ -911,11 +911,13 @@ fn decompress(raw: Vec<u8>, encoding: Option<&str>) -> Result<Vec<u8>, Interface
         .map_err(|error| InterfaceError::InvalidResponse(format!("failed to decompress: {error}")))
 }
 
-/// One element of the `PUT /blocks` body, written exactly as gdpc writes it.
+/// One element of the `PUT /blocks` body, written as gdpc writes it, except that the ID is
+/// escaped: gdpc writes it raw, which lets an ID containing `"` inject JSON. Escaping gives the
+/// same bytes for every valid ID.
 fn place_blocks_entry(position: IVec3, block: &Block) -> String {
-    let id = block.id.as_deref().unwrap_or("None");
+    let id = python_json_string(block.id.as_deref().unwrap_or("None"));
     let mut entry = format!(
-        "{{\"x\":{},\"y\":{},\"z\":{},\"id\":\"{id}\"",
+        "{{\"x\":{},\"y\":{},\"z\":{},\"id\":{id}",
         position.x, position.y, position.z
     );
     if !block.states.is_empty() {

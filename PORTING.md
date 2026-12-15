@@ -288,6 +288,9 @@ Deliberate differences:
 - Block states keep the server's order, but must be strings; biome IDs must be strings; statuses
   must be integers or booleans (Python would `str()`/`int()` other values).
 - A non-rectangular heightmap is an `InvalidResponse` error (numpy: `ValueError`).
+- **Security fix:** gdpc writes block IDs into the `placeBlocks` body unescaped, so an ID
+  containing `"` injects JSON. gdrc escapes the ID as a JSON string, which gives identical bytes
+  for every valid Minecraft ID (`test_place_blocks_escapes_block_ids`).
 
 Preserved quirks: `get_structure(compressed: false)` still accepts gzip; block data is sent as
 a Python `repr` string, so the `placeBlocks` body is not strict JSON; mirroring on both axes

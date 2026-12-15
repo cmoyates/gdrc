@@ -9,7 +9,7 @@
 //! z).
 
 use std::fmt;
-use std::num::TryFromIntError;
+use std::num::{NonZeroI32, TryFromIntError};
 
 use glam::{BVec2, BVec3, IVec2, IVec3};
 use ndarray::{ArrayBase, ArrayView2, ArrayView3, Data, DataMut, Ix2, Ix3, s};
@@ -494,9 +494,9 @@ pub enum VectorToolsError {
     /// An integer operation overflowed.
     #[error(transparent)]
     Overflow(#[from] OverflowError),
-    /// A division or modulo by zero.
-    #[error("division by zero")]
-    DivisionByZero,
+    /// An ellipsoid diameter was 0 (gdpc: `ZeroDivisionError`).
+    #[error("division by zero: ellipsoid diameter is 0")]
+    ZeroDiameter,
     /// A grid index was out of bounds (gdpc: numpy's `IndexError`).
     #[error("index {index} is out of bounds for axis with size {size}")]
     IndexOutOfBounds {
@@ -718,54 +718,33 @@ impl fmt::Display for Rotation {
 // Integer helpers with Python semantics
 // =================================================================================================
 
-/// Python's `a // b` (floor division), which pyGLM's `//` also uses.
-///
-/// # Errors
-///
-/// [`VectorToolsError::DivisionByZero`] if `b == 0`; overflow for `i32::MIN // -1`.
-pub(crate) fn floor_div(a: i32, b: i32) -> Result<i32, VectorToolsError> {
-    if b == 0 {
-        return Err(VectorToolsError::DivisionByZero);
-    }
-    let quotient = a.checked_div(b).or_overflow()?;
-    if a.checked_rem(b).unwrap_or(0) != 0 && ((a < 0) != (b < 0)) {
-        Ok(quotient.try_sub(1)?)
-    } else {
-        Ok(quotient)
-    }
+/// Python's `a // 2` (floor division), which pyGLM's `//` also uses. Exact for every `a`.
+const fn floor_half(a: i32) -> i32 {
+    a.div_euclid(2)
 }
 
-/// Python's `a % b` (the result has the sign of `b`).
-///
-/// # Errors
-///
-/// [`VectorToolsError::DivisionByZero`] if `b == 0`.
-pub(crate) fn python_mod(a: i32, b: i32) -> Result<i32, VectorToolsError> {
-    if b == 0 {
-        return Err(VectorToolsError::DivisionByZero);
-    }
-    // Exact: `checked_rem` only fails (b != 0) for `i32::MIN % -1`, whose remainder is 0.
-    let remainder = a.checked_rem(b).unwrap_or(0);
+/// Python's `a % b` (the result has the sign of `b`). Exact for every `a` and non-zero `b`.
+const fn python_mod(a: i32, b: NonZeroI32) -> i32 {
+    let b = b.get();
+    // `checked_rem` only fails (b != 0) for `i32::MIN % -1`, whose remainder is 0.
+    let remainder = match a.checked_rem(b) {
+        Some(remainder) => remainder,
+        None => 0,
+    };
     if remainder != 0 && ((remainder < 0) != (b < 0)) {
-        Ok(remainder.try_add(b)?)
+        // `remainder` and `b` have opposite signs, so the sum can't overflow.
+        remainder.saturating_add(b)
     } else {
-        Ok(remainder)
+        remainder
     }
 }
 
-fn floor_div_2d(vec: IVec2, divisor: i32) -> Result<IVec2, VectorToolsError> {
-    Ok(IVec2::new(
-        floor_div(vec.x, divisor)?,
-        floor_div(vec.y, divisor)?,
-    ))
+const fn floor_half_2d(vec: IVec2) -> IVec2 {
+    IVec2::new(floor_half(vec.x), floor_half(vec.y))
 }
 
-fn floor_div_3d(vec: IVec3, divisor: i32) -> Result<IVec3, VectorToolsError> {
-    Ok(IVec3::new(
-        floor_div(vec.x, divisor)?,
-        floor_div(vec.y, divisor)?,
-        floor_div(vec.z, divisor)?,
-    ))
+const fn floor_half_3d(vec: IVec3) -> IVec3 {
+    IVec3::new(floor_half(vec.x), floor_half(vec.y), floor_half(vec.z))
 }
 
 /// Python's `range(start, stop, step)`.
@@ -911,29 +890,20 @@ pub const fn set_y(vec: IVec3, y: i32) -> IVec3 {
 
 /// Returns `vec` modulo `modulus` with Python's modulo semantics (the result has the sign of
 /// `modulus`), unlike glam's `%`.
-///
-/// # Errors
-///
-/// [`VectorToolsError::DivisionByZero`] if `modulus == 0`.
-pub fn true_mod_2d(vec: IVec2, modulus: i32) -> Result<IVec2, VectorToolsError> {
-    Ok(IVec2::new(
-        python_mod(vec.x, modulus)?,
-        python_mod(vec.y, modulus)?,
-    ))
+#[must_use]
+pub const fn true_mod_2d(vec: IVec2, modulus: NonZeroI32) -> IVec2 {
+    IVec2::new(python_mod(vec.x, modulus), python_mod(vec.y, modulus))
 }
 
 /// Returns `vec` modulo `modulus` with Python's modulo semantics (the result has the sign of
 /// `modulus`), unlike glam's `%`.
-///
-/// # Errors
-///
-/// [`VectorToolsError::DivisionByZero`] if `modulus == 0`.
-pub fn true_mod_3d(vec: IVec3, modulus: i32) -> Result<IVec3, VectorToolsError> {
-    Ok(IVec3::new(
-        python_mod(vec.x, modulus)?,
-        python_mod(vec.y, modulus)?,
-        python_mod(vec.z, modulus)?,
-    ))
+#[must_use]
+pub const fn true_mod_3d(vec: IVec3, modulus: NonZeroI32) -> IVec3 {
+    IVec3::new(
+        python_mod(vec.x, modulus),
+        python_mod(vec.y, modulus),
+        python_mod(vec.z, modulus),
+    )
 }
 
 /// Returns the vector perpendicular to `vec` that points to its right and has the same length.
@@ -1253,7 +1223,7 @@ impl Rect {
     ///
     /// Overflow if the result overflows.
     pub fn middle(&self) -> Result<IVec2, VectorToolsError> {
-        Ok(self.offset.try_add(floor_div_2d(self.size, 2)?)?)
+        Ok(self.offset.try_add(floor_half_2d(self.size))?)
     }
 
     /// Equivalent to [`middle`](Self::middle).
@@ -1566,7 +1536,7 @@ impl Box {
     ///
     /// Overflow if the result overflows.
     pub fn middle(&self) -> Result<IVec3, VectorToolsError> {
-        Ok(self.offset.try_add(floor_div_3d(self.size, 2)?)?)
+        Ok(self.offset.try_add(floor_half_3d(self.size))?)
     }
 
     /// Equivalent to [`middle`](Self::middle).
@@ -2357,7 +2327,7 @@ pub fn circle(center: IVec2, diameter: i32, filled: bool) -> Result<Vec<IVec2>, 
     if diameter == 0 {
         return Ok(Vec::new());
     }
-    let e = 1_i32.try_sub(python_mod(diameter, 2)?)?;
+    let e = 1_i32.try_sub(diameter.rem_euclid(2))?;
     let mut points = Vec::new();
     let mut eight_points = |x: i32, y: i32| -> Result<(), OverflowError> {
         let (ex, ey, nx, ny) = (e.try_add(x)?, e.try_add(y)?, x.try_neg()?, y.try_neg()?);
@@ -2373,7 +2343,7 @@ pub fn circle(center: IVec2, diameter: i32, filled: bool) -> Result<Vec<IVec2>, 
         ]);
         Ok(())
     };
-    let radius = floor_div(diameter.try_sub(1)?, 2)?;
+    let radius = floor_half(diameter.try_sub(1)?);
     let (mut x, mut y) = (0, radius);
     let mut d = 3_i32.try_sub(radius.try_mul(2)?)?;
     eight_points(x, y)?;
@@ -2405,7 +2375,7 @@ pub fn circle(center: IVec2, diameter: i32, filled: bool) -> Result<Vec<IVec2>, 
 /// The center and inclusive size of the volume between `corner1` and `corner2` (ordered).
 fn fitting_2d(corner1: IVec2, corner2: IVec2) -> Result<(IVec2, IVec2), VectorToolsError> {
     let (corner1, corner2) = ordered_corners_2d(corner1, corner2);
-    let center = floor_div_2d(corner1.try_add(corner2)?, 2)?;
+    let center = floor_half_2d(corner1.try_add(corner2)?);
     let size = corner2.try_sub(corner1)?.try_add(IVec2::ONE)?;
     Ok((center, size))
 }
@@ -2413,7 +2383,7 @@ fn fitting_2d(corner1: IVec2, corner2: IVec2) -> Result<(IVec2, IVec2), VectorTo
 /// The center and inclusive size of the volume between `corner1` and `corner2` (ordered).
 fn fitting_3d(corner1: IVec3, corner2: IVec3) -> Result<(IVec3, IVec3), VectorToolsError> {
     let (corner1, corner2) = ordered_corners_3d(corner1, corner2);
-    let center = floor_div_3d(corner1.try_add(corner2)?, 2)?;
+    let center = floor_half_3d(corner1.try_add(corner2)?);
     let size = corner2.try_sub(corner1)?.try_add(IVec3::ONE)?;
     Ok((center, size))
 }
@@ -2483,7 +2453,7 @@ pub fn ellipse(
         }
         Ok(())
     };
-    let radii = floor_div_2d(diameters.try_sub(IVec2::ONE)?, 2)?;
+    let radii = floor_half_2d(diameters.try_sub(IVec2::ONE)?);
     let (rx, ry) = (i64::from(radii.x), i64::from(radii.y));
     let (width_radius_squared, height_radius_squared) = (rx.try_mul(rx)?, ry.try_mul(ry)?);
     let (two_width_radius_squared, two_height_radius_squared) = (
@@ -2646,7 +2616,7 @@ pub fn fitting_cylinder(
 ///
 /// # Errors
 ///
-/// Like gdpc (`ZeroDivisionError`), [`VectorToolsError::DivisionByZero`] if a diameter is 0;
+/// Like gdpc (`ZeroDivisionError`), [`VectorToolsError::ZeroDiameter`] if a diameter is 0;
 /// overflow if a point overflows.
 pub fn ellipsoid(
     center: IVec3,
@@ -2658,9 +2628,9 @@ pub fn ellipsoid(
         diameters.y % 2,
         diameters.z % 2,
     ))?;
-    let radii = floor_div_3d(diameters, 2)?.try_add(IVec3::ONE.try_sub(e)?)?;
+    let radii = floor_half_3d(diameters).try_add(IVec3::ONE.try_sub(e)?)?;
     if !radii.cmpne(IVec3::ZERO).all() {
-        return Err(VectorToolsError::DivisionByZero);
+        return Err(VectorToolsError::ZeroDiameter);
     }
     let (c, ce) = (center, center.try_add(e)?);
     let octants = |local: IVec3| -> Result<[IVec3; 8], OverflowError> {

@@ -19,6 +19,7 @@ use gdrc::vector_tools::{
 use glam::{IVec2, IVec3};
 use ndarray::Array;
 use serde_json::{Value, json};
+use std::num::NonZeroI32;
 
 static FIXTURE: LazyLock<Value> = LazyLock::new(|| load_fixture("vector_tools"));
 
@@ -77,14 +78,15 @@ fn run_case(name: &str, a: &Value) -> Value {
     let rot = |k: &str| rotation(&a[k]);
     let b = |k: &str| boolean(&a[k]);
     let dim = |k: &str| vt::Axis::try_from(usize::try_from(int(&a[k])).unwrap()).unwrap();
+    let modulus = || NonZeroI32::new(i("modulus")).unwrap();
     match name {
         "dropDimension" => j2(vt::drop_dimension(vec3("vec"), dim("dimension"))),
         "addDimension" => j3(vt::add_dimension(vec2("vec"), dim("dimension"), i("value"))),
         "dropY" => j2(vt::drop_y(vec3("vec"))),
         "addY" => j3(vt::add_y(vec2("vec"), i("y"))),
         "setY" => j3(vt::set_y(vec3("vec"), i("y"))),
-        "trueMod2D" => j2(vt::true_mod_2d(vec2("vec"), i("modulus")).unwrap()),
-        "trueMod3D" => j3(vt::true_mod_3d(vec3("vec"), i("modulus")).unwrap()),
+        "trueMod2D" => j2(vt::true_mod_2d(vec2("vec"), modulus())),
+        "trueMod3D" => j3(vt::true_mod_3d(vec3("vec"), modulus())),
         "perpendicular" => j2(vt::perpendicular(vec2("vec")).unwrap()),
         "rotate2D" => j2(vt::rotate_2d(vec2("vec"), rot("rotation")).unwrap()),
         "rotate3D" => j3(vt::rotate_3d(vec3("vec"), rot("rotation")).unwrap()),
@@ -664,12 +666,12 @@ fn test_line_rounds_half_to_even() {
 #[test]
 fn test_true_mod_follows_python_modulo() {
     assert_eq!(
-        vt::true_mod_2d(IVec2::new(-7, 7), 3).unwrap(),
+        vt::true_mod_2d(IVec2::new(-7, 7), NonZeroI32::new(3).unwrap()),
         IVec2::new(2, 1),
         "positive modulus"
     );
     assert_eq!(
-        vt::true_mod_2d(IVec2::new(-7, 7), -3).unwrap(),
+        vt::true_mod_2d(IVec2::new(-7, 7), NonZeroI32::new(-3).unwrap()),
         IVec2::new(-1, -2),
         "negative modulus"
     );

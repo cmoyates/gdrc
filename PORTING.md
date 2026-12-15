@@ -17,7 +17,7 @@ checked and returns `OverflowError` (`gdrc::error`), alone or wrapped in a modul
 `VectorToolsError::Overflow`; arithmetic that provably can't overflow is computed exactly (in
 `i64`, or with `rem_euclid`/`div_euclid`) and stays infallible. The tests unwrap these results,
 so the recorded gdpc errors still match. API changes from the first port:
-- `vector_tools`: new `VectorToolsError` (`Overflow`, `DivisionByZero`, `IndexOutOfBounds`,
+- `vector_tools`: new `VectorToolsError` (`Overflow`, `ZeroDiameter`, `IndexOutOfBounds`,
   `EmptyPointSet`). Fallible: the rotation helpers, `distance`/`distance2`/`l1_distance`, every shape function
   (`filled_*`, `line_*`, `circle`, `ellipse`, `cylinder`, `ellipsoid`, `sphere`, `fitting_*`,
   `cuboid_*`, `neighbors_*`), and the `Rect`/`Box` methods that add or subtract (`end`, `last`,
@@ -73,6 +73,8 @@ built, and every function taking it is infallible on that account:
   `wall` with both `facing` and `rotation`) for `sign_block`/`place_sign`, and
   `Option<LecternBook { data, page }>` (the page only exists with a book) for
   `lectern_data`/`lectern_block`/`place_lectern`.
+- `true_mod_2d/3d` take a `NonZeroI32` modulus and are infallible (gdpc: `ZeroDivisionError` on
+  0). `ellipsoid`'s zero-diameter error is the more specific `VectorToolsError::ZeroDiameter`.
 
 Golden fixtures: much behavior is recorded by running gdpc over many inputs
 (`tests/cases_<module>.py` in the fork) into `tests/fixtures/<module>.json`, regenerated with
@@ -118,7 +120,7 @@ Preserved quirks:
 | `ivec2`/`ivec3`/`bvec2`/`bvec3` (PyGLM), `Vec2iLike`/`Vec3iLike` | `glam::IVec2`/`IVec3`/`BVec2`/`BVec3` |
 | Constants (`EAST_3D`, `ORDERED_CARDINALS`, ...) | Same names; `frozenset`s and `tuple`s become arrays |
 | `dropDimension`, `addDimension`, `dropY`, `addY`, `setY` | `drop_dimension`, `add_dimension`, `drop_y`, `add_y`, `set_y` (`dimension: usize`) |
-| `trueMod2D/3D`, `perpendicular`, `rotate2D/3D`, `rotate2Ddeg/3Ddeg` | `true_mod_2d/3d`, `perpendicular`, `rotate_2d/3d` (taking a `Rotation`); degrees via `Rotation::from_degrees` |
+| `trueMod2D/3D`, `perpendicular`, `rotate2D/3D`, `rotate2Ddeg/3Ddeg` | `true_mod_2d/3d` (modulus: `NonZeroI32`), `perpendicular`, `rotate_2d/3d` (taking a `Rotation`); degrees via `Rotation::from_degrees` |
 | `flipRotation2D/3D`, `rotateSize2D/3D`, `flipToScale2D/3D`, `scaleToFlip2D/3D` | `flip_rotation_2d/3d`, `rotate_size_2d/3d`, `flip_to_scale_2d/3d`, `scale_to_flip_2d/3d` |
 | `toAxisVector2D`, `directionToRotation` | `to_axis_vector_2d`, `direction_to_rotation` |
 | `length`, `length2`, `distance`, `distance2`, `l1Norm`, `l1Distance` | Same (snake_case), generic over the `IntVector` trait (`IVec2`/`IVec3`) |
@@ -165,7 +167,7 @@ Preserved quirks (pinned by fixtures):
 - Lines between equal points are empty; coordinates round half to even (numpy `rint`); thick
   lines (`width > 1`) come back in x-major order, not line order.
 - Filled circles of diameter 1 or 2 fail with `VectorToolsError::IndexOutOfBounds` (gdpc:
-  `IndexError`); unfilled ones contain stray points. `ellipsoid` fails with `DivisionByZero` on a
+  `IndexError`); unfilled ones contain stray points. `ellipsoid` fails with `ZeroDiameter` on a
   zero diameter (gdpc: `ZeroDivisionError`).
 - Out-of-range fill coordinates wrap on the negative side like numpy indexing.
 - `ellipsoid` and `wireframe`/`shell` of flat boxes yield duplicate points.

@@ -200,6 +200,9 @@ impl OwnedBlockOrPalette {
     }
 }
 
+/// The most entries [`OrderedBlocks::presize`] makes room for: gdpc's default cache limit.
+const PRESIZE_LIMIT: usize = 8192;
+
 /// Blocks by position, in insertion order; re-inserting a position moves it to the end.
 ///
 /// `slots` holds the entries in order, with `None` for re-inserted (moved) ones; `index` maps
@@ -224,6 +227,16 @@ impl OrderedBlocks {
         let sequence = *self.index.get(&position)?;
         let (_, block) = self.slots.get(sequence.wrapping_sub(self.head))?.as_ref()?;
         Some(block)
+    }
+
+    /// Before the first insert, makes room for `limit` entries (at most [`PRESIZE_LIMIT`]), so a
+    /// buffer or cache filling up to its limit is not rehashed on the way.
+    fn presize(&mut self, limit: usize) {
+        if self.index.capacity() == 0 {
+            let capacity = limit.min(PRESIZE_LIMIT);
+            self.index.reserve(capacity);
+            self.slots.reserve(capacity);
+        }
     }
 
     fn insert_last(&mut self, position: IVec3, block: Arc<Block>) -> Result<(), OverflowError> {
@@ -1149,6 +1162,7 @@ impl Editor {
             if self.buffer.len() >= self.buffer_limit {
                 self.flush_buffer()?;
             }
+            self.buffer.presize(self.buffer_limit);
             self.buffer.insert_last(position, Arc::clone(&block))?;
         } else {
             let results = self.client.place_blocks(
@@ -1336,6 +1350,7 @@ impl Editor {
     }
 
     fn cache_insert(&mut self, position: IVec3, block: Arc<Block>) -> Result<(), OverflowError> {
+        self.cache.presize(self.cache_limit);
         self.cache.insert_last(position, block)?;
         self.evict_cache();
         Ok(())

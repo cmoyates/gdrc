@@ -17,6 +17,9 @@ pub const TAG_END: u8 = 0;
 /// data is rejected with [`NbtError::TooDeep`] instead of overflowing the stack.
 pub const MAX_DEPTH: usize = 512;
 
+/// Most list elements reserved before reading them (longer lists grow as they are read).
+const MAX_LIST_PREALLOCATION: usize = 1024;
+
 /// An NBT tag value.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -396,9 +399,11 @@ impl Reader<'_> {
                 let element_type = self.u8()?;
                 let len = self.length()?;
                 let items = self.nested(|reader| {
-                    // Every element takes at least one byte, so the remaining data bounds the
-                    // capacity (the length prefix is untrusted).
-                    let mut items = Vec::with_capacity(len.min(reader.remaining()));
+                    // The length prefix is untrusted: every element takes at least one byte, so
+                    // the remaining data bounds it, and a constant caps the up-front reservation
+                    // per nesting level.
+                    let mut items =
+                        Vec::with_capacity(len.min(reader.remaining()).min(MAX_LIST_PREALLOCATION));
                     for _ in 0..len {
                         items.push(reader.payload(element_type)?);
                     }

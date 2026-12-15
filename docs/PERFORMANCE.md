@@ -114,11 +114,12 @@ world later, and memory grows with the limit (gdrc pre-sizes the buffer up to 81
 | --- | ---: |
 | `geometry::place_cuboid` | 0.46 ms |
 | `editor.place_blocks(positions, &block, None)` | 0.48 ms |
-| loop of `editor.place_block(position, &block, None)` | 0.80 ms |
-| same loop, creating `Block::new(..)` for every position | 0.88 ms |
+| loop of `editor.place_block(position, &block, None)` | 0.56 ms |
+| same loop, creating `Block::new(..)` for every position | 0.65 ms |
 
 A multi-block call transforms the block once and does the per-call bookkeeping once. Build your
-`Block`s once, outside loops, and pass references (`&block`): `Block::new` allocates.
+`Block`s once, outside loops, and pass references (`&block`): `Block::new` allocates. Cloning a
+`Block` is cheap (its strings are shared), so keep clones rather than rebuilding blocks.
 
 The shape functions (`vector_tools::{line_3d, ellipsoid, cylinder, filled_3d, ...}`) are cheap
 next to placement (a 64-wide filled ellipsoid, 137 k points, takes about 80 µs), so compute shapes
@@ -132,8 +133,8 @@ Without a world slice, every `get_block` that misses the block cache is a reques
 | --- | ---: | ---: |
 | 64 × `get_block` answered by the server | 2.07 ms | 32 µs |
 | `cache_world_slice` for a 64×64 area (one request + decoding) | 0.33 ms | — |
-| 4096 × `get_block` from the cached slice | 0.39 ms | 96 ns |
-| 4096 × `editor.world_slice().get_block(..)` directly | 0.34 ms | 83 ns |
+| 4096 × `get_block` from the cached slice | 0.14 ms | 34 ns |
+| 4096 × `editor.world_slice().get_block(..)` directly | 0.10 ms | 25 ns |
 
 Loading a slice costs about as much as ten single-block reads and then answers any number of
 reads in that area without requests. Before analysing terrain, call

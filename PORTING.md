@@ -226,3 +226,25 @@ ported.
 
 Preserved quirks: with no extensions, a `None` variation becomes `"None"`; a `None` variation
 with a `None` extension panics (gdpc: `TypeError`).
+
+## minecraft_tools
+
+| gdpc | gdrc |
+|---|---|
+| `signData(frontLine1, ..., isWaxed)` (13 keyword args) | `sign_data(&SignData)`; `SignData { front: SignSide, back: SignSide, is_waxed }`, `SignSide { lines: [&str; 4], color, is_glowing }`, all `Default` |
+| `lecternData(bookData, page)` | `lectern_data(Option<&str>, i32)` |
+| `bookData(text, title, author, description, desccolor, descIsItalic)` | `book_data(text, &BookOptions)`; `BookOptions::default()` has gdpc's defaults |
+| `signBlock(wood, wall, facing, rotation: str \| int, <sign args>)` | `sign_block(wood, wall, facing, rotation: &str, &SignData)` |
+| `lecternBlock(facing, bookData, page)` | `lectern_block(facing, Option<&str>, i32)` |
+| `positionToInventoryIndex` | `position_to_inventory_index(IVec2, IVec2) -> i32` (panics outside the inventory, gdpc: `ValueError`) |
+| `getObtrusiveness` (`@deprecated`) | `get_obtrusiveness(&Block) -> u8` (`#[deprecated]`) |
+
+Tests: `test_fixtures_up_to_date` → 7 `fixture_*` tests (68 cases, including 24 book layouts);
+named tests map one-to-one.
+
+Python behaviour matched exactly: `json.dumps` with `ensure_ascii` (`\uXXXX`, surrogate pairs)
+inside Python `repr`; `str.split()` whitespace (Rust whitespace plus U+001C..U+001F); character
+counts are code points.
+
+Preserved quirks: the 100-page book limit is never applied (`pages_left` is never decremented);
+centered (`\c`) and right-aligned (`\r`) lines lose their last character.

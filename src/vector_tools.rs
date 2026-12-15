@@ -2043,44 +2043,85 @@ impl<const N: usize> Grid<N> {
     }
 
     /// skimage's `flood_fill(grid, seed, 1, connectivity=1)`.
+    ///
+    /// A scanline fill: the filled region (the unset cells connected to `seed`) does not depend
+    /// on the visit order. Each popped seed fills its run along the last axis, then queues one
+    /// seed per unset run in the neighboring rows next to it.
     fn flood_fill(&mut self, seed: usize) -> Result<(), OverflowError> {
-        // Filling a region of set cells with 1 changes nothing; otherwise the region is the
-        // connected unset cells, and setting a cell when it is queued doubles as `visited`.
+        // Filling a region of set cells with 1 changes nothing.
         if self.cells.get(seed) != Some(&0) {
             return Ok(());
         }
+        let Some(&row_len) = self.dims.last() else {
+            return Ok(());
+        };
         let mut seed_coords = [0_usize; N];
         for (coord, local) in seed_coords.iter_mut().zip(self.unravel(seed)?) {
             *coord = usize::try_from(local)?;
         }
-        if let Some(cell) = self.cells.get_mut(seed) {
-            *cell = 1;
-        }
         let mut stack = vec![(seed, seed_coords)];
         while let Some((flat, coords)) = stack.pop() {
-            for (axis, ((&coord, &dim), &stride)) in
-                coords.iter().zip(&self.dims).zip(&self.strides).enumerate()
+            let Some(&z) = coords.last() else {
+                continue;
+            };
+            let row_start = flat.try_sub(z)?;
+            let Some(row) = self.cells.get_mut(row_start..row_start.try_add(row_len)?) else {
+                continue;
+            };
+            // Already filled from another seed.
+            if row.get(z) != Some(&0) {
+                continue;
+            }
+            let (before, from_z) = row.split_at(z);
+            let left = before
+                .iter()
+                .rposition(|&cell| cell != 0)
+                .map_or(Ok(0), |set| set.try_add(1))?;
+            let right = z.try_add(
+                from_z
+                    .iter()
+                    .position(|&cell| cell != 0)
+                    .unwrap_or(from_z.len()),
+            )?;
+            if let Some(run) = row.get_mut(left..right) {
+                run.fill(1);
+            }
+            let outer_axes = N.saturating_sub(1);
+            for (axis, ((&coord, &dim), &stride)) in coords
+                .iter()
+                .zip(&self.dims)
+                .zip(&self.strides)
+                .enumerate()
+                .take(outer_axes)
             {
-                if coord > 0 {
-                    let neighbor = flat.try_sub(stride)?;
-                    if let Some(cell @ 0) = self.cells.get_mut(neighbor) {
-                        *cell = 1;
-                        let mut neighbor_coords = coords;
-                        if let Some(c) = neighbor_coords.get_mut(axis) {
-                            *c = coord.try_sub(1)?;
+                let below = coord
+                    .checked_sub(1)
+                    .map(|neighbor| (row_start.checked_sub(stride), neighbor));
+                let above = coord
+                    .checked_add(1)
+                    .filter(|&neighbor| neighbor < dim)
+                    .map(|neighbor| (row_start.checked_add(stride), neighbor));
+                for (neighbor_start, neighbor_coord) in [below, above].into_iter().flatten() {
+                    let neighbor_start = neighbor_start.or_overflow()?;
+                    let Some(neighbor_run) = self
+                        .cells
+                        .get(neighbor_start.try_add(left)?..neighbor_start.try_add(right)?)
+                    else {
+                        continue;
+                    };
+                    let mut in_unset_run = false;
+                    for (index, &cell) in (left..).zip(neighbor_run) {
+                        if cell == 0 && !in_unset_run {
+                            let mut neighbor_coords = coords;
+                            if let Some(c) = neighbor_coords.get_mut(axis) {
+                                *c = neighbor_coord;
+                            }
+                            if let Some(c) = neighbor_coords.last_mut() {
+                                *c = index;
+                            }
+                            stack.push((neighbor_start.try_add(index)?, neighbor_coords));
                         }
-                        stack.push((neighbor, neighbor_coords));
-                    }
-                }
-                if coord.try_add(1)? < dim {
-                    let neighbor = flat.try_add(stride)?;
-                    if let Some(cell @ 0) = self.cells.get_mut(neighbor) {
-                        *cell = 1;
-                        let mut neighbor_coords = coords;
-                        if let Some(c) = neighbor_coords.get_mut(axis) {
-                            *c = coord.try_add(1)?;
-                        }
-                        stack.push((neighbor, neighbor_coords));
+                        in_unset_run = cell == 0;
                     }
                 }
             }

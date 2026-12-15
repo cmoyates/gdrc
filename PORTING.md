@@ -39,9 +39,9 @@ so the recorded gdpc errors still match. API changes from the first port:
   return it. `multithreading_workers` is a `NonZeroUsize` (0 workers can't be expressed).
   `push_transform` returns `Result<R, OverflowError>`.
 - `geometry`: every `place_*` returns `Result<(), EditorError>`.
-- `editor_tools`: `EditorToolsError` wraps `EditorError` and gains `MissingBlockId`,
-  `UnknownContainer`, `InventoryPosition`; `place_container_block` returns it, the other tools
-  return `EditorError`.
+- `editor_tools`: `EditorToolsError` wraps `EditorError` and gains `NotAContainer`,
+  `InventoryPosition`; `place_container_block` and `set_container_item` return it, the other
+  tools return `EditorError`.
 - `minecraft_tools`: `position_to_inventory_index` returns `InventoryPositionError`; `book_data`
   returns `Result<String, OverflowError>`.
 - `lookup`: `variate` returns `VariateTypeError` for a `None` variation with a `None` extension.
@@ -75,6 +75,10 @@ built, and every function taking it is infallible on that account:
   `lectern_data`/`lectern_block`/`place_lectern`.
 - `true_mod_2d/3d` take a `NonZeroI32` modulus and are infallible (gdpc: `ZeroDivisionError` on
   0). `ellipsoid`'s zero-diameter error is the more specific `VectorToolsError::ZeroDiameter`.
+- `editor_tools::ContainerBlock` is a block checked to be a known container (with its inventory
+  size); `place_container_block` takes one. `ContainerBlock::new(&Block)` fails with
+  `ContainerBlockError::{MissingBlockId, UnknownContainer}` (gdpc: `ValueError`, also raised
+  before any request).
 
 Golden fixtures: much behavior is recorded by running gdpc over many inputs
 (`tests/cases_<module>.py` in the fork) into `tests/fixtures/<module>.json`, regenerated with
@@ -504,7 +508,7 @@ Preserved quirks:
 | `flood_search_3D(editor, origin, boundingBox, search_block_ids, diagonal, depth) -> set` | `flood_search_3d(.., &[&str], bool, i32) -> Result<HashSet<IVec3>, _>` |
 | `placeSign(editor, position, wood, wall, facing, rotation, frontLine1, ..., isWaxed)` | `place_sign(editor, position, wood, SignMount, &SignData)` (see minecraft_tools) |
 | `placeLectern(editor, position, facing, bookData, page)` | `place_lectern(editor, position, facing, Option<LecternBook>)` |
-| `placeContainerBlock(editor, position, block=None, items=None, replace=True)` | `place_container_block(editor, position, Option<&Block>, &[(IVec2, &str, i32)], bool)`; give gdpc's 2-tuples amount 1 |
+| `placeContainerBlock(editor, position, block=None, items=None, replace=True)` | `place_container_block(editor, position, Option<ContainerBlock>, &[(IVec2, &str, i32)], bool)`; give gdpc's 2-tuples amount 1 |
 | `setContainerItem(editor, position, itemPosition, item, amount)` | `set_container_item(..) -> Result<(), EditorToolsError>` |
 | `getOptimalFacingDirection` (deprecated) | `#[deprecated] get_optimal_facing_direction -> Result<Vec<&'static str>, _>` |
 | `_CONTAINER_BLOCK_ID_TO_INVENTORY_SIZE` | private `CONTAINER_INVENTORY_SIZES` (same 28 IDs) |
@@ -522,8 +526,8 @@ request, and the test compares the requests as a multiset.
 Deliberate differences:
 - `set_container_item` on a block that is not a container returns
   `EditorToolsError::NotAContainer` (gdpc: `ValueError`), because it depends on the world, not on
-  the arguments. Invalid arguments to `place_container_block` return `MissingBlockId`,
-  `UnknownContainer` or `InventoryPosition`.
+  the arguments. An out-of-range item position in `place_container_block` returns
+  `InventoryPosition`.
 - `flood_search_3d` is iterative, so it has no recursion limit (gdpc raises `RecursionError` for
   regions about 1000 blocks deep). It visits the same positions and returns the same set.
 

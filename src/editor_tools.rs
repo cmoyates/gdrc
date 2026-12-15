@@ -35,12 +35,6 @@ pub enum EditorToolsError {
         /// The ID of the block found there.
         block_id: String,
     },
-    /// A container block to place has no ID (gdpc: `ValueError`).
-    #[error("block.id cannot be None")]
-    MissingBlockId,
-    /// A container block to place is not a known container block (gdpc: `ValueError`).
-    #[error("\"{0}\" is not a known container block. Make sure you are using its namespaced ID.")]
-    UnknownContainer(String),
     /// An item position is outside the container's inventory (gdpc: `ValueError`).
     #[error(transparent)]
     InventoryPosition(#[from] InventoryPositionError),
@@ -189,13 +183,63 @@ pub fn place_lectern(
         .map(drop)
 }
 
-/// The inventory size of container `block`.
-fn container_inventory_size(block: &Block) -> Result<IVec2, EditorToolsError> {
-    let id = block
-        .id
-        .as_deref()
-        .ok_or(EditorToolsError::MissingBlockId)?;
-    inventory_size(id).ok_or_else(|| EditorToolsError::UnknownContainer(id.to_owned()))
+/// A block that is not a known container block (gdpc: `ValueError` in `placeContainerBlock`).
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[non_exhaustive]
+pub enum ContainerBlockError {
+    /// The block has no ID.
+    #[error("block.id cannot be None")]
+    MissingBlockId,
+    /// The block's ID is not a known container block ID.
+    #[error("\"{0}\" is not a known container block. Make sure you are using its namespaced ID.")]
+    UnknownContainer(String),
+}
+
+/// A block whose ID is a known container block, with that container's inventory size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContainerBlock<'a> {
+    block: &'a Block,
+    inventory_size: IVec2,
+}
+
+impl<'a> ContainerBlock<'a> {
+    /// Checks that `block` is a known container block.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ContainerBlockError`] if `block` has no ID or is not a known container block.
+    pub fn new(block: &'a Block) -> Result<Self, ContainerBlockError> {
+        let id = block
+            .id
+            .as_deref()
+            .ok_or(ContainerBlockError::MissingBlockId)?;
+        let inventory_size = inventory_size(id)
+            .ok_or_else(|| ContainerBlockError::UnknownContainer(id.to_owned()))?;
+        Ok(Self {
+            block,
+            inventory_size,
+        })
+    }
+
+    /// The block.
+    #[must_use]
+    pub const fn block(self) -> &'a Block {
+        self.block
+    }
+
+    /// The container's inventory size (columns, rows).
+    #[must_use]
+    pub const fn inventory_size(self) -> IVec2 {
+        self.inventory_size
+    }
+}
+
+impl<'a> TryFrom<&'a Block> for ContainerBlock<'a> {
+    type Error = ContainerBlockError;
+
+    fn try_from(block: &'a Block) -> Result<Self, Self::Error> {
+        Self::new(block)
+    }
 }
 
 /// Places container `block` (default: `minecraft:chest`) with `items`, as
@@ -207,20 +251,20 @@ fn container_inventory_size(block: &Block) -> Result<IVec2, EditorToolsError> {
 ///
 /// # Errors
 ///
-/// Returns [`EditorToolsError::MissingBlockId`] or [`EditorToolsError::UnknownContainer`] if
-/// `block` has no ID or is not a known container block, [`EditorToolsError::InventoryPosition`]
-/// (after placing the block and the earlier items) if an inventory position is out of range, or
-/// an error if an editor operation fails.
+/// Returns [`EditorToolsError::InventoryPosition`] (after placing the block and the earlier
+/// items) if an inventory position is out of range, or an error if an editor operation fails.
 pub fn place_container_block(
     editor: &mut Editor,
     position: IVec3,
-    block: Option<&Block>,
+    block: Option<ContainerBlock<'_>>,
     items: &[(IVec2, &str, i32)],
     replace: bool,
 ) -> Result<(), EditorToolsError> {
     let chest = Block::new("minecraft:chest");
-    let block = block.unwrap_or(&chest);
-    let size = container_inventory_size(block)?;
+    // `minecraft:chest` has a 9×3 inventory.
+    let (block, size) = block.map_or((&chest, IVec2::new(9, 3)), |container| {
+        (container.block(), container.inventory_size())
+    });
     if !replace && editor.get_block(position)?.id != block.id {
         return Ok(());
     }

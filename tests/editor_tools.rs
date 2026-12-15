@@ -13,8 +13,8 @@ use common::scenario::{
 use common::{int, iv2, iv3, load_fixture};
 use gdrc::editor::Editor;
 use gdrc::editor_tools::{
-    EditorToolsError, center_build_area_on_player, flood_search_3d, place_container_block,
-    place_lectern, place_sign, set_container_item,
+    ContainerBlock, EditorToolsError, center_build_area_on_player, flood_search_3d,
+    place_container_block, place_lectern, place_sign, set_container_item,
 };
 use gdrc::minecraft_tools::{LecternBook, SignData, SignMount, SignSide};
 use gdrc::vector_tools::Box;
@@ -43,10 +43,9 @@ fn sign_side<'a>(a: &'a Value, side: &str) -> SignSide<'a> {
 fn error_name(error: EditorToolsError) -> String {
     match error {
         EditorToolsError::Editor(error) => editor_error_name(error),
-        EditorToolsError::NotAContainer { .. }
-        | EditorToolsError::MissingBlockId
-        | EditorToolsError::UnknownContainer(_)
-        | EditorToolsError::InventoryPosition(_) => "ValueError".to_owned(),
+        EditorToolsError::NotAContainer { .. } | EditorToolsError::InventoryPosition(_) => {
+            "ValueError".to_owned()
+        }
         other => format!("{other:?}"),
     }
 }
@@ -94,7 +93,13 @@ fn place_container_op(editor: &mut Editor, a: &Value) -> Result<(), String> {
             .collect()
     });
     let replace = a.get("replace").and_then(Value::as_bool).unwrap_or(true);
-    place_container_block(editor, iv3(&a["position"]), block.as_ref(), &items, replace)
+    // gdpc validates the block before any request: a `ValueError` here.
+    let container = block
+        .as_ref()
+        .map(ContainerBlock::new)
+        .transpose()
+        .map_err(|_| "ValueError".to_owned())?;
+    place_container_block(editor, iv3(&a["position"]), container, &items, replace)
         .map_err(error_name)
 }
 

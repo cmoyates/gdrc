@@ -3,7 +3,7 @@
 //! The editor talks to the GDMC HTTP interface, with a local coordinate system, block buffering
 //! and caching, multithreaded buffer flushing and a cached [`WorldSlice`].
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{HashMap, VecDeque};
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::panic::{self, AssertUnwindSafe};
@@ -201,63 +201,84 @@ impl OwnedBlockOrPalette {
 }
 
 /// Blocks by position, in insertion order; re-inserting a position moves it to the end.
+///
+/// `slots` holds the entries in order, with `None` for re-inserted (moved) ones; `index` maps
+/// each position to its slot's sequence number, where the front slot has number `head`.
 #[derive(Debug, Default)]
 struct OrderedBlocks {
-    entries: HashMap<IVec3, (u64, Block)>,
-    order: BTreeMap<u64, IVec3>,
-    next_sequence: u64,
+    slots: VecDeque<Option<(IVec3, Block)>>,
+    index: HashMap<IVec3, usize>,
+    head: usize,
 }
 
 impl OrderedBlocks {
     fn len(&self) -> usize {
-        self.entries.len()
+        self.index.len()
     }
 
     fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.index.is_empty()
     }
 
     fn get(&self, position: IVec3) -> Option<&Block> {
-        self.entries.get(&position).map(|(_, block)| block)
+        let sequence = *self.index.get(&position)?;
+        let (_, block) = self.slots.get(sequence.wrapping_sub(self.head))?.as_ref()?;
+        Some(block)
     }
 
     fn insert_last(&mut self, position: IVec3, block: Block) -> Result<(), OverflowError> {
-        let sequence = self.next_sequence;
-        self.next_sequence = sequence.try_add(1)?;
-        if let Some((old_sequence, _)) = self.entries.insert(position, (sequence, block)) {
-            self.order.remove(&old_sequence);
+        let sequence = self.head.try_add(self.slots.len())?;
+        if let Some(old_sequence) = self.index.insert(position, sequence) {
+            if let Some(slot) = self.slots.get_mut(old_sequence.wrapping_sub(self.head)) {
+                *slot = None;
+            }
         }
-        self.order.insert(sequence, position);
+        self.slots.push_back(Some((position, block)));
+        // Keep the moved-entry holes at most as many as the entries.
+        if self.slots.len() > self.index.len().saturating_mul(2).saturating_add(16) {
+            self.compact()?;
+        }
+        Ok(())
+    }
+
+    /// Drops the holes, renumbering the slots.
+    fn compact(&mut self) -> Result<(), OverflowError> {
+        self.slots.retain(Option::is_some);
+        for (offset, (position, _)) in self.slots.iter().flatten().enumerate() {
+            if let Some(sequence) = self.index.get_mut(position) {
+                *sequence = self.head.try_add(offset)?;
+            }
+        }
         Ok(())
     }
 
     fn pop_first(&mut self) {
-        if let Some((_, position)) = self.order.pop_first() {
-            self.entries.remove(&position);
+        while let Some(slot) = self.slots.pop_front() {
+            self.head = self.head.wrapping_add(1);
+            if let Some((position, _)) = slot {
+                self.index.remove(&position);
+                return;
+            }
         }
     }
 
     fn clear(&mut self) {
-        self.entries.clear();
-        self.order.clear();
+        self.slots.clear();
+        self.index.clear();
+        self.head = 0;
     }
 
     fn iter(&self) -> impl Iterator<Item = (IVec3, &Block)> {
-        self.order
-            .values()
-            .filter_map(|&position| self.get(position).map(|block| (position, block)))
+        self.slots
+            .iter()
+            .flatten()
+            .map(|(position, block)| (*position, block))
     }
 
     fn take(&mut self) -> Vec<(IVec3, Block)> {
-        let mut entries = std::mem::take(&mut self.entries);
-        std::mem::take(&mut self.order)
-            .into_values()
-            .filter_map(|position| {
-                entries
-                    .remove(&position)
-                    .map(|(_, block)| (position, block))
-            })
-            .collect()
+        let slots = std::mem::take(&mut self.slots);
+        self.clear();
+        slots.into_iter().flatten().collect()
     }
 }
 

@@ -326,3 +326,69 @@ Preserved quirks:
 - Biome ties in `get_primary_biome_in_chunk` go to the first biome found.
 
 Corrupt palette indices (out of range) panic at lookup time, like gdpc's `IndexError`.
+
+## editor
+
+| gdpc | gdrc |
+|---|---|
+| `Editor(transformLike, dimension, buffering, bufferLimit, caching, cacheLimit, multithreading, multithreadingWorkers, retries, timeout, host)` | `Editor::new(EditorOptions)`; `EditorOptions::default()` has gdpc's defaults (4 retries) |
+| property `x` / setter | `x()` / `set_x(..)`; setters that may flush (`dimension`, `buffering`, `bufferLimit`, `doBlockUpdates`, `spawnDrops`, `host`) return `Result` |
+| `transform` (`TransformLike`) | `transform()`, `transform_mut()`, `set_transform(impl Into<Transform>)` |
+| `with editor.pushTransform(t):` | `editor.push_transform(t, \|editor\| ...)` |
+| `worldSlice`, `worldSliceDecay` (read-only view) | `world_slice() -> Option<&WorldSlice>`, `world_slice_decay() -> Option<&Array3<bool>>` |
+| `runCommand[Global](command, position, syncWithBuffer)` | `run_command[_global](&str, Option<IVec3>, bool)` |
+| `getBuildArea`, `setBuildArea`, `getMinecraftVersion`, `checkConnection` | snake_case |
+| `getBlock[Global]`, `getBiome[Global]` | `get_block[_global]` (`&mut self`: caching writes), `get_biome[_global]` |
+| `placeBlock[Global](position \| positions, block \| palette, replace)` | `place_block[_global]` (one position) and `place_blocks[_global]` (an iterator); `block: impl Into<BlockOrPalette>` (`&Block`, `&[Block]`, `&[Block; N]`, `&Vec<Block>`); `replace: Option<&[&str]>` |
+| `random.choice` for palettes | `set_palette_picker(FnMut(len) -> index)`; default uniform via `rand` |
+| `flushBuffer`, `awaitBufferFlushes(timeout)` | `flush_buffer()`, `await_buffer_flushes(Option<Duration>)` |
+| `loadWorldSlice(rect, heightmapTypes, cache)` | `load_world_slice(rect, types) -> WorldSlice` (`cache=False`), `cache_world_slice(rect, types) -> &WorldSlice` (`cache=True`) |
+| `updateWorldSlice` (`RuntimeError` if none cached) | `update_world_slice()` (`EditorError::NoWorldSliceCached`) |
+| `__del__` / `atexit` cleanup | `Drop`: flush, wait for flushes, join workers; errors are logged |
+| `ThreadPoolExecutor` | std threads over an `mpsc` channel with a pending-count `Condvar` |
+
+Tests: gdpc `tests/cases_editor.py` runs six scripted scenarios (direct, buffering, caching,
+world_slice, multithreading, drop) against a fake GDMC server with simple rules and records each
+operation's result and the full request/response transcript. The Rust tests replay the responses in
+order from mockito and compare results and requests byte-for-byte (`fixture_<scenario>`). Palette
+draws use an `n % len` picker on both sides. The pytest quirk tests map to the Rust tests with the
+same names, except the two aliasing tests (see below). A mutation check (buffered flushes using the
+live `do_block_updates`) fails `fixture_buffering` as expected.
+
+Deliberate differences:
+- gdpc's `getBlockGlobal` returns a shallow copy of a cached or buffered block, and `getBlock`
+  rotates its states in place. With a non-identity transform, every `getBlock` turns the stored
+  block further, which changes later lookups and what a buffered flush sends
+  (`test_get_block_rotates_{cached,buffered}_block_on_every_call`). gdrc clones, so stored blocks
+  never change (`test_get_block_leaves_{cached,buffered}_block_unchanged`). The fixtures avoid
+  that combination.
+- Multithreaded flushes capture the client, dimension and update flags when they are submitted;
+  gdpc reads them on the worker thread, which races with setters that flush without waiting.
+  Errors in worker flushes are logged; gdpc drops them silently.
+- An empty interface response to the single-block lookups is an `InterfaceError`; gdpc raises
+  `IndexError`.
+
+Preserved quirks:
+- Buffered flushes always send the `doBlockUpdates` the editor was created with (gdpc sets
+  `_bufferDoBlockUpdates` once), while `spawnDrops` is read live. Direct placements use the
+  current values.
+- The cache evicts the least recently *written* position: lookups use `dict.get`, which skips
+  `OrderedByLookupDict`'s move-to-end (`test_cache_lookups_do_not_refresh_recency`). A cache limit
+  of 0 means unlimited.
+- Lookups check the cache before the buffer.
+- Re-placing a buffered position moves it to the end of the buffer. The buffer flushes when it is
+  full *before* an insert.
+- `set_build_area` sends the box's exclusive end as `/setbuildarea`'s inclusive end, so a round
+  trip grows the area by one along each axis (`test_set_build_area_sends_exclusive_end`).
+- `place_blocks[_global]` turns buffering on through the setter. Restoring it to off flushes. After
+  an error or panic mid-way, buffering stays on.
+- Placing in a cached world slice's columns but outside its height: below, the decay index wraps
+  around numpy-style and marks the top layer; above, it panics (gdpc `IndexError`) after the block
+  was placed and cached (`test_placing_{above,below}_cached_world_slice_*`).
+- `run_command` logs only the first result's failure. Buffered commands log every failure.
+- A one-block palette still draws from the picker. The replace check runs before the palette
+  draw, and that runs before the "nothing" block check.
+- A non-multithreaded flush clears the block buffer only after a successful request, and the
+  command buffer only after its own request.
+- More than one worker logs gdpc's warning; 0 workers panics when multithreading starts
+  (gdpc `ValueError`).

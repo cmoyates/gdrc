@@ -3,6 +3,7 @@
 
 pub mod block;
 pub mod block_state_tools;
+pub mod editor;
 pub mod interface;
 pub mod lookup;
 pub mod minecraft_tools;
@@ -14,5 +15,6 @@ pub mod vector_tools;
 pub mod world_slice;
 
 pub use block::Block;
+pub use editor::Editor;
 pub use transform::Transform;
 pub use vector_tools::{Box, Rect};

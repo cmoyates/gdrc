@@ -551,7 +551,7 @@ impl WorldSlice {
 }
 
 /// numpy's handling of one index into an axis of length `len`.
-fn numpy_index(index: i32, len: usize) -> Option<usize> {
+pub(crate) fn numpy_index(index: i32, len: usize) -> Option<usize> {
     let len = i64::try_from(len).ok()?;
     let index = i64::from(index);
     let index = if index < 0 { index + len } else { index };

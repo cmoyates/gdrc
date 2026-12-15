@@ -1,8 +1,10 @@
-//! Replays gdpc editor scenarios (`tests/cases_editor.py` in the gdpc fork): scripts of
-//! operations that gdpc ran against a fake GDMC HTTP server. The recorded responses are replayed in
+//! Replays gdpc editor scenarios (`tests/cases_editor.py` in the gdpc fork).
+//!
+//! Scenarios are scripts of operations that gdpc ran against a fake GDMC HTTP server. The recorded responses are replayed in
 //! order from a mock server; the operation results and the requests must match gdpc's.
 
 use std::collections::VecDeque;
+use std::num::NonZeroUsize;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
@@ -17,21 +19,42 @@ use serde_json::{Value, json};
 
 use super::{bv3, int, iv2, iv3, j2, j3};
 
+/// Decodes a hex string.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
+#[must_use]
 pub fn hex_to_bytes(hex: &str) -> Vec<u8> {
     (0..hex.len())
         .step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex"))
+        .map(|i| u8::from_str_radix(hex.get(i..i.checked_add(2).unwrap()).unwrap(), 16).unwrap())
         .collect()
 }
 
+/// Sets `object[key] = value`.
+///
+/// # Panics
+///
+/// Panics if `object` is not a JSON object.
+pub fn insert(object: &mut Value, key: &str, value: Value) {
+    object
+        .as_object_mut()
+        .unwrap()
+        .insert(key.to_owned(), value);
+}
+
+/// Encodes bytes as lowercase hex.
+#[must_use]
 pub fn bytes_to_hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::new(), |mut hex, byte| {
-        write!(hex, "{byte:02x}").expect("write to string");
+        write!(hex, "{byte:02x}").unwrap();
         hex
     })
 }
 
+/// A fixture request or response body as bytes.
 pub fn body_of(spec: &Value) -> Vec<u8> {
     spec.get("bodyHex").and_then(Value::as_str).map_or_else(
         || {
@@ -71,6 +94,14 @@ fn next_response(queue: &mut VecDeque<QueuedResponse>, request: &Value) -> Vec<u
         .remove(position)
         .map(|entry| entry.body)
         .unwrap_or_default()
+}
+
+impl std::fmt::Debug for ReplayServer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ReplayServer")
+            .field("host", &self.host())
+            .finish_non_exhaustive()
+    }
 }
 
 impl ReplayServer {
@@ -117,11 +148,11 @@ impl ReplayServer {
                             },
                         });
                         match std::str::from_utf8(body) {
-                            Ok(text) => recorded["body"] = json!(text),
-                            Err(_) => recorded["bodyHex"] = json!(bytes_to_hex(body)),
+                            Ok(text) => insert(&mut recorded, "body", json!(text)),
+                            Err(_) => insert(&mut recorded, "bodyHex", json!(bytes_to_hex(body))),
                         }
-                        let response = next_response(&mut queue.lock().expect("lock"), &recorded);
-                        sink.lock().expect("lock").push(recorded);
+                        let response = next_response(&mut queue.lock().unwrap(), &recorded);
+                        sink.lock().unwrap().push(recorded);
                         response
                     })
                     .create()
@@ -136,7 +167,11 @@ impl ReplayServer {
 
     pub(crate) fn from_transcript(transcript: &[Value]) -> Self {
         for entry in transcript {
-            assert_eq!(entry["response"]["status"], 200, "replay serves only 200s");
+            assert_eq!(
+                entry.pointer("/response/status"),
+                Some(&json!(200)),
+                "replay serves only 200s"
+            );
         }
         Self::with_queue(
             transcript
@@ -158,7 +193,7 @@ impl ReplayServer {
     }
 
     pub(crate) fn requests(&self) -> Vec<Value> {
-        self.requests.lock().expect("lock").clone()
+        self.requests.lock().unwrap().clone()
     }
 
     /// Requests as `"METHOD path body"` lines.
@@ -169,8 +204,8 @@ impl ReplayServer {
                 let body = r.get("body").and_then(Value::as_str).unwrap_or_default();
                 format!(
                     "{} {} {body}",
-                    r["method"].as_str().expect("method"),
-                    r["path"].as_str().expect("path")
+                    r["method"].as_str().unwrap(),
+                    r["path"].as_str().unwrap()
                 )
                 .trim_end()
                 .to_owned()
@@ -179,6 +214,7 @@ impl ReplayServer {
     }
 }
 
+/// A fixture transform.
 pub fn transform_from(spec: &Value) -> Transform {
     Transform::new(
         spec.get("translation").map_or(IVec3::ZERO, iv3),
@@ -187,6 +223,8 @@ pub fn transform_from(spec: &Value) -> Transform {
     )
 }
 
+/// A transform as fixture JSON.
+#[must_use]
 pub fn transform_json(transform: &Transform) -> Value {
     let flip = transform.flip();
     json!({
@@ -196,6 +234,11 @@ pub fn transform_json(transform: &Transform) -> Value {
     })
 }
 
+/// A fixture block.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
 pub fn block_from(spec: &Value) -> Block {
     let states: BlockStates = spec
         .get("states")
@@ -205,8 +248,8 @@ pub fn block_from(spec: &Value) -> Block {
                 .iter()
                 .map(|pair| {
                     (
-                        pair[0].as_str().expect("key").to_owned(),
-                        pair[1].as_str().expect("value").to_owned(),
+                        pair[0].as_str().unwrap().to_owned(),
+                        pair[1].as_str().unwrap().to_owned(),
                     )
                 })
                 .collect()
@@ -222,15 +265,21 @@ pub fn block_from(spec: &Value) -> Block {
     }
 }
 
+/// A block as fixture JSON.
+#[must_use]
 pub fn block_json(block: &Block) -> Value {
     let states: Vec<Value> = block.states.iter().map(|(k, v)| json!([k, v])).collect();
     json!({"id": block.id, "states": states, "data": block.data})
 }
 
+/// A box as fixture JSON.
+#[must_use]
 pub fn box_json(build_area: &Box) -> Value {
     json!({"offset": j3(build_area.offset), "size": j3(build_area.size)})
 }
 
+/// A world slice summary as fixture JSON.
+#[must_use]
 pub fn slice_json(slice: &WorldSlice) -> Value {
     let names: Vec<&str> = slice.heightmaps().iter().map(|(n, _)| n.as_str()).collect();
     json!({
@@ -244,17 +293,37 @@ pub fn slice_json(slice: &WorldSlice) -> Value {
 fn positions(args: &Value) -> Vec<IVec3> {
     args["positions"]
         .as_array()
-        .expect("positions")
+        .unwrap()
         .iter()
         .map(iv3)
         .collect()
 }
 
+/// A fixture unsigned integer as `usize`.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
+#[must_use]
 pub fn usize_of(value: &Value) -> usize {
-    usize::try_from(value.as_u64().expect("unsigned")).expect("fits in usize")
+    usize::try_from(value.as_u64().unwrap()).unwrap()
+}
+
+/// A fixture's positive integer as a [`NonZeroUsize`].
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
+#[must_use]
+pub fn non_zero_usize_of(value: &Value) -> NonZeroUsize {
+    NonZeroUsize::new(usize_of(value)).unwrap()
 }
 
 /// Builds an editor like `cases_editor._Runner`: 0 retries, the `n % len` palette picker.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
 pub fn editor_for(settings: &Value, host: String) -> Editor {
     let flag = |key: &str| settings.get(key).and_then(Value::as_bool).unwrap_or(false);
     let defaults = EditorOptions::default();
@@ -273,15 +342,15 @@ pub fn editor_for(settings: &Value, host: String) -> Editor {
         multithreading: flag("multithreading"),
         multithreading_workers: settings
             .get("multithreadingWorkers")
-            .map_or(defaults.multithreading_workers, usize_of),
+            .map_or(defaults.multithreading_workers, non_zero_usize_of),
         retries: 0,
         host,
         ..defaults
     });
     let mut calls = 0_usize;
     editor.set_palette_picker(move |len| {
-        let index = calls % len;
-        calls += 1;
+        let index = calls.checked_rem(len).unwrap();
+        calls = calls.checked_add(1).unwrap();
         index
     });
     editor
@@ -292,12 +361,12 @@ pub fn editor_for(settings: &Value, host: String) -> Editor {
 pub type ModuleOp = dyn Fn(&mut Editor, &str, &Value) -> Result<Value, String>;
 
 /// A [`ModuleOp`] for scenarios with editor operations only.
-#[expect(
-    clippy::panic_in_result_fn,
-    reason = "unknown fixture ops are a test bug"
-)]
+///
+/// # Errors
+///
+/// Always: any op reaching it is unknown (a test bug, which the runner records as a failure).
 pub fn no_module_ops(_: &mut Editor, op: &str, _: &Value) -> Result<Value, String> {
-    panic!("unknown op {op}")
+    Err(format!("unknown op {op}"))
 }
 
 /// Runs one operation; `Err` holds the gdpc exception name, or `"panic"`.
@@ -326,38 +395,40 @@ const PANIC: &str = "panic";
 const PANICKING_ERRORS: [&str; 4] = ["IndexError", "ValueError", "KeyError", "TypeError"];
 
 /// The `replace` argument: one ID or a list.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
+#[must_use]
 pub fn replace_of(args: &Value) -> Option<Vec<&str>> {
     args.get("replace").map(|r| match r {
         Value::String(id) => vec![id.as_str()],
         other => other
             .as_array()
-            .expect("replace list")
+            .unwrap()
             .iter()
-            .map(|id| id.as_str().expect("id"))
+            .map(|id| id.as_str().unwrap())
             .collect(),
     })
 }
 
 /// A block or palette argument (`{"palette": [...]}`), owned so it can be borrowed as a
 /// [`BlockOrPalette`].
+#[derive(Debug)]
+#[non_exhaustive]
 pub enum BlockArg {
+    /// One block.
     Block(Block),
+    /// A palette.
     Palette(Vec<Block>),
 }
 
 impl BlockArg {
     pub(crate) fn from_spec(spec: &Value) -> Self {
-        match spec.get("palette") {
-            Some(palette) => Self::Palette(
-                palette
-                    .as_array()
-                    .expect("palette")
-                    .iter()
-                    .map(block_from)
-                    .collect(),
-            ),
-            None => Self::Block(block_from(spec)),
-        }
+        spec.get("palette").map_or_else(
+            || Self::Block(block_from(spec)),
+            |palette| Self::Palette(palette.as_array().unwrap().iter().map(block_from).collect()),
+        )
     }
 
     pub(crate) fn as_arg(&self) -> BlockOrPalette<'_> {
@@ -372,13 +443,9 @@ fn place(editor: &mut Editor, op: &str, args: &Value) -> Result<Value, EditorErr
     let replace = replace_of(args);
     let replace = replace.as_deref();
     let spec = &args["block"];
-    let palette: Option<Vec<Block>> = spec.get("palette").map(|p| {
-        p.as_array()
-            .expect("palette")
-            .iter()
-            .map(block_from)
-            .collect()
-    });
+    let palette: Option<Vec<Block>> = spec
+        .get("palette")
+        .map(|p| p.as_array().unwrap().iter().map(block_from).collect());
     let single = block_from(spec);
     let success = match (op, &palette) {
         ("placeBlock", None) => editor.place_block(iv3(&args["position"]), &single, replace),
@@ -391,44 +458,62 @@ fn place(editor: &mut Editor, op: &str, args: &Value) -> Result<Value, EditorErr
         ("placeBlockGlobal", Some(p)) => {
             editor.place_block_global(iv3(&args["position"]), p, replace)
         }
-        ("placeBlocksGlobal", None) => {
-            editor.place_blocks_global(positions(args), &single, replace)
-        }
-        ("placeBlocksGlobal", Some(p)) => editor.place_blocks_global(positions(args), p, replace),
-        _ => unreachable!("not a placement op: {op}"),
+        (_, None) => editor.place_blocks_global(positions(args), &single, replace),
+        (_, Some(p)) => editor.place_blocks_global(positions(args), p, replace),
     }?;
     Ok(json!(success))
 }
 
-#[expect(
-    clippy::panic_in_result_fn,
-    reason = "unknown fixture properties are a test bug"
-)]
+/// The fixture's `property` argument, asserted to be one of `known`.
+fn property<'a>(args: &'a Value, known: &[&str]) -> &'a str {
+    let property = args["property"].as_str().unwrap();
+    assert!(known.contains(&property), "unknown property {property}");
+    property
+}
+
 fn set_property(editor: &mut Editor, args: &Value) -> Result<(), EditorError> {
     let value = &args["value"];
-    match args["property"].as_str().expect("property") {
+    let known = [
+        "transform",
+        "dimension",
+        "doBlockUpdates",
+        "spawnDrops",
+        "bufferLimit",
+        "buffering",
+        "caching",
+        "cacheLimit",
+        "multithreading",
+    ];
+    match property(args, &known) {
         "transform" => editor.set_transform(transform_from(value)),
         "dimension" => editor.set_dimension(value.as_str())?,
-        "doBlockUpdates" => editor.set_do_block_updates(value.as_bool().expect("bool"))?,
-        "spawnDrops" => editor.set_spawn_drops(value.as_bool().expect("bool"))?,
+        "doBlockUpdates" => editor.set_do_block_updates(value.as_bool().unwrap())?,
+        "spawnDrops" => editor.set_spawn_drops(value.as_bool().unwrap())?,
         "bufferLimit" => editor.set_buffer_limit(usize_of(value))?,
-        "buffering" => editor.set_buffering(value.as_bool().expect("bool"))?,
-        "caching" => editor.set_caching(value.as_bool().expect("bool")),
+        "buffering" => editor.set_buffering(value.as_bool().unwrap())?,
+        "caching" => editor.set_caching(value.as_bool().unwrap()),
         "cacheLimit" => editor.set_cache_limit(usize_of(value)),
-        "multithreading" => editor.set_multithreading(value.as_bool().expect("bool")),
-        other => panic!("unknown property {other}"),
+        // "multithreading"
+        _ => editor.set_multithreading(value.as_bool().unwrap()),
     }
     Ok(())
 }
 
 fn get_property(editor: &Editor, args: &Value) -> Value {
-    match args["property"].as_str().expect("property") {
+    let known = [
+        "transform",
+        "bufferLimit",
+        "buffering",
+        "cacheLimit",
+        "multithreading",
+    ];
+    match property(args, &known) {
         "transform" => transform_json(editor.transform()),
         "bufferLimit" => json!(editor.buffer_limit()),
         "buffering" => json!(editor.buffering()),
         "cacheLimit" => json!(editor.cache_limit()),
-        "multithreading" => json!(editor.multithreading()),
-        other => panic!("unknown property {other}"),
+        // "multithreading"
+        _ => json!(editor.multithreading()),
     }
 }
 
@@ -458,6 +543,28 @@ const EDITOR_OPS: [&str; 22] = [
     "pushTransform",
 ];
 
+/// The `loadWorldSlice` operation.
+fn load_world_slice(editor: &mut Editor, args: &Value) -> Result<Value, EditorError> {
+    let rect = args
+        .get("rect")
+        .map(|r| Rect::new(iv2(&r["offset"]), iv2(&r["size"])));
+    let names: Option<Vec<&str>> = args.get("heightmapTypes").map(|types| {
+        types
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t.as_str().unwrap())
+            .collect()
+    });
+    Ok(
+        if args.get("cache").and_then(Value::as_bool).unwrap_or(false) {
+            slice_json(editor.cache_world_slice(rect, names.as_deref())?)
+        } else {
+            slice_json(&editor.load_world_slice(rect, names.as_deref())?)
+        },
+    )
+}
+
 /// Runs an editor operation, or returns `None` for other modules' operations.
 fn run_editor_op(
     editor: &mut Editor,
@@ -479,7 +586,7 @@ fn run_editor_op(
             "getBiome" => json!(editor.get_biome(position())?),
             "getBiomeGlobal" => json!(editor.get_biome_global(position())?),
             "runCommand" | "runCommandGlobal" => {
-                let command = args["command"].as_str().expect("command");
+                let command = args["command"].as_str().unwrap();
                 let position = args.get("position").map(iv3);
                 let sync = args
                     .get("syncWithBuffer")
@@ -517,24 +624,7 @@ fn run_editor_op(
                 Value::Null
             }
             "get" => get_property(editor, args),
-            "loadWorldSlice" => {
-                let rect = args
-                    .get("rect")
-                    .map(|r| Rect::new(iv2(&r["offset"]), iv2(&r["size"])));
-                let names: Option<Vec<&str>> = args.get("heightmapTypes").map(|types| {
-                    types
-                        .as_array()
-                        .expect("types")
-                        .iter()
-                        .map(|t| t.as_str().expect("type"))
-                        .collect()
-                });
-                if args.get("cache").and_then(Value::as_bool).unwrap_or(false) {
-                    slice_json(editor.cache_world_slice(rect, names.as_deref())?)
-                } else {
-                    slice_json(&editor.load_world_slice(rect, names.as_deref())?)
-                }
-            }
+            "loadWorldSlice" => load_world_slice(editor, args)?,
             "updateWorldSlice" => slice_json(editor.update_world_slice()?),
             "worldSliceDecay" => editor.world_slice_decay().map_or(Value::Null, |decay| {
                 let (x, y, z) = decay.dim();
@@ -545,46 +635,62 @@ fn run_editor_op(
                     .collect();
                 json!({"shape": [x, y, z], "set": set})
             }),
-            "pushTransform" => {
-                let ops = args["ops"].as_array().expect("ops");
+            // "pushTransform", the last of `EDITOR_OPS`.
+            _ => {
+                let ops = args["ops"].as_array().unwrap();
                 editor.push_transform(transform_from(&args["transform"]), |editor| {
                     Value::Array(
                         ops.iter()
                             .map(|o| record(editor, &o[0], &o[1], module_op))
                             .collect(),
                     )
-                })
+                })?
             }
-            other => unreachable!("{other} is not in EDITOR_OPS"),
         })
     })();
     Some(result.map_err(|error| match error {
         EditorError::NoWorldSliceCached => "RuntimeError".to_owned(),
+        // Errors that were panics before gdrc diverged from gdpc's exceptions.
+        EditorError::Transform(_)
+        | EditorError::InvalidRotationState(_)
+        | EditorError::Overflow(_)
+        | EditorError::EmptyPalette
+        | EditorError::PaletteIndexOutOfRange { .. }
+        | EditorError::DecayIndexOutOfBounds { .. } => PANIC.to_owned(),
         other => format!("{other:?}"),
     }))
 }
 
+/// Runs one operation and records it as fixture JSON.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
 pub fn record(editor: &mut Editor, op: &Value, args: &Value, module_op: &ModuleOp) -> Value {
-    match run_op(editor, op.as_str().expect("op"), args, module_op) {
+    match run_op(editor, op.as_str().unwrap(), args, module_op) {
         Ok(result) => json!({"op": op, "args": args, "result": result}),
         Err(error) => json!({"op": op, "args": args, "error": error}),
     }
 }
 
 /// Replays fixture scenario `name` and asserts gdrc's results and requests match gdpc's.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
 pub fn check_scenario(fixture: &Value, name: &str, module_op: &ModuleOp) {
-    let scenario = &fixture["scenarios"][name];
-    let transcript = scenario["transcript"].as_array().expect("transcript");
+    let scenario = fixture.get("scenarios").and_then(|s| s.get(name)).unwrap();
+    let transcript = scenario["transcript"].as_array().unwrap();
     let server = ReplayServer::from_transcript(transcript);
     let mut editor = Some(editor_for(&scenario["settings"], server.host()));
     let mut failures = Vec::new();
-    for expected in scenario["ops"].as_array().expect("ops") {
+    for expected in scenario["ops"].as_array().unwrap() {
         let actual = if expected["op"] == "delete" {
             editor = None;
             json!({"op": "delete", "args": {}, "result": null})
         } else {
             record(
-                editor.as_mut().expect("editor"),
+                editor.as_mut().unwrap(),
                 &expected["op"],
                 &expected["args"],
                 module_op,
@@ -594,11 +700,12 @@ pub fn check_scenario(fixture: &Value, name: &str, module_op: &ModuleOp) {
             failures.push(format!("expected {expected}\n     got {actual}"));
         }
     }
-    if let Some(mut editor) = editor.take() {
-        editor.flush_buffer().expect("final flush");
+    if let Some(mut editor) = editor {
+        editor.flush_buffer().unwrap();
         editor.await_buffer_flushes(None);
     }
     let actual_requests = server.requests();
+    drop(server);
     compare_requests(transcript, &actual_requests, &mut failures);
     for extra in actual_requests.iter().skip(transcript.len()) {
         failures.push(format!("unexpected request {extra}"));
@@ -629,42 +736,41 @@ fn compare_requests(transcript: &[Value], actual: &[Value], failures: &mut Vec<S
             .and_then(Value::as_bool)
             .unwrap_or(false)
     };
-    let mut index = 0;
-    while index < transcript.len() {
-        let run = if is_unordered(&transcript[index]) {
-            transcript[index..]
-                .iter()
-                .take_while(|entry| is_unordered(entry))
-                .count()
+    let mut index = 0_usize;
+    while let Some(rest) = transcript.get(index..).filter(|rest| !rest.is_empty()) {
+        let unordered = rest.first().is_some_and(is_unordered);
+        let run = if unordered {
+            rest.iter().take_while(|entry| is_unordered(entry)).count()
         } else {
             1
         };
-        let expected: Vec<&Value> = transcript[index..index + run]
+        let expected: Vec<&Value> = rest
             .iter()
+            .take(run)
             .map(|entry| &entry["request"])
             .collect();
         let got: Vec<&Value> = actual.iter().skip(index).take(run).collect();
-        let matches = if run == 1 && !is_unordered(&transcript[index]) {
-            got.first() == expected.first()
-        } else {
+        let matches = if unordered {
             sorted_requests(&got) == sorted_requests(&expected)
+        } else {
+            got.first() == expected.first()
         };
+        let end = index.checked_add(run).unwrap();
         if !matches {
             failures.push(format!(
-                "requests {index}..{}: expected {}\n     got {}",
-                index + run,
+                "requests {index}..{end}: expected {}\n     got {}",
                 Value::Array(expected.into_iter().cloned().collect()),
                 Value::Array(got.into_iter().cloned().collect()),
             ));
         }
-        index += run;
+        index = end;
     }
 }
 
 /// `request` as a string, with the blocks in its body sorted.
 fn normalized_request(request: &Value) -> String {
     let mut request = request.clone();
-    if let Some(body) = request.get("body").and_then(Value::as_str) {
+    let sorted_body = request.get("body").and_then(Value::as_str).map(|body| {
         let mut entries: Vec<&str> = body
             .trim_start_matches('[')
             .trim_end_matches(']')
@@ -672,7 +778,10 @@ fn normalized_request(request: &Value) -> String {
             .map(|entry| entry.trim_start_matches(r#"{"x":"#))
             .collect();
         entries.sort_unstable();
-        request["body"] = json!(entries.join("|"));
+        entries.join("|")
+    });
+    if let Some(body) = sorted_body {
+        insert(&mut request, "body", json!(body));
     }
     request.to_string()
 }

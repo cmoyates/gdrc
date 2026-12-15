@@ -1,6 +1,7 @@
 //! Shared helpers for golden-fixture tests. Fixtures are generated from gdpc by
 //! `tests/generate_fixtures.py` in the gdpc fork; see `tests/fixtures/SOURCE`.
 
+#![cfg(test)]
 #![allow(
     dead_code,
     reason = "each test crate uses a different subset of these helpers"
@@ -15,63 +16,107 @@ use serde_json::{Value, json};
 pub mod scenario;
 
 /// Loads `tests/fixtures/<module>.json`.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
+#[must_use]
 pub fn load_fixture(module: &str) -> Value {
     let path =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/fixtures/{module}.json"));
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).expect("fixture is valid JSON")
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| format!("{}: {e}", path.display()))
+        .unwrap();
+    serde_json::from_str(&text).unwrap()
 }
 
+/// A fixture integer as `i32`.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
+#[must_use]
 pub fn int(value: &Value) -> i32 {
-    i32::try_from(value.as_i64().expect("integer")).expect("fits in i32")
+    i32::try_from(value.as_i64().unwrap()).unwrap()
 }
 
+/// A fixture bool.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
+#[must_use]
 pub fn boolean(value: &Value) -> bool {
-    value.as_bool().expect("bool")
+    value.as_bool().unwrap()
 }
 
+/// A fixture `[x, y]` as [`IVec2`].
+#[must_use]
 pub fn iv2(value: &Value) -> IVec2 {
     IVec2::new(int(&value[0]), int(&value[1]))
 }
 
+/// A fixture `[x, y, z]` as [`IVec3`].
+#[must_use]
 pub fn iv3(value: &Value) -> IVec3 {
     IVec3::new(int(&value[0]), int(&value[1]), int(&value[2]))
 }
 
+/// A fixture `[x, y]` of bools as [`BVec2`].
+#[must_use]
 pub fn bv2(value: &Value) -> BVec2 {
     BVec2::new(boolean(&value[0]), boolean(&value[1]))
 }
 
+/// A fixture `[x, y, z]` of bools as [`BVec3`].
+#[must_use]
 pub fn bv3(value: &Value) -> BVec3 {
     BVec3::new(boolean(&value[0]), boolean(&value[1]), boolean(&value[2]))
 }
 
+/// A fixture list of `[x, y]`.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
 pub fn iv2_list(value: &Value) -> Vec<IVec2> {
-    value.as_array().expect("list").iter().map(iv2).collect()
+    value.as_array().unwrap().iter().map(iv2).collect()
 }
 
+/// A fixture list of `[x, y, z]`.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
 pub fn iv3_list(value: &Value) -> Vec<IVec3> {
-    value.as_array().expect("list").iter().map(iv3).collect()
+    value.as_array().unwrap().iter().map(iv3).collect()
 }
 
+/// [`IVec2`] as JSON `[x, y]`.
+#[must_use]
 pub fn j2(vec: IVec2) -> Value {
     json!([vec.x, vec.y])
 }
 
+/// [`IVec3`] as JSON `[x, y, z]`.
+#[must_use]
 pub fn j3(vec: IVec3) -> Value {
     json!([vec.x, vec.y, vec.z])
 }
 
+/// Points as a JSON list of `[x, y]`.
 pub fn j2_list(points: impl IntoIterator<Item = IVec2>) -> Value {
     Value::Array(points.into_iter().map(j2).collect())
 }
 
+/// Points as a JSON list of `[x, y, z]`.
 pub fn j3_list(points: impl IntoIterator<Item = IVec3>) -> Value {
     Value::Array(points.into_iter().map(j3).collect())
 }
 
 /// Compares JSON values, treating numbers as equal when their f64 values are equal (so `3`
 /// equals `3.0`).
+#[must_use]
 pub fn json_eq(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
@@ -115,10 +160,16 @@ fn sort_points(value: Value) -> Value {
 
 /// Replays every recorded case of `name` in `cases` through `run_case` and asserts identical
 /// results. Recorded errors must panic.
+///
+/// # Panics
+///
+/// Panics if the fixture value does not have the expected shape.
 pub fn check_cases(cases: &Value, name: &str, run_case: impl Fn(&str, &Value) -> Value) {
-    let records = cases[name]
-        .as_array()
-        .unwrap_or_else(|| panic!("no fixture cases for {name}"));
+    let records = cases
+        .get(name)
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("no fixture cases for {name}"))
+        .unwrap();
     let mut failures = Vec::new();
     for record in records {
         let args = &record["args"];

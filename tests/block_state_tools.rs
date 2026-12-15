@@ -1,0 +1,146 @@
+//! Port of gdpc `tests/test_block_state_tools.py`.
+
+mod common;
+
+use std::sync::LazyLock;
+
+use common::{bv3, check_cases, int, iv3, j3, load_fixture};
+use gdrc::block_state_tools as bst;
+use glam::{BVec3, IVec3};
+use serde_json::{Value, json};
+
+static FIXTURE: LazyLock<Value> = LazyLock::new(|| load_fixture("block_state_tools"));
+
+/// gdpc lookups raise `KeyError`/`ValueError`; the Rust lookups return `None`. Turn `None` back
+/// into a panic so the recorded errors line up.
+fn found<T>(value: Option<T>) -> T {
+    value.expect("lookup failed (gdpc raises KeyError/ValueError)")
+}
+
+fn run_case(name: &str, a: &Value) -> Value {
+    let s = |k: &str| a[k].as_str().expect("string").to_owned();
+    let flip = || bv3(&a["flip"]);
+    match name {
+        "facingToRotation" => json!(found(bst::facing_to_rotation(&s("facing")))),
+        "facingToVector" => j3(found(bst::facing_to_vector(&s("facing")))),
+        "invertFacing" => json!(found(bst::invert_facing(&s("facing")))),
+        "rotateFacing" => json!(bst::rotate_facing(&s("facing"), int(&a["rotation"]))),
+        "flipFacing" => json!(bst::flip_facing(&s("facing"), flip())),
+        "transformFacing" => {
+            json!(bst::transform_facing(
+                &s("facing"),
+                int(&a["rotation"]),
+                flip()
+            ))
+        }
+        "rotationToFacing" => json!(found(bst::rotation_to_facing(&s("rotation")))),
+        "rotationToVector" => j3(found(bst::rotation_to_vector(&s("rotation")))),
+        "rotateRotation" => {
+            json!(bst::rotate_rotation(
+                &s("blockStateRotation"),
+                int(&a["rotation"])
+            ))
+        }
+        "flipRotation" => json!(bst::flip_rotation(&s("rotation"), flip())),
+        "transformRotation" => json!(bst::transform_rotation(
+            &s("blockStateRotation"),
+            int(&a["rotation"]),
+            flip()
+        )),
+        "axisToVector" => j3(found(bst::axis_to_vector(&s("axis")))),
+        "rotateAxis" => json!(bst::rotate_axis(&s("axis"), int(&a["rotation"]))),
+        "transformAxis" => json!(bst::transform_axis(&s("axis"), int(&a["rotation"]))),
+        "vectorToAxis" => json!(found(bst::vector_to_axis(iv3(&a["vec"])))),
+        "vectorToFacing" => json!(found(bst::vector_to_facing(iv3(&a["vec"])))),
+        "invertHalf" => json!(bst::invert_half(&s("half"))),
+        "flipHalf" => json!(bst::flip_half(&s("half"), flip())),
+        "transformHalf" => json!(bst::transform_half(&s("half"), flip())),
+        _ => panic!("no Rust dispatch for fixture function {name}"),
+    }
+}
+
+macro_rules! fixture_tests {
+    ($($test:ident => $name:literal),* $(,)?) => {
+        const COVERED: &[&str] = &[$($name),*];
+        $(
+            #[test]
+            fn $test() {
+                check_cases(&FIXTURE["cases"], $name, run_case);
+            }
+        )*
+    };
+}
+
+fixture_tests! {
+    fixture_facing_to_rotation => "facingToRotation",
+    fixture_facing_to_vector => "facingToVector",
+    fixture_invert_facing => "invertFacing",
+    fixture_rotate_facing => "rotateFacing",
+    fixture_flip_facing => "flipFacing",
+    fixture_transform_facing => "transformFacing",
+    fixture_rotation_to_facing => "rotationToFacing",
+    fixture_rotation_to_vector => "rotationToVector",
+    fixture_rotate_rotation => "rotateRotation",
+    fixture_flip_rotation => "flipRotation",
+    fixture_transform_rotation => "transformRotation",
+    fixture_axis_to_vector => "axisToVector",
+    fixture_rotate_axis => "rotateAxis",
+    fixture_transform_axis => "transformAxis",
+    fixture_vector_to_axis => "vectorToAxis",
+    fixture_vector_to_facing => "vectorToFacing",
+    fixture_invert_half => "invertHalf",
+    fixture_flip_half => "flipHalf",
+    fixture_transform_half => "transformHalf",
+}
+
+#[test]
+fn test_fixtures_up_to_date() {
+    let recorded: Vec<&String> = FIXTURE["cases"]
+        .as_object()
+        .expect("cases")
+        .keys()
+        .collect();
+    let missing: Vec<_> = recorded
+        .iter()
+        .filter(|name| !COVERED.contains(&name.as_str()))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "fixture functions without a Rust test: {missing:?}"
+    );
+    let constants = &FIXTURE["constants"];
+    assert_eq!(constants["AXIS_VALUES"], json!(bst::AXIS_VALUES));
+    assert_eq!(constants["FACING_VALUES"], json!(bst::FACING_VALUES));
+    assert_eq!(constants["ROTATION_VALUES"], json!(bst::ROTATION_VALUES));
+}
+
+#[test]
+fn test_unknown_strings_pass_through_transforms() {
+    assert_eq!(bst::rotate_facing("sideways", 1), "sideways");
+    assert_eq!(bst::rotate_axis("w", 1), "w");
+    assert_eq!(bst::invert_half("lower"), "lower");
+}
+
+#[test]
+fn test_lookups_raise_on_unknown_strings() {
+    assert_eq!(bst::facing_to_vector("sideways"), None);
+    assert_eq!(bst::vector_to_facing(IVec3::new(1, 1, 0)), None);
+}
+
+#[test]
+fn test_rotation_state_parsing_is_lenient_like_int() {
+    assert_eq!(bst::rotate_rotation(" 7 ", 0), "7");
+    assert_eq!(bst::rotate_rotation("-1", 0), "15");
+    assert_eq!(bst::rotate_rotation("16", 1), "4");
+    assert!(std::panic::catch_unwind(|| bst::rotate_rotation("abc", 0)).is_err());
+}
+
+#[test]
+fn test_vector_to_facing_uses_signs_only() {
+    assert_eq!(bst::vector_to_facing(IVec3::new(0, -7, 0)), Some("down"));
+    assert_eq!(bst::vector_to_axis(IVec3::new(5, 0, 0)), Some("x"));
+    assert_eq!(
+        bst::flip_facing("up", BVec3::new(false, true, false)),
+        "down"
+    );
+}

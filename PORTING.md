@@ -107,7 +107,75 @@ Preserved quirks (pinned by fixtures):
 - `collides` counts touching rects/boxes as colliding.
 - `length`/`distance` are computed in `f32` (PyGLM `vec2`/`vec3`); `length2`/`distance2`
   truncate an `f32` result.
-- `with_retries`: see utils.
 
 Rust-side note: the BeautifulRust clippy setting `max-fn-params-bools = 0` is relaxed to clippy's
 default (3) because gdpc's API takes bool flags.
+
+## block_state_tools
+
+| gdpc | gdrc |
+|---|---|
+| `AXIS_VALUES`, `FACING_VALUES`, `ROTATION_VALUES` | same names (arrays of `&str`) |
+| `facingToRotation`, `rotationToFacing` | `facing_to_rotation`, `rotation_to_facing` → `Option<&str>` |
+| `vectorToAxis`, `axisToVector`, `vectorToFacing`, `facingToVector`, `rotationToVector` | snake_case, → `Option` |
+| `rotateAxis`, `transformAxis`, `rotateFacing`, `flipFacing`, `transformFacing`, `invertFacing` | snake_case (`invert_facing` → `Option`) |
+| `rotateRotation`, `flipRotation`, `transformRotation` | snake_case |
+| `invertHalf`, `flipHalf`, `transformHalf` | snake_case |
+
+Tests: `test_fixtures_up_to_date` → 19 `fixture_*` tests (3,214 cases) plus the constants check in
+`test_fixtures_up_to_date`; named tests map one-to-one.
+
+Deliberate differences:
+- Lookups that raise `KeyError`/`ValueError` in gdpc return `None`.
+- `flip: Vec3bLike | None = None` is a required `BVec3` (pass `BVec3::FALSE`).
+- "rotation" states are parsed with `str::trim` + `parse::<i64>`, which accepts what Python's
+  `int()` accepts in practice (sign, surrounding whitespace) but not underscores (`"1_0"`) or
+  non-ASCII digits. Unparsable values panic like gdpc's `ValueError`.
+
+Preserved quirks: unknown strings pass through all transform functions unchanged;
+`vector_to_facing` uses only the signs of the components.
+
+## nbt (replaces the Python `nbt` package) and nbt_tools
+
+| gdpc / `nbt` package | gdrc |
+|---|---|
+| `nbt.TAG_*` classes | `nbt::Tag` enum (`ByteArray` holds `u8`, like `bytearray`); `nbt::List`, `nbt::Compound` (ordered) |
+| `nbt.NBTFile(buffer=...)` / `write_file(buffer=...)` | `NbtFile::from_bytes` / `to_bytes` (uncompressed) |
+| `nbt.NBTFile(fileobj=...)` / `write_file(fileobj=...)` | `NbtFile::from_gzip_bytes` / `to_gzip_bytes` |
+| `nbtToSnbt(tag)` | `nbt_tools::nbt_to_snbt(&Tag)`, `nbt_file_to_snbt(&NbtFile)` |
+| `parseNbtFile(path)` | `nbt_tools::parse_nbt_file` (gzip) |
+| `saveNbtFile(path, NBTFile)` / `saveNbtFile(path, bytes)` | `save_nbt_file(path, &NbtFile)` (gzip) / `save_nbt_bytes(path, &[u8])` |
+
+Tests: `test_fixtures_up_to_date` parses NBT bytes written by the Python package and checks the
+root name and gdpc's SNBT; `test_serialization_matches_python_bytes` checks that writing
+reproduces those bytes exactly. The named SNBT quirk tests map one-to-one.
+
+Preserved quirks (gdpc's SNBT is not always valid Minecraft SNBT): strings use Python `repr`
+(quotes and `\xNN`/`\uNNNN` escapes); compound keys are never quoted; floats use Python's float
+`repr` (`1e+16`, `9.999999747378752e-06f`); byte arrays print unsigned values.
+
+Deliberate differences:
+- Python's `repr` escapes every non-printable Unicode character; gdrc escapes control
+  characters and whitespace other than the space. They differ only on rare format characters
+  (e.g. U+200B, U+FEFF), which gdrc prints raw.
+- A `TAG_Float` built in memory in Python keeps a full double until written; gdrc's `Tag::Float`
+  is always `f32`, matching gdpc after a binary round trip.
+- Negative list/array lengths read as 0; invalid UTF-8 strings are an error (as in the Python
+  package). Strings are standard UTF-8 like the Python package, not Java's modified UTF-8.
+
+## block
+
+| gdpc | gdrc |
+|---|---|
+| `Block(id, states, data)` | `Block { id: Option<String>, states: BlockStates, data: Option<String> }`; `Block::new(id)`; `Default` is stone |
+| `dict[str, str]` states | `BlockStates` (insertion-ordered, like a Python `dict`) |
+| `transform`, `transformed`, `stateString`, `__str__` | `transform`, `transformed`, `state_string`, `Display` |
+| `fromBlockStateTag` | `Block::from_block_state_tag` → `Option<Block>` (`None` without a string `Name`) |
+| `transformedBlockOrPalette` | `Block::transformed` for one block, `block::transformed_palette` for a palette |
+
+Tests: `test_fixtures_up_to_date` → 4 `fixture_*` tests (1,180 cases); named tests map
+one-to-one.
+
+Deliberate differences: `__repr__` (an `eval`-able Python string used for model dumps) is not
+ported; `Debug` serves that role. `from_block_state_tag` ignores non-string `Properties` values
+(Python would `str()` them; chunk data only has strings).

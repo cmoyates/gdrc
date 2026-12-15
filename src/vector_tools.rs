@@ -2715,9 +2715,12 @@ pub fn ellipsoid(
         ])
     };
     let shape = radii.try_add(IVec3::splat(2))?;
+    let square = |v: i32| f64::from(v) * f64::from(v);
+    if shape.cmpgt(IVec3::ZERO).all() {
+        return ellipsoid_positive(shape, radii, hollow, octants);
+    }
     let mut solid = Grid::new(shape.to_array().map(|s| usize::try_from(s).unwrap_or(0)))?;
     let mut points = Vec::new();
-    let square = |v: i32| f64::from(v) * f64::from(v);
     for local in loop_3d(IVec3::ZERO, shape) {
         let e_val = square(local.x) / square(radii.x)
             + square(local.y) / square(radii.y)
@@ -2740,6 +2743,78 @@ pub fn ellipsoid(
                     || !is_solid(local.try_add(Z_3D)?)?);
             if shell {
                 points.extend(octants(local)?);
+            }
+        }
+    }
+    Ok(points)
+}
+
+/// [`ellipsoid`]'s body when every component of `shape` is positive (every real diameter): the
+/// same points in the same order, with the per-axis terms of the ellipse equation precomputed and
+/// the solid grid indexed directly (every lookup is in bounds, so none of the general path's
+/// index errors can occur).
+fn ellipsoid_positive(
+    shape: IVec3,
+    radii: IVec3,
+    hollow: bool,
+    octants: impl Fn(IVec3) -> Result<[IVec3; 8], OverflowError>,
+) -> Result<Vec<IVec3>, VectorToolsError> {
+    let [size_x, size_y, size_z] = shape.to_array().map(|s| usize::try_from(s).unwrap_or(0));
+    // The general path's grid: its size overflows exactly when this does.
+    let volume = size_x.try_mul(size_y)?.try_mul(size_z)?;
+    // `local^2 / radius^2` per axis: the same divisions, summed in the same order.
+    let terms = |size: i32, radius: i32| -> Vec<f64> {
+        let radius_squared = f64::from(radius) * f64::from(radius);
+        (0..size)
+            .map(|v| f64::from(v) * f64::from(v) / radius_squared)
+            .collect()
+    };
+    let (terms_x, terms_y, terms_z) = (
+        terms(shape.x, radii.x),
+        terms(shape.y, radii.y),
+        terms(shape.z, radii.z),
+    );
+    let mut solid = Vec::with_capacity(if hollow { volume } else { 0 });
+    let mut points = Vec::new();
+    for (x, &term_x) in (0..).zip(&terms_x) {
+        for (y, &term_y) in (0..).zip(&terms_y) {
+            for (z, &term_z) in (0..).zip(&terms_z) {
+                let e_val = term_x + term_y + term_z;
+                let local = IVec3::new(x, y, z);
+                let in_line_with_center = local.cmpeq(IVec3::ZERO).bitmask().count_ones() >= 2;
+                let inside = e_val <= 1.0 && (!in_line_with_center || e_val < 1.0);
+                if hollow {
+                    solid.push(inside);
+                } else if inside {
+                    points.extend(octants(local)?);
+                }
+            }
+        }
+    }
+    if hollow {
+        let plane = size_y.try_mul(size_z)?;
+        for x in 0..shape.x.try_sub(1)? {
+            let plane_start = usize::try_from(x)?.try_mul(plane)?;
+            for y in 0..shape.y.try_sub(1)? {
+                let row_start = plane_start.try_add(usize::try_from(y)?.try_mul(size_z)?)?;
+                let row = |start: usize| solid.get(start..).unwrap_or_default();
+                let (here, next_x, next_y) = (
+                    row(row_start),
+                    row(row_start.try_add(plane)?),
+                    row(row_start.try_add(size_z)?),
+                );
+                let next_z = here.get(1..).unwrap_or_default();
+                for ((((z, &solid_here), &solid_x), &solid_y), &solid_z) in
+                    (0..shape.z.try_sub(1)?)
+                        .zip(here)
+                        .zip(next_x)
+                        .zip(next_y)
+                        .zip(next_z)
+                {
+                    if solid_here && (!solid_x || !solid_y || !solid_z) {
+                        points.extend(octants(IVec3::new(x, y, z))?);
+                    }
+                }
             }
         }
     }

@@ -466,3 +466,33 @@ Preserved quirks:
 - `center_build_area_on_player` floors the radius, so size 0 gives `~1 ... ~-1`
   (`test_center_build_area_floors_negative_radius`).
 - Item commands use `sync_with_buffer`, so with buffering they run after the next flush.
+
+## model
+
+| gdpc | gdrc |
+|---|---|
+| `Model(size, blocks=None)` | `Model::new(IVec3, Option<Vec<Option<Block>>>)` |
+| `size`, `blocks` (a list copy sharing the blocks) | `size()`, `blocks() -> &[Option<Block>]`, `blocks_mut() -> &mut [Option<Block>]` |
+| `getBlock`, `setBlock` | `get_block -> Option<&Block>`, `set_block(position, Option<Block>)` |
+| `build(editor, transformLike=None, substitutions=None, replace=None)` | `build(&mut Editor, impl Into<Transform>, &HashMap<Option<&str>, &str>, Option<&[&str]>) -> Result<(), InterfaceError>` |
+| `__repr__` (`eval`-able) | not ported, like `Block.__repr__`; `Debug` instead |
+
+Tests: gdpc `tests/cases_model.py` runs 13 model scripts (construction, lookups including wrapped
+and aliased positions, the size and length errors, and builds with transforms, substitutions and
+`replace`) through the editor scenario runner in three scenarios (identity, transformed,
+buffered + caching). The named quirk tests map one-to-one.
+
+Preserved quirks:
+- Positions are not bounds-checked per axis. Out-of-size positions alias other blocks, negative
+  flat indices count from the end, and only flat indices out of range panic (gdpc `IndexError`;
+  `test_positions_are_not_bounds_checked_per_axis`).
+- A negative size component gives an empty model, and any `blocks` for it panics (gdpc
+  `ValueError`; `test_negative_size_model_is_empty_and_rejects_blocks`).
+- Substitution keys include `None`, so nothing blocks can be substituted into real ones
+  (`test_substitutions_can_fill_nothing_blocks`).
+- Each block is placed separately (a request per block without buffering).
+
+Related upstream bug (editor): `pushTransform` applies `@=` to the live transform object and then
+restores a deep copy, so a reference to `editor.transform` taken before the `with` block ends up
+changed (`test_push_transform_mutates_the_previous_transform_object` in gdpc). gdrc's
+`transform()` returns a reference, so this cannot happen.

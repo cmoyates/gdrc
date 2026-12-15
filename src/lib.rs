@@ -9,6 +9,7 @@ pub mod geometry;
 pub mod interface;
 pub mod lookup;
 pub mod minecraft_tools;
+pub mod model;
 pub mod nbt;
 pub mod nbt_tools;
 pub mod transform;

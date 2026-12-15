@@ -1,0 +1,2946 @@
+{
+ "scenarios": {
+  "buffered": {
+   "ops": [
+    {
+     "args": {
+      "actions": [
+       [
+        "size"
+       ],
+       [
+        "blocks"
+       ],
+       [
+        "get",
+        [
+         1,
+         0,
+         1
+        ]
+       ],
+       [
+        "build",
+        {}
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      [
+       2,
+       1,
+       2
+      ],
+      [
+       null,
+       null,
+       null,
+       null
+      ],
+      null,
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "get",
+        [
+         0,
+         0,
+         0
+        ]
+       ],
+       [
+        "get",
+        [
+         1,
+         0,
+         1
+        ]
+       ],
+       [
+        "get",
+        [
+         2,
+         0,
+         1
+        ]
+       ],
+       [
+        "get",
+        [
+         0,
+         0,
+         -1
+        ]
+       ],
+       [
+        "get",
+        [
+         0,
+         0,
+         2
+        ]
+       ],
+       [
+        "get",
+        [
+         -1,
+         0,
+         0
+        ]
+       ],
+       [
+        "set",
+        [
+         0,
+         0,
+         1
+        ],
+        {
+         "id": "minecraft:dirt"
+        }
+       ],
+       [
+        "set",
+        [
+         0,
+         0,
+         -1
+        ],
+        {
+         "id": "minecraft:stone"
+        }
+       ],
+       [
+        "blocks"
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      {
+       "data": null,
+       "id": "minecraft:stone",
+       "states": []
+      },
+      {
+       "data": null,
+       "id": null,
+       "states": []
+      },
+      {
+       "data": null,
+       "id": "minecraft:dirt",
+       "states": []
+      },
+      {
+       "data": null,
+       "id": "minecraft:dirt",
+       "states": []
+      },
+      {
+       "data": null,
+       "id": "minecraft:oak_stairs",
+       "states": [
+        [
+         "facing",
+         "north"
+        ],
+        [
+         "half",
+         "bottom"
+        ]
+       ]
+      },
+      {
+       "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+       "id": "minecraft:chest",
+       "states": [
+        [
+         "facing",
+         "east"
+        ]
+       ]
+      },
+      null,
+      null,
+      [
+       {
+        "data": null,
+        "id": "minecraft:stone",
+        "states": []
+       },
+       {
+        "data": null,
+        "id": "minecraft:dirt",
+        "states": []
+       },
+       {
+        "data": null,
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "data": null,
+        "id": null,
+        "states": []
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "data": null,
+        "id": "minecraft:stone",
+        "states": []
+       }
+      ]
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "get",
+        [
+         2,
+         0,
+         0
+        ]
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       1
+      ]
+     },
+     "error": "IndexError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "get",
+        [
+         -3,
+         0,
+         0
+        ]
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       1
+      ]
+     },
+     "error": "IndexError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "set",
+        [
+         0,
+         0,
+         2
+        ],
+        {
+         "id": "minecraft:stone"
+        }
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       1
+      ]
+     },
+     "error": "IndexError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       2,
+       2,
+       2
+      ]
+     },
+     "error": "ValueError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "size"
+       ],
+       [
+        "blocks"
+       ]
+      ],
+      "size": [
+       -1,
+       2,
+       1
+      ]
+     },
+     "op": "model",
+     "result": [
+      [
+       -1,
+       2,
+       1
+      ],
+      []
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "blocks"
+       ]
+      ],
+      "blocks": [],
+      "size": [
+       -1,
+       2,
+       1
+      ]
+     },
+     "error": "ValueError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {}
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "transform": {
+          "rotation": 2,
+          "translation": [
+           5,
+           0,
+           5
+          ]
+         }
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "substitutions": [
+          [
+           "minecraft:stone",
+           "minecraft:gold_block"
+          ],
+          [
+           null,
+           "minecraft:glass"
+          ],
+          [
+           "minecraft:oak_stairs",
+           "minecraft:spruce_stairs"
+          ]
+         ]
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "replace": [
+          "minecraft:air",
+          "minecraft:oak_log"
+         ]
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "replace": "minecraft:stone",
+         "transform": {
+          "flip": [
+           true,
+           false,
+           false
+          ]
+         }
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       }
+      ],
+      "size": [
+       1,
+       2,
+       1
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    }
+   ],
+   "settings": {
+    "buffering": true,
+    "caching": true
+   },
+   "transcript": [
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:stone\"},{\"x\":1,\"y\":0,\"z\":0,\"id\":\"minecraft:oak_stairs\",\"state\":{\"facing\":\"north\",\"half\":\"bottom\"}},{\"x\":2,\"y\":0,\"z\":0,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"east\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'},{\"x\":2,\"y\":0,\"z\":1,\"id\":\"minecraft:dirt\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}, {\"status\": 1}, {\"status\": 1}, {\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":5,\"y\":0,\"z\":5,\"id\":\"minecraft:stone\"},{\"x\":4,\"y\":0,\"z\":5,\"id\":\"minecraft:oak_stairs\",\"state\":{\"facing\":\"south\",\"half\":\"bottom\"}},{\"x\":3,\"y\":0,\"z\":5,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"west\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'},{\"x\":3,\"y\":0,\"z\":4,\"id\":\"minecraft:dirt\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}, {\"status\": 1}, {\"status\": 1}, {\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:gold_block\"},{\"x\":1,\"y\":0,\"z\":0,\"id\":\"minecraft:spruce_stairs\",\"state\":{\"facing\":\"north\",\"half\":\"bottom\"}},{\"x\":1,\"y\":0,\"z\":1,\"id\":\"minecraft:glass\"},{\"x\":2,\"y\":0,\"z\":0,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"east\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'},{\"x\":2,\"y\":0,\"z\":1,\"id\":\"minecraft:dirt\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}, {\"status\": 1}, {\"status\": 1}, {\"status\": 1}, {\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":1,\"z\":0,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"west\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    }
+   ]
+  },
+  "identity": {
+   "ops": [
+    {
+     "args": {
+      "actions": [
+       [
+        "size"
+       ],
+       [
+        "blocks"
+       ],
+       [
+        "get",
+        [
+         1,
+         0,
+         1
+        ]
+       ],
+       [
+        "build",
+        {}
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      [
+       2,
+       1,
+       2
+      ],
+      [
+       null,
+       null,
+       null,
+       null
+      ],
+      null,
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "get",
+        [
+         0,
+         0,
+         0
+        ]
+       ],
+       [
+        "get",
+        [
+         1,
+         0,
+         1
+        ]
+       ],
+       [
+        "get",
+        [
+         2,
+         0,
+         1
+        ]
+       ],
+       [
+        "get",
+        [
+         0,
+         0,
+         -1
+        ]
+       ],
+       [
+        "get",
+        [
+         0,
+         0,
+         2
+        ]
+       ],
+       [
+        "get",
+        [
+         -1,
+         0,
+         0
+        ]
+       ],
+       [
+        "set",
+        [
+         0,
+         0,
+         1
+        ],
+        {
+         "id": "minecraft:dirt"
+        }
+       ],
+       [
+        "set",
+        [
+         0,
+         0,
+         -1
+        ],
+        {
+         "id": "minecraft:stone"
+        }
+       ],
+       [
+        "blocks"
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      {
+       "data": null,
+       "id": "minecraft:stone",
+       "states": []
+      },
+      {
+       "data": null,
+       "id": null,
+       "states": []
+      },
+      {
+       "data": null,
+       "id": "minecraft:dirt",
+       "states": []
+      },
+      {
+       "data": null,
+       "id": "minecraft:dirt",
+       "states": []
+      },
+      {
+       "data": null,
+       "id": "minecraft:oak_stairs",
+       "states": [
+        [
+         "facing",
+         "north"
+        ],
+        [
+         "half",
+         "bottom"
+        ]
+       ]
+      },
+      {
+       "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+       "id": "minecraft:chest",
+       "states": [
+        [
+         "facing",
+         "east"
+        ]
+       ]
+      },
+      null,
+      null,
+      [
+       {
+        "data": null,
+        "id": "minecraft:stone",
+        "states": []
+       },
+       {
+        "data": null,
+        "id": "minecraft:dirt",
+        "states": []
+       },
+       {
+        "data": null,
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "data": null,
+        "id": null,
+        "states": []
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "data": null,
+        "id": "minecraft:stone",
+        "states": []
+       }
+      ]
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "get",
+        [
+         2,
+         0,
+         0
+        ]
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       1
+      ]
+     },
+     "error": "IndexError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "get",
+        [
+         -3,
+         0,
+         0
+        ]
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       1
+      ]
+     },
+     "error": "IndexError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "set",
+        [
+         0,
+         0,
+         2
+        ],
+        {
+         "id": "minecraft:stone"
+        }
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       1
+      ]
+     },
+     "error": "IndexError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       2,
+       2,
+       2
+      ]
+     },
+     "error": "ValueError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "size"
+       ],
+       [
+        "blocks"
+       ]
+      ],
+      "size": [
+       -1,
+       2,
+       1
+      ]
+     },
+     "op": "model",
+     "result": [
+      [
+       -1,
+       2,
+       1
+      ],
+      []
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "blocks"
+       ]
+      ],
+      "blocks": [],
+      "size": [
+       -1,
+       2,
+       1
+      ]
+     },
+     "error": "ValueError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {}
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "transform": {
+          "rotation": 2,
+          "translation": [
+           5,
+           0,
+           5
+          ]
+         }
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "substitutions": [
+          [
+           "minecraft:stone",
+           "minecraft:gold_block"
+          ],
+          [
+           null,
+           "minecraft:glass"
+          ],
+          [
+           "minecraft:oak_stairs",
+           "minecraft:spruce_stairs"
+          ]
+         ]
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "replace": [
+          "minecraft:air",
+          "minecraft:oak_log"
+         ]
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "replace": "minecraft:stone",
+         "transform": {
+          "flip": [
+           true,
+           false,
+           false
+          ]
+         }
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       }
+      ],
+      "size": [
+       1,
+       2,
+       1
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    }
+   ],
+   "settings": {},
+   "transcript": [
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:stone\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":1,\"y\":0,\"z\":0,\"id\":\"minecraft:oak_stairs\",\"state\":{\"facing\":\"north\",\"half\":\"bottom\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":2,\"y\":0,\"z\":0,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"east\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":2,\"y\":0,\"z\":1,\"id\":\"minecraft:dirt\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":5,\"y\":0,\"z\":5,\"id\":\"minecraft:stone\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":4,\"y\":0,\"z\":5,\"id\":\"minecraft:oak_stairs\",\"state\":{\"facing\":\"south\",\"half\":\"bottom\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":3,\"y\":0,\"z\":5,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"west\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":3,\"y\":0,\"z\":4,\"id\":\"minecraft:dirt\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:gold_block\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":1,\"y\":0,\"z\":0,\"id\":\"minecraft:spruce_stairs\",\"state\":{\"facing\":\"north\",\"half\":\"bottom\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":1,\"y\":0,\"z\":1,\"id\":\"minecraft:glass\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":2,\"y\":0,\"z\":0,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"east\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":2,\"y\":0,\"z\":1,\"id\":\"minecraft:dirt\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 0, \"z\": 0, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":2,\"y\":0,\"z\":0,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"east\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 0, \"z\": 1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:oak_stairs\",\"state\":{\"facing\":\"north\",\"half\":\"bottom\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":1,\"z\":0,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"west\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    }
+   ]
+  },
+  "transformed": {
+   "ops": [
+    {
+     "args": {
+      "actions": [
+       [
+        "size"
+       ],
+       [
+        "blocks"
+       ],
+       [
+        "get",
+        [
+         1,
+         0,
+         1
+        ]
+       ],
+       [
+        "build",
+        {}
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      [
+       2,
+       1,
+       2
+      ],
+      [
+       null,
+       null,
+       null,
+       null
+      ],
+      null,
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "get",
+        [
+         0,
+         0,
+         0
+        ]
+       ],
+       [
+        "get",
+        [
+         1,
+         0,
+         1
+        ]
+       ],
+       [
+        "get",
+        [
+         2,
+         0,
+         1
+        ]
+       ],
+       [
+        "get",
+        [
+         0,
+         0,
+         -1
+        ]
+       ],
+       [
+        "get",
+        [
+         0,
+         0,
+         2
+        ]
+       ],
+       [
+        "get",
+        [
+         -1,
+         0,
+         0
+        ]
+       ],
+       [
+        "set",
+        [
+         0,
+         0,
+         1
+        ],
+        {
+         "id": "minecraft:dirt"
+        }
+       ],
+       [
+        "set",
+        [
+         0,
+         0,
+         -1
+        ],
+        {
+         "id": "minecraft:stone"
+        }
+       ],
+       [
+        "blocks"
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      {
+       "data": null,
+       "id": "minecraft:stone",
+       "states": []
+      },
+      {
+       "data": null,
+       "id": null,
+       "states": []
+      },
+      {
+       "data": null,
+       "id": "minecraft:dirt",
+       "states": []
+      },
+      {
+       "data": null,
+       "id": "minecraft:dirt",
+       "states": []
+      },
+      {
+       "data": null,
+       "id": "minecraft:oak_stairs",
+       "states": [
+        [
+         "facing",
+         "north"
+        ],
+        [
+         "half",
+         "bottom"
+        ]
+       ]
+      },
+      {
+       "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+       "id": "minecraft:chest",
+       "states": [
+        [
+         "facing",
+         "east"
+        ]
+       ]
+      },
+      null,
+      null,
+      [
+       {
+        "data": null,
+        "id": "minecraft:stone",
+        "states": []
+       },
+       {
+        "data": null,
+        "id": "minecraft:dirt",
+        "states": []
+       },
+       {
+        "data": null,
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "data": null,
+        "id": null,
+        "states": []
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "data": null,
+        "id": "minecraft:stone",
+        "states": []
+       }
+      ]
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "get",
+        [
+         2,
+         0,
+         0
+        ]
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       1
+      ]
+     },
+     "error": "IndexError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "get",
+        [
+         -3,
+         0,
+         0
+        ]
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       1
+      ]
+     },
+     "error": "IndexError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "set",
+        [
+         0,
+         0,
+         2
+        ],
+        {
+         "id": "minecraft:stone"
+        }
+       ]
+      ],
+      "size": [
+       2,
+       1,
+       1
+      ]
+     },
+     "error": "IndexError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       2,
+       2,
+       2
+      ]
+     },
+     "error": "ValueError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "size"
+       ],
+       [
+        "blocks"
+       ]
+      ],
+      "size": [
+       -1,
+       2,
+       1
+      ]
+     },
+     "op": "model",
+     "result": [
+      [
+       -1,
+       2,
+       1
+      ],
+      []
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "blocks"
+       ]
+      ],
+      "blocks": [],
+      "size": [
+       -1,
+       2,
+       1
+      ]
+     },
+     "error": "ValueError",
+     "op": "model"
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {}
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "transform": {
+          "rotation": 2,
+          "translation": [
+           5,
+           0,
+           5
+          ]
+         }
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "substitutions": [
+          [
+           "minecraft:stone",
+           "minecraft:gold_block"
+          ],
+          [
+           null,
+           "minecraft:glass"
+          ],
+          [
+           "minecraft:oak_stairs",
+           "minecraft:spruce_stairs"
+          ]
+         ]
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "replace": [
+          "minecraft:air",
+          "minecraft:oak_log"
+         ]
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:stone"
+       },
+       null,
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "id": null
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       },
+       {
+        "id": "minecraft:dirt"
+       }
+      ],
+      "size": [
+       3,
+       1,
+       2
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    },
+    {
+     "args": {
+      "actions": [
+       [
+        "build",
+        {
+         "replace": "minecraft:stone",
+         "transform": {
+          "flip": [
+           true,
+           false,
+           false
+          ]
+         }
+        }
+       ]
+      ],
+      "blocks": [
+       {
+        "id": "minecraft:oak_stairs",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "half",
+          "bottom"
+         ]
+        ]
+       },
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "east"
+         ]
+        ]
+       }
+      ],
+      "size": [
+       1,
+       2,
+       1
+      ]
+     },
+     "op": "model",
+     "result": [
+      null
+     ]
+    }
+   ],
+   "settings": {
+    "transform": {
+     "flip": [
+      false,
+      false,
+      true
+     ],
+     "rotation": 1,
+     "translation": [
+      10,
+      0,
+      -5
+     ]
+    }
+   },
+   "transcript": [
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-5,\"id\":\"minecraft:stone\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-4,\"id\":\"minecraft:oak_stairs\",\"state\":{\"facing\":\"west\",\"half\":\"bottom\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-3,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"south\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":11,\"y\":0,\"z\":-3,\"id\":\"minecraft:dirt\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":15,\"y\":0,\"z\":0,\"id\":\"minecraft:stone\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":15,\"y\":0,\"z\":-1,\"id\":\"minecraft:oak_stairs\",\"state\":{\"facing\":\"east\",\"half\":\"bottom\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":15,\"y\":0,\"z\":-2,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"north\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":14,\"y\":0,\"z\":-2,\"id\":\"minecraft:dirt\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-5,\"id\":\"minecraft:gold_block\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-4,\"id\":\"minecraft:spruce_stairs\",\"state\":{\"facing\":\"west\",\"half\":\"bottom\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":11,\"y\":0,\"z\":-4,\"id\":\"minecraft:glass\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-3,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"south\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":11,\"y\":0,\"z\":-3,\"id\":\"minecraft:dirt\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -5, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -4, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=11&y=0&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 11, \"y\": 0, \"z\": -4, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-3&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -3, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-3,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"south\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=11&y=0&z=-3&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 11, \"y\": 0, \"z\": -3, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -5, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-5,\"id\":\"minecraft:oak_stairs\",\"state\":{\"facing\":\"west\",\"half\":\"bottom\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=1&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 1, \"z\": -5, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":1,\"z\":-5,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"north\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    }
+   ]
+  }
+ }
+}

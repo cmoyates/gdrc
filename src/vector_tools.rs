@@ -2294,24 +2294,28 @@ pub fn filled_3d(
     .collect())
 }
 
-/// gdpc's `_lineArray`: points on the line from `begin` to `end`, optionally thickened.
+/// Appends the points of gdpc's unthickened `_lineArray` from `begin` to `end` to `points`
+/// (nothing if `begin == end`).
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     clippy::as_conversions,
     reason = "mirrors numpy's float interpolation and rint"
 )]
-fn line_points<const N: usize>(
+fn push_line_points<const N: usize>(
     begin: [i32; N],
     end: [i32; N],
-    width: i32,
-) -> Result<Vec<[i32; N]>, VectorToolsError> {
+    points: &mut Vec<[i32; N]>,
+) -> Result<(), VectorToolsError> {
     let delta = local_coords(end, begin);
     let max_delta = delta.iter().map(|d| d.saturating_abs()).max().unwrap_or(0);
     if max_delta == 0 {
-        return Ok(Vec::new());
+        return Ok(());
     }
-    let mut points = Vec::new();
+    // Exact when `max_delta^2` fits: then no `d * step` below overflows, so every point is pushed.
+    if max_delta.checked_mul(max_delta).is_some() {
+        points.reserve(usize::try_from(max_delta)?.saturating_add(1));
+    }
     for step in 0..=max_delta {
         let mut point = [0; N];
         for ((p, &d), &b) in point.iter_mut().zip(&delta).zip(&begin) {
@@ -2320,9 +2324,22 @@ fn line_points<const N: usize>(
         }
         points.push(point);
     }
-    if width <= 1 {
+    Ok(())
+}
+
+/// gdpc's `_lineArray`: points on the line from `begin` to `end`, optionally thickened.
+fn line_points<const N: usize>(
+    begin: [i32; N],
+    end: [i32; N],
+    width: i32,
+) -> Result<Vec<[i32; N]>, VectorToolsError> {
+    let mut points = Vec::new();
+    push_line_points(begin, end, &mut points)?;
+    if points.is_empty() || width <= 1 {
         return Ok(points);
     }
+    // `points` holds `max_delta + 1` points.
+    let max_delta = i64::try_from(points.len())?.try_sub(1)?;
     let mut min_point = [0_i32; N];
     for ((m, &b), &e) in min_point.iter_mut().zip(&begin).zip(&end) {
         *m = b.min(e);
@@ -2390,9 +2407,9 @@ fn segments<T: Copy>(points: &[T], closed: bool) -> impl Iterator<Item = (T, T)>
 pub fn line_sequence_2d(points: &[IVec2], closed: bool) -> Result<Vec<IVec2>, VectorToolsError> {
     let mut out = Vec::new();
     for (a, b) in segments(points, closed) {
-        out.extend(line_2d(a, b, 1)?);
+        push_line_points(a.to_array(), b.to_array(), &mut out)?;
     }
-    Ok(out)
+    Ok(out.into_iter().map(IVec2::from_array).collect())
 }
 
 /// Returns all points on the lines that connect `points` (and the last to the first if `closed`).
@@ -2403,9 +2420,9 @@ pub fn line_sequence_2d(points: &[IVec2], closed: bool) -> Result<Vec<IVec2>, Ve
 pub fn line_sequence_3d(points: &[IVec3], closed: bool) -> Result<Vec<IVec3>, VectorToolsError> {
     let mut out = Vec::new();
     for (a, b) in segments(points, closed) {
-        out.extend(line_3d(a, b, 1)?);
+        push_line_points(a.to_array(), b.to_array(), &mut out)?;
     }
-    Ok(out)
+    Ok(out.into_iter().map(IVec3::from_array).collect())
 }
 
 /// `center + (x, y)`.

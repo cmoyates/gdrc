@@ -248,7 +248,7 @@ Deliberate differences:
 | gdpc | gdrc |
 |---|---|
 | `Block(id, states, data)` | `Block { id: Option<SharedStr>, states: BlockStates, data: Option<SharedStr> }` (`SharedStr = Arc<str>`: clones share the strings, so copying a block allocates nothing); `Block::new(id)`; `Default` is stone |
-| `dict[str, str]` states | `BlockStates` (insertion-ordered, like a Python `dict`; copy-on-write between clones; `insert` takes `impl Into<Arc<str>>`, `remove` returns `Arc<str>`) |
+| `dict[str, str]` states | `BlockStates` (insertion-ordered, like a Python `dict`; equality and hashing ignore order, like `dict` equality (`test_block_equality_ignores_state_order`); copy-on-write between clones; `insert` takes `impl Into<Arc<str>>`, `remove` returns `Arc<str>`) |
 | `transform`, `transformed`, `stateString`, `__str__` | `transform`, `transformed`, `state_string`, `Display` |
 | `fromBlockStateTag` | `Block::from_block_state_tag` → `Option<Block>` (`None` without a string `Name`) |
 | `transformedBlockOrPalette` | `Block::transformed` for one block, `block::transformed_palette` for a palette |

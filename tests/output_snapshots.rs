@@ -23,7 +23,7 @@ use std::path::PathBuf;
 use common::scenario::ReplayServer;
 use gdrc::block::{Block, BlockStates};
 use gdrc::block_state_tools::{transform_axis, transform_facing, transform_rotation};
-use gdrc::editor::{BlockOrPalette, Editor, EditorOptions, Palette};
+use gdrc::editor::{BlockOrPalette, Editor, EditorOptions, FlushMethod, Palette};
 use gdrc::geometry::{
     place_checkered_box, place_cuboid, place_cuboid_hollow, place_cylinder, place_line,
     place_sphere, place_striped_box,
@@ -418,6 +418,8 @@ fn world(s: &mut Snapshots) {
 fn editor(s: &mut Snapshots) {
     let server = ReplayServer::new(vec![b"[]".to_vec(); 64]);
     let mut editor = Editor::new(EditorOptions {
+        // The oracle records gdpc-compatible request bodies.
+        flush_method: FlushMethod::Blocks,
         buffering: true,
         caching: true,
         host: server.host(),

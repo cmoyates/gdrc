@@ -18,7 +18,7 @@ use std::hint::black_box;
 
 use divan::Bencher;
 use gdrc::block::{Block, BlockStates};
-use gdrc::editor::{BlockOrPalette, Editor, EditorOptions, Palette};
+use gdrc::editor::{BlockOrPalette, Editor, EditorOptions, FlushMethod, Palette};
 use gdrc::geometry::{place_cuboid, place_cuboid_hollow, place_cylinder, place_line, place_sphere};
 use gdrc::transform::Transform;
 use gdrc::vector_tools::{Axis, Rect, Rotation, loop_3d};
@@ -37,6 +37,8 @@ static SERVER: LazyLock<stub_server::StubServer> =
 /// them), and a rotated, flipped local transform.
 fn editor() -> Editor {
     let mut editor = Editor::new(EditorOptions {
+        // Times the PUT /blocks path (comparable across versions).
+        flush_method: FlushMethod::Blocks,
         buffering: true,
         caching: true,
         host: SERVER.host().to_owned(),

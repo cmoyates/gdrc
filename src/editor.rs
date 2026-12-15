@@ -432,7 +432,6 @@ impl Drop for FlushPool {
 pub enum FlushMethod {
     /// One `PUT /blocks` request listing every block, like gdpc. Buffered blocks always get
     /// block updates (gdpc quirk), and the server reports a result per block.
-    #[default]
     Blocks,
     /// One `POST /structure` request with the buffer as a structure file (palette plus block
     /// list). Honors [`Editor::do_block_updates`]. Blocks with block entity data
@@ -445,7 +444,10 @@ pub enum FlushMethod {
     /// works in loaded chunks: boxes whose command fails are then placed as with `Structure`.
     Fill,
     /// [`Fill`](Self::Fill) for boxes of equal blocks of at least 64 blocks, and
-    /// [`Structure`](Self::Structure) for the rest.
+    /// [`Structure`](Self::Structure) for the rest. The default (gdrc divergence: gdpc always
+    /// flushes as [`Blocks`](Self::Blocks)). On a server whose interface does not report its
+    /// data version, the editor flushes as `Blocks` instead.
+    #[default]
     Auto,
 }
 
@@ -608,7 +610,7 @@ impl Default for EditorOptions {
             retries: 4,
             timeout: None,
             host: DEFAULT_HOST.to_owned(),
-            flush_method: FlushMethod::Blocks,
+            flush_method: FlushMethod::Auto,
         }
     }
 }
@@ -646,8 +648,8 @@ pub struct Editor {
     world_slice: Option<CachedWorldSlice>,
     palette_picker: PalettePicker,
     flush_method: FlushMethod,
-    /// The server's data version, fetched on the first structure flush.
-    data_version: Option<i32>,
+    /// The server's data version, fetched on the first bulk flush.
+    data_version: DataVersion,
 }
 
 /// The default palette picker: uniform, like gdpc's `random.choice`.
@@ -659,6 +661,16 @@ fn random_pick(palette: Palette<'_>) -> &Block {
     palette
         .get(rand::random_range(0..palette.len().get()))
         .unwrap_or_else(|| palette.first())
+}
+
+/// The server's data version, which bulk flushes need for structure files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DataVersion {
+    /// Not asked yet.
+    Unknown,
+    Known(i32),
+    /// The server did not report it: bulk flushes fall back to `PUT /blocks`.
+    Unavailable,
 }
 
 /// A cached world slice with, for each of its blocks, whether it is outdated.
@@ -727,7 +739,7 @@ impl Editor {
             world_slice: None,
             palette_picker: Box::new(random_pick),
             flush_method: options.flush_method,
-            data_version: None,
+            data_version: DataVersion::Unknown,
         };
         editor.set_multithreading(options.multithreading);
         editor
@@ -1345,7 +1357,31 @@ impl Editor {
     ///
     /// Returns an error if a request fails; the unsent part of the buffer is kept.
     pub fn flush_buffer(&mut self) -> Result<(), InterfaceError> {
-        let method = self.flush_method;
+        if self.flush_method != FlushMethod::Blocks
+            && self.data_version == DataVersion::Unknown
+            && !self.buffer.is_empty()
+        {
+            match self.client.get_data_version() {
+                Ok(version) => self.data_version = DataVersion::Known(version),
+                Err(error @ InterfaceError::Connection { .. }) => return Err(error),
+                Err(error) => {
+                    log::warn!(
+                        "The server did not report its data version ({error}); flushing blocks \
+                         one by one (FlushMethod::Blocks)"
+                    );
+                    self.data_version = DataVersion::Unavailable;
+                }
+            }
+        }
+        let data_version = match self.data_version {
+            DataVersion::Known(version) => Some(version),
+            DataVersion::Unknown | DataVersion::Unavailable => None,
+        };
+        let method = if data_version.is_some() {
+            self.flush_method
+        } else {
+            FlushMethod::Blocks
+        };
         let updates = BlockUpdates::Flags {
             // The gdpc quirk applies only to gdpc's flush method.
             do_block_updates: if method == FlushMethod::Blocks {
@@ -1355,10 +1391,6 @@ impl Editor {
             },
             spawn_drops: self.updates.spawn_drops,
         };
-        if method != FlushMethod::Blocks && self.data_version.is_none() && !self.buffer.is_empty() {
-            self.data_version = Some(self.client.get_data_version()?);
-        }
-        let data_version = self.data_version;
         if let Some(pool) = &self.flush_pool {
             let blocks = self.buffer.take();
             let commands = std::mem::take(&mut self.command_buffer);

@@ -11,53 +11,50 @@ The other numbers come from `benches/usage.rs` (and `benches/shapes.rs`), run wi
 in-process stub of the interface on loopback. The stub answers instantly, so savings that come
 from **fewer requests** or **less server work** are larger against a real game than the stub shows.
 
-## 1. Flush with a bulk method (`FlushMethod`)
+## 1. Keep the default bulk flush (`FlushMethod::Auto`)
 
-By default the editor sends buffered blocks as one `PUT /blocks` entry each, like gdpc. The
-interface handles those one at a time, so for any sizeable build the flush method dominates
-everything else. `FlushMethod` (a gdrc addition) offers three bulk alternatives:
+gdpc sends buffered blocks as one `PUT /blocks` entry each, and the interface handles those one
+at a time. gdrc's default, `FlushMethod::Auto`, sends the buffer as merged `fill` commands for
+boxes of at least 64 equal blocks, and one structure file for the rest. These only use endpoints
+of the stock GDMC HTTP interface (no mod changes):
 
 | 30k-block scene (terrain, a palette house, stairs roof, glass dome, tower) | with block updates | without |
 | --- | ---: | ---: |
-| `FlushMethod::Blocks` (default, gdpc) | 966 ms | n/a (see below) |
+| `FlushMethod::Blocks` (gdpc's way) | 966 ms | n/a (see below) |
 | `FlushMethod::Structure`: one structure file | 75 ms | 49 ms |
 | `FlushMethod::Fill`: merged `fill` commands | 343 ms | 326 ms |
-| `FlushMethod::Auto`: `fill` for boxes of 64+ blocks, a structure for the rest | 77 ms | 49 ms |
+| `FlushMethod::Auto` (default): `fill` for big boxes, a structure for the rest | 77 ms | 49 ms |
 
-Set it once:
+`Auto` is 12–20× faster than gdpc's way here, and the world it built was identical, block for
+block. It was never slower in small flushes either: from 1 to 256 scattered blocks it was as fast
+or up to 3.4× faster. For a solid 64×24×64 cuboid (98k blocks), `Blocks` takes 2.1 s and `Fill`
+80 ms (12 ms without block updates).
 
-```rust
-let mut editor = Editor::new(EditorOptions {
-    buffering: true,
-    buffer_limit: 65_536,
-    flush_method: FlushMethod::Auto,
-    ..EditorOptions::default()
-});
-```
+Choose another method with `EditorOptions::flush_method` or `set_flush_method`:
 
-`Auto` is 12–20× faster than the default here, and the world it built was identical, block for
-block, to the default's. For a solid 64×24×64 cuboid (98k blocks) the default takes 2.1 s and
-`Fill` 80 ms (12 ms without block updates). Pick:
+- `Blocks` when you need gdpc's exact behavior: per-block results, and the server completing
+  doors and beds from one half.
+- `Structure` for one request per flush.
+- `Fill` for builds made almost entirely of large solid boxes.
 
-- `Auto` for general builds.
-- `Structure` if you want one request and no `fill` command semantics.
-- `Fill` only for builds made mostly of large solid boxes of one block.
-
-What you give up compared with the default:
+What the bulk methods give up compared with `Blocks`:
 
 - **No per-block results.** Server errors are logged per request instead.
 - **Multi-part blocks aren't finished for you.** The server doesn't complete doors and beds: place
   both halves yourself.
-- **Data blocks take the old path.** With `Structure`, blocks with block entity data
-  (`Block::data`) are sent with `PUT /blocks` after the structure.
+- **Data blocks take the old path.** Blocks with block entity data (`Block::data`) go in the
+  `fill` commands (`Auto`, `Fill`) or are sent with `PUT /blocks` after the structure
+  (`Structure`).
 - **`fill` needs loaded chunks.** It fails in unloaded chunks; gdrc then places those boxes with
   the structure, which loads them.
+- **Older interfaces fall back.** If the interface doesn't report its data version (`OPTIONS /`,
+  added in GDMC HTTP interface 1.4.3), the editor falls back to `Blocks` with a warning.
 
 Large buffers make bulk flushes pay off: each flush is one request, so raise `buffer_limit` to
 the size of your build (memory permitting).
 
-**Block updates.** With the default method, buffered blocks always get block updates (a gdpc
-quirk: `set_do_block_updates(false)` only affects unbuffered placement). The bulk methods honor
+**Block updates.** With `Blocks`, buffered blocks always get block updates (a gdpc quirk:
+`set_do_block_updates(false)` only affects unbuffered placement). The bulk methods honor
 `set_do_block_updates(false)`, which skips neighbor updates (sand won't fall, water won't flow,
 fences won't connect until something updates them) and is about 1.5× faster.
 

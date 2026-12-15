@@ -36,6 +36,8 @@ static SERVER: LazyLock<stub_server::StubServer> =
 
 fn options() -> EditorOptions {
     EditorOptions {
+        // gdpc-style flushes (PUT /blocks); flush_method_scene compares the methods.
+        flush_method: FlushMethod::Blocks,
         host: SERVER.host().to_owned(),
         retries: 0,
         ..EditorOptions::default()

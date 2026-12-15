@@ -236,6 +236,7 @@ enum Method {
     Post,
     Patch,
     Delete,
+    Options,
 }
 
 /// A response with its body read and decompressed.
@@ -401,6 +402,7 @@ impl Client {
             Method::Delete => with_headers!(self.agent.delete(url))
                 .force_send_body()
                 .send(body),
+            Method::Options => with_headers!(self.agent.options(url)).call(),
         }
     }
 
@@ -878,6 +880,22 @@ impl Client {
         Ok(self
             .request(Method::Get, "/version", &Query::default(), None, &[])?
             .text())
+    }
+
+    /// Returns the Minecraft data version of the server (`OPTIONS /`), as needed in structure
+    /// files. gdrc addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails or the response has no `DataVersion`.
+    pub fn get_data_version(&self) -> Result<i32, InterfaceError> {
+        let info: Value = self
+            .request(Method::Options, "/", &Query::default(), None, &[])?
+            .json()?;
+        info.get("DataVersion")
+            .and_then(Value::as_i64)
+            .and_then(|version| i32::try_from(version).ok())
+            .ok_or_else(|| InterfaceError::InvalidResponse("no DataVersion".to_owned()))
     }
 }
 

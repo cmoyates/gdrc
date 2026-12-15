@@ -301,15 +301,20 @@ impl Block {
             }
         }
         if let Some(entity) = block_entity_tag {
-            let clean: Compound = entity
-                .iter()
-                .filter(|(key, _)| !matches!(*key, "x" | "y" | "z" | "id" | "keepPacked"))
-                .map(|(key, tag)| (key.to_owned(), tag.clone()))
-                .collect();
-            block.data = Some(nbt_to_snbt(&Tag::Compound(clean)).into());
+            block.data = Some(block_entity_snbt(entity));
         }
         Some(block)
     }
+}
+
+/// A block entity tag as block data: SNBT without the `x`, `y`, `z`, `id` and `keepPacked` tags.
+pub(crate) fn block_entity_snbt(entity: &Compound) -> SharedStr {
+    let clean: Compound = entity
+        .iter()
+        .filter(|(key, _)| !matches!(*key, "x" | "y" | "z" | "id" | "keepPacked"))
+        .map(|(key, tag)| (key.to_owned(), tag.clone()))
+        .collect();
+    nbt_to_snbt(&Tag::Compound(clean)).into()
 }
 
 impl fmt::Display for Block {

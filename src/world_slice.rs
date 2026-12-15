@@ -10,7 +10,7 @@ use glam::{IVec2, IVec3};
 use ndarray::Array2;
 use thiserror::Error;
 
-use crate::block::Block;
+use crate::block::{Block, block_entity_snbt};
 use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::interface::{Client, InterfaceError};
 use crate::nbt::{Compound, NbtError, NbtFile, Tag};
@@ -189,6 +189,16 @@ struct PalettePaths {
     block: (usize, usize),
 }
 
+/// A block palette entry, converted.
+#[derive(Debug, Clone)]
+enum PaletteBlock {
+    Block(Block),
+    /// Not a compound tag: read as unloaded (`minecraft:void_air`), like gdpc.
+    NotCompound,
+    /// A compound without a string `Name`.
+    Nameless,
+}
+
 /// A 16x16x16 chunk section.
 #[derive(Debug, Clone)]
 struct ChunkSection {
@@ -196,6 +206,9 @@ struct ChunkSection {
     /// A copy of the block palette, made on the first lookup in this section (sections that
     /// are never read are never copied; read ones skip the walk through the NBT).
     block_palette: OnceLock<Vec<Tag>>,
+    /// The block palette as blocks, made on the first block lookup in this section: a lookup
+    /// then clones a block (reference counts) instead of building one from NBT.
+    palette_blocks: OnceLock<Vec<PaletteBlock>>,
     block_states: Option<BitArray>,
     /// The biome palette's IDs (`""` for a non-string entry). Biome palettes are short, so they
     /// are copied: cheaper lookups than following [`PalettePaths`].
@@ -236,6 +249,29 @@ impl ChunkSection {
             .get(palette_index)
             .ok_or_else(|| invalid(format!("block palette index {palette_index} out of range")))?;
         Ok(tag.as_compound())
+    }
+
+    /// The palette entry at `index` as a block.
+    fn block(&self, chunks: &[Tag], index: usize) -> Result<&PaletteBlock, WorldSliceError> {
+        let palette_index = match &self.block_states {
+            Some(bits) => bits.get(index)?,
+            None => 0,
+        };
+        self.palette_blocks
+            .get_or_init(|| {
+                self.palette(chunks, self.paths.block)
+                    .iter()
+                    .map(|tag| {
+                        tag.as_compound()
+                            .map_or(PaletteBlock::NotCompound, |state| {
+                                Block::from_block_state_tag(state, None)
+                                    .map_or(PaletteBlock::Nameless, PaletteBlock::Block)
+                            })
+                    })
+                    .collect()
+            })
+            .get(palette_index)
+            .ok_or_else(|| invalid(format!("block palette index {palette_index} out of range")))
     }
 
     fn biome(&self, index: usize) -> Result<String, WorldSliceError> {
@@ -515,6 +551,7 @@ impl WorldSlice {
                     block: (states_entry, block_palette_entry),
                 },
                 block_palette: OnceLock::new(),
+                palette_blocks: OnceLock::new(),
                 block_states,
                 biome_palette: biome_palette
                     .items
@@ -720,11 +757,20 @@ impl WorldSlice {
     /// Returns an error if the chunk data is corrupt (a palette index out of range, or a palette
     /// entry without a `Name`).
     pub fn get_block_global(&self, position: IVec3) -> Result<Block, WorldSliceError> {
-        let Some(state) = self.get_block_state_tag_global(position)? else {
+        let Some(section) = self.chunk_section_global(position)? else {
             return Ok(Block::new("minecraft:void_air"));
         };
-        Block::from_block_state_tag(state, self.block_entities.get(&position))
-            .ok_or_else(|| invalid("block palette entry without a Name"))
+        match section.block(self.chunk_tags(), section_index(position)?)? {
+            PaletteBlock::Block(block) => {
+                let mut block = block.clone();
+                if let Some(entity) = self.block_entities.get(&position) {
+                    block.data = Some(block_entity_snbt(entity));
+                }
+                Ok(block)
+            }
+            PaletteBlock::NotCompound => Ok(Block::new("minecraft:void_air")),
+            PaletteBlock::Nameless => Err(invalid("block palette entry without a Name")),
+        }
     }
 
     /// The block at local `position`, or `minecraft:void_air` if it is not loaded.

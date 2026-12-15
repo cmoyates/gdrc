@@ -1,6 +1,6 @@
 //! Errors shared by every module.
 //!
-//! gdpc computes with Python integers, which never overflow. gdrc uses fixed-width integers, so
+//! GDPC computes with Python integers, which never overflow. GDRC uses fixed-width integers, so
 //! every integer operation is checked, and an overflow is returned as [`OverflowError`] instead of
 //! wrapping or panicking.
 

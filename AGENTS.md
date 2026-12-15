@@ -1,6 +1,6 @@
-# gdrc
+# GDRC
 
-Rust library crate (edition 2024, MSRV 1.85): a one-to-one port of the Python library [gdpc](https://github.com/avdstaaij/gdpc) (MIT, see `LICENSE-GDPC`). Local Python checkout: `/Users/cristopheryates/Documents/Projects/python/gdpc`, branch `characterization-tests` (push only to `origin`, the cmoyates fork; never open PRs against upstream).
+Rust library crate (edition 2024, MSRV 1.85): a one-to-one port of the Python library [GDPC](https://github.com/avdstaaij/gdpc) (MIT, see `LICENSE-GDPC`). Local Python checkout: `/Users/cristopheryates/Documents/Projects/python/gdpc`, branch `characterization-tests` (push only to `origin`, the cmoyates fork; never open PRs against upstream).
 
 ## Skills
 
@@ -10,7 +10,7 @@ Project skills live in `.agents/skills/` (symlinked into `.claude/skills/`), pin
 - `rust-review`: reviewing Rust code.
 - `rust-port`: porting other languages to Rust.
 - `blazing-rust`: performance work; measure first, using `--release`.
-- `perf-hunt` (local, adapted from imranbarbhuiya/skills, MIT): the optimization-pass process for gdrc (benches, fixtures as the correctness oracle, one change at a time). Not in `skills-lock.json`.
+- `perf-hunt` (local, adapted from imranbarbhuiya/skills, MIT): the optimization-pass process for GDRC (benches, fixtures as the correctness oracle, one change at a time). Not in `skills-lock.json`.
 
 ## Before handing back code
 
@@ -42,7 +42,7 @@ cargo bench --bench shapes -- ellipsoid                # quick look (one process
 
 Port module by module in dependency order: utils, vector_tools, block_state_tools, nbt_tools, block, transform, lookup, minecraft_tools, interface, world_slice, editor, geometry, editor_tools, model.
 
-1. Write pytest characterization tests in gdpc `tests/` that pass against unmodified gdpc `src/`. Assert what the code does, not what seems right.
-2. Python writes golden JSON to gdrc `tests/fixtures/` (`.venv/bin/python tests/generate_fixtures.py` in gdpc). The source gdpc commit is recorded in `tests/fixtures/SOURCE`.
+1. Write pytest characterization tests in GDPC `tests/` that pass against unmodified GDPC `src/`. Assert what the code does, not what seems right.
+2. Python writes golden JSON to GDRC `tests/fixtures/` (`.venv/bin/python tests/generate_fixtures.py` in GDPC). The source GDPC commit is recorded in `tests/fixtures/SOURCE`.
 3. Write failing Rust tests named after the pytest tests, then implement.
 4. Add the module's API and test mapping, differences and quirks to `PORTING.md`. Keep upstream bugs and list them; don't fix them.

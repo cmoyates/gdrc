@@ -1,11 +1,11 @@
-# gdrc
+# GDRC
 
-A Rust port of [gdpc](https://github.com/avdstaaij/gdpc), the Python framework for procedural
+A Rust port of [GDPC](https://github.com/avdstaaij/gdpc), the Python framework for procedural
 generation in Minecraft (the [GDMC](https://gendesignmc.wikidot.com/) settlement generation
 challenge). It talks to Minecraft through the
 [GDMC HTTP Interface](https://github.com/Niels-NTG/gdmc_http_interface) mod.
 
-The API mirrors gdpc's one to one, verified against characterization tests of gdpc itself. It
+The API mirrors GDPC's one to one, verified against characterization tests of GDPC itself. It
 adds a faster default flush (`FlushMethod::Auto`: about 12× fewer server milliseconds for a
 typical build) and works with the stock mod.
 
@@ -37,7 +37,7 @@ glam = "0.34"
 
 - [docs/GUIDE.md](docs/GUIDE.md): how to use the library, and use it well.
 - [docs/PERFORMANCE.md](docs/PERFORMANCE.md): what makes builds fast, with measurements.
-- [PORTING.md](PORTING.md): gdpc → gdrc name mapping, differences and kept upstream quirks.
+- [PORTING.md](PORTING.md): GDPC → GDRC name mapping, differences and kept upstream quirks.
 - `cargo doc --open`: API reference.
 
 ## Development
@@ -47,5 +47,5 @@ and benchmarks.
 
 ## License
 
-MIT; see [LICENSE](LICENSE). gdrc is a port of gdpc, whose MIT license and copyright notices
+MIT; see [LICENSE](LICENSE). GDRC is a port of GDPC, whose MIT license and copyright notices
 are kept in [LICENSE-GDPC](LICENSE-GDPC).

@@ -1,11 +1,11 @@
 //! Vector tools: direction constants, [`Rect`] and [`Box`], and point-generation functions
 //! (port of `gdpc.vector_tools`).
 //!
-//! gdpc's `Vec2iLike`/`Vec3iLike` parameters become [`IVec2`]/[`IVec3`]; convert arrays with
-//! `IVec3::from([x, y, z])`. Where gdpc raises `ValueError`, `IndexError` or `ZeroDivisionError`
+//! GDPC's `Vec2iLike`/`Vec3iLike` parameters become [`IVec2`]/[`IVec3`]; convert arrays with
+//! `IVec3::from([x, y, z])`. Where GDPC raises `ValueError`, `IndexError` or `ZeroDivisionError`
 //! on invalid arguments, this returns a [`VectorToolsError`]. Integer arithmetic is checked:
 //! where Python's unbounded integers would give a result that does not fit, this returns
-//! [`OverflowError`]. Shapes that gdpc builds in a `set` are returned sorted (by x, then y, then
+//! [`OverflowError`]. Shapes that GDPC builds in a `set` are returned sorted (by x, then y, then
 //! z).
 
 use std::fmt;
@@ -486,7 +486,7 @@ pub const DIAGONALS: [IVec3; 20] = DIAGONALS_3D;
 // Errors
 // =================================================================================================
 
-/// Errors of the vector tools: invalid arguments (gdpc's `ValueError`, `IndexError` and
+/// Errors of the vector tools: invalid arguments (GDPC's `ValueError`, `IndexError` and
 /// `ZeroDivisionError`) and integer overflow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[non_exhaustive]
@@ -494,10 +494,10 @@ pub enum VectorToolsError {
     /// An integer operation overflowed.
     #[error(transparent)]
     Overflow(#[from] OverflowError),
-    /// An ellipsoid diameter was 0 (gdpc: `ZeroDivisionError`).
+    /// An ellipsoid diameter was 0 (GDPC: `ZeroDivisionError`).
     #[error("division by zero: ellipsoid diameter is 0")]
     ZeroDiameter,
-    /// A grid index was out of bounds (gdpc: numpy's `IndexError`).
+    /// A grid index was out of bounds (GDPC: numpy's `IndexError`).
     #[error("index {index} is out of bounds for axis with size {size}")]
     IndexOutOfBounds {
         /// The index, before wrapping negative values.
@@ -520,22 +520,22 @@ impl From<TryFromIntError> for VectorToolsError {
 // Axis
 // =================================================================================================
 
-/// One of the three axes (gdpc: a dimension index `0`, `1` or `2`).
+/// One of the three axes (GDPC: a dimension index `0`, `1` or `2`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[expect(
     clippy::exhaustive_enums,
     reason = "a closed set: space has exactly three axes"
 )]
 pub enum Axis {
-    /// The x-axis (gdpc: 0).
+    /// The x-axis (GDPC: 0).
     X,
-    /// The y-axis (gdpc: 1).
+    /// The y-axis (GDPC: 1).
     Y,
-    /// The z-axis (gdpc: 2).
+    /// The z-axis (GDPC: 2).
     Z,
 }
 
-/// A dimension index other than 0, 1 or 2 (gdpc: `ValueError`).
+/// A dimension index other than 0, 1 or 2 (GDPC: `ValueError`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("invalid dimension \"{0}\"")]
 pub struct InvalidAxisError(pub usize);
@@ -588,12 +588,12 @@ impl From<Axis> for usize {
 // Rotation
 // =================================================================================================
 
-/// A rotation in the XZ-plane by a whole number of quarter turns (gdpc: an `int` in `0..=3`).
+/// A rotation in the XZ-plane by a whole number of quarter turns (GDPC: an `int` in `0..=3`).
 ///
 /// A quarter turn rotates (1,0,0) to (0,0,1), which is clockwise in Minecraft's coordinate
-/// system. Being a closed set of four values, it cannot hold gdpc's out-of-range rotations: build
+/// system. Being a closed set of four values, it cannot hold GDPC's out-of-range rotations: build
 /// one with [`from_quarter_turns`](Self::from_quarter_turns) (any integer, reduced modulo 4, as
-/// gdpc's block-state helpers do), [`TryFrom<i32>`] (only `0..=3`, as gdpc's `rotate2D` and
+/// GDPC's block-state helpers do), [`TryFrom<i32>`] (only `0..=3`, as GDPC's `rotate2D` and
 /// `Transform.apply` accept) or [`from_degrees`](Self::from_degrees).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, PartialOrd, Ord)]
 #[expect(
@@ -601,23 +601,23 @@ impl From<Axis> for usize {
     reason = "a closed set: there are exactly four quarter-turn rotations"
 )]
 pub enum Rotation {
-    /// No rotation (gdpc: 0).
+    /// No rotation (GDPC: 0).
     #[default]
     Zero,
-    /// One quarter turn (gdpc: 1).
+    /// One quarter turn (GDPC: 1).
     Quarter,
-    /// Two quarter turns (gdpc: 2).
+    /// Two quarter turns (GDPC: 2).
     Half,
-    /// Three quarter turns (gdpc: 3).
+    /// Three quarter turns (GDPC: 3).
     ThreeQuarters,
 }
 
-/// A rotation integer outside `0..=3` (gdpc: `ValueError`).
+/// A rotation integer outside `0..=3` (GDPC: `ValueError`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("rotation must be in {{0,1,2,3}}, got {0}")]
 pub struct InvalidRotationError(pub i32);
 
-/// A rotation in degrees that is not a multiple of 90 (gdpc: `ValueError`).
+/// A rotation in degrees that is not a multiple of 90 (GDPC: `ValueError`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("only ±90°-rotations and their multiples are valid, got {0}")]
 pub struct InvalidDegreesError(pub i32);
@@ -650,7 +650,7 @@ impl Rotation {
         }
     }
 
-    /// The number of quarter turns, in `0..=3` (gdpc's integer rotation).
+    /// The number of quarter turns, in `0..=3` (GDPC's integer rotation).
     #[must_use]
     pub const fn quarter_turns(self) -> i32 {
         match self {
@@ -661,21 +661,21 @@ impl Rotation {
         }
     }
 
-    /// This rotation followed by `other` (gdpc: `(a + b) % 4`).
+    /// This rotation followed by `other` (GDPC: `(a + b) % 4`).
     #[must_use]
     pub const fn then(self, other: Self) -> Self {
         // Exact: both are in 0..=3.
         Self::from_quarter_turns(self.quarter_turns().saturating_add(other.quarter_turns()))
     }
 
-    /// The rotation that undoes this one (gdpc: `(4 - r) % 4`).
+    /// The rotation that undoes this one (GDPC: `(4 - r) % 4`).
     #[must_use]
     pub const fn inverse(self) -> Self {
         // Exact: the operand is in 0..=3.
         Self::from_quarter_turns(4_i32.saturating_sub(self.quarter_turns()))
     }
 
-    /// This rotation followed by the inverse of `other` (gdpc: `(a - b + 4) % 4`).
+    /// This rotation followed by the inverse of `other` (GDPC: `(a - b + 4) % 4`).
     #[must_use]
     pub const fn minus(self, other: Self) -> Self {
         self.then(other.inverse())
@@ -691,7 +691,7 @@ impl Rotation {
 impl TryFrom<i32> for Rotation {
     type Error = InvalidRotationError;
 
-    /// Only `0..=3`, like gdpc's `rotate2D`.
+    /// Only `0..=3`, like GDPC's `rotate2D`.
     fn try_from(turns: i32) -> Result<Self, Self::Error> {
         if (0..4).contains(&turns) {
             Ok(Self::from_quarter_turns(turns))
@@ -708,7 +708,7 @@ impl From<Rotation> for i32 {
 }
 
 impl fmt::Display for Rotation {
-    /// gdpc's integer rotation.
+    /// GDPC's integer rotation.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.quarter_turns())
     }
@@ -756,7 +756,7 @@ fn python_range(first: i32, end: i32, step: i32) -> impl Iterator<Item = i32> + 
     )
 }
 
-/// The step towards `end` from `begin`: gdpc's `nonZeroSign(end - begin)`.
+/// The step towards `end` from `begin`: GDPC's `nonZeroSign(end - begin)`.
 const fn step_towards(begin: i32, end: i32) -> i32 {
     if end >= begin { 1 } else { -1 }
 }
@@ -794,7 +794,7 @@ pub trait IntVector: Copy {
     /// The length, computed in `f32` like pyGLM.
     fn length(self) -> f32;
 
-    /// The squared length, computed in `f32` and truncated like gdpc's `int(glm.length2(...))`.
+    /// The squared length, computed in `f32` and truncated like GDPC's `int(glm.length2(...))`.
     fn length2(self) -> i64;
 }
 
@@ -942,7 +942,7 @@ pub fn rotate_3d(vec: IVec3, rotation: Rotation) -> Result<IVec3, OverflowError>
 /// after `rotation`.
 #[must_use]
 pub const fn flip_rotation_2d(rotation: Rotation, flip: BVec2) -> Rotation {
-    // gdpc: (rotation * scale.x * scale.y + 4) % 4, with each scale ±1.
+    // GDPC: (rotation * scale.x * scale.y + 4) % 4, with each scale ±1.
     if flip.x == flip.y {
         rotation
     } else {
@@ -1109,7 +1109,7 @@ pub fn ordered_corners_3d(corner1: IVec3, corner2: IVec3) -> (IVec3, IVec3) {
 /// Returns `(dimensionality, flat dimension indices)` of the volume between `corner1` and
 /// `corner2`.
 ///
-/// Preserved gdpc bug: the dimensionality is the number of dimensions minus the *sum* of the flat
+/// Preserved GDPC bug: the dimensionality is the number of dimensions minus the *sum* of the flat
 /// indices, not minus their count.
 pub fn get_dimensionality<V: IntVector>(corner1: V, corner2: V) -> (i32, Vec<usize>) {
     let flat_sides: Vec<usize> = corner1
@@ -1266,7 +1266,7 @@ impl Rect {
 
     /// Returns whether this rect and `other` have any overlap.
     ///
-    /// Like gdpc, this compares with `<=`, so rects that only touch also collide.
+    /// Like GDPC, this compares with `<=`, so rects that only touch also collide.
     #[must_use]
     pub fn collides(&self, other: &Self) -> bool {
         let (o, s) = (self.offset, self.size);
@@ -1354,7 +1354,7 @@ impl Rect {
 
     /// Returns an offset such that `Rect::new(offset, size).middle() == self.middle()`.
     ///
-    /// Like gdpc, this divides with truncation, while [`middle`](Self::middle) floors, so the
+    /// Like GDPC, this divides with truncation, while [`middle`](Self::middle) floors, so the
     /// two can disagree for negative sizes.
     ///
     /// # Errors
@@ -1442,7 +1442,7 @@ fn axis_distance(offset: i32, size: i32, value: i32) -> i64 {
 
 /// A box, defined by an offset and a size.
 ///
-/// Named after gdpc's `Box`; it shadows `std::boxed::Box` where imported.
+/// Named after GDPC's `Box`; it shadows `std::boxed::Box` where imported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Box {
     /// This box's offset (its first corner).
@@ -1592,7 +1592,7 @@ impl Box {
 
     /// Returns whether this box and `other` have any overlap.
     ///
-    /// Like gdpc, this compares with `<=`, so boxes that only touch also collide.
+    /// Like GDPC, this compares with `<=`, so boxes that only touch also collide.
     #[must_use]
     pub fn collides(&self, other: &Self) -> bool {
         let (o, s) = (self.offset, self.size);
@@ -1682,7 +1682,7 @@ impl Box {
 
     /// Returns an offset such that `Box::new(offset, size).middle() == self.middle()`.
     ///
-    /// Like gdpc, this divides with truncation, while [`middle`](Self::middle) floors.
+    /// Like GDPC, this divides with truncation, while [`middle`](Self::middle) floors.
     ///
     /// # Errors
     ///
@@ -1736,7 +1736,7 @@ impl Box {
 
     /// Iterates over all points on this box's surface.
     ///
-    /// Like gdpc, a box with `size.y == 1` yields its single layer twice.
+    /// Like GDPC, a box with `size.y == 1` yields its single layer twice.
     ///
     /// # Errors
     ///
@@ -1776,7 +1776,7 @@ impl Box {
 
     /// Iterates over all points on this box's edges.
     ///
-    /// Like gdpc, a box with `size.y == 1` yields its single layer's edges twice.
+    /// Like GDPC, a box with `size.y == 1` yields its single layer's edges twice.
     ///
     /// # Errors
     ///
@@ -1894,7 +1894,7 @@ pub fn set_box_slice<A: Clone, S: DataMut<Elem = A>>(
 // =================================================================================================
 
 /// Iterates over all points between `begin` and `end` (end-exclusive), stepping towards `end` in
-/// each axis. gdpc's one-argument form is `loop_2d(IVec2::ZERO, end)`.
+/// each axis. GDPC's one-argument form is `loop_2d(IVec2::ZERO, end)`.
 pub fn loop_2d(begin: IVec2, end: IVec2) -> impl Iterator<Item = IVec2> + use<> {
     let ys = python_range(begin.y, end.y, step_towards(begin.y, end.y));
     python_range(begin.x, end.x, step_towards(begin.x, end.x))
@@ -1902,7 +1902,7 @@ pub fn loop_2d(begin: IVec2, end: IVec2) -> impl Iterator<Item = IVec2> + use<> 
 }
 
 /// Iterates over all points between `begin` and `end` (end-exclusive), stepping towards `end` in
-/// each axis. gdpc's one-argument form is `loop_3d(IVec3::ZERO, end)`.
+/// each axis. GDPC's one-argument form is `loop_3d(IVec3::ZERO, end)`.
 pub fn loop_3d(begin: IVec3, end: IVec3) -> impl Iterator<Item = IVec3> + use<> {
     let ys = python_range(begin.y, end.y, step_towards(begin.y, end.y));
     let zs = python_range(begin.z, end.z, step_towards(begin.z, end.z));
@@ -2233,13 +2233,13 @@ fn filled_points<const N: usize>(
 /// Fills the shape outlined by `points`, starting at `seed_point`, and returns the resulting
 /// points in x-major order.
 ///
-/// `bounding_rect` should contain all `points`; if `None`, it is calculated. Like gdpc, the fill
+/// `bounding_rect` should contain all `points`; if `None`, it is calculated. Like GDPC, the fill
 /// is 4-connected, and if `seed_point` is itself on the outline, only the outline is returned.
 ///
 /// # Errors
 ///
 /// [`VectorToolsError::EmptyPointSet`] if `points` is empty and there is no `bounding_rect`;
-/// [`VectorToolsError::IndexOutOfBounds`] (gdpc: `IndexError`) if a point or `seed_point` lies
+/// [`VectorToolsError::IndexOutOfBounds`] (GDPC: `IndexError`) if a point or `seed_point` lies
 /// outside `bounding_rect` (by more than one rect size on the negative side: numpy wraps negative
 /// indices around, and so does this port).
 pub fn filled_2d(
@@ -2294,7 +2294,7 @@ pub fn filled_3d(
     .collect())
 }
 
-/// Appends the points of gdpc's unthickened `_lineArray` from `begin` to `end` to `points`
+/// Appends the points of GDPC's unthickened `_lineArray` from `begin` to `end` to `points`
 /// (nothing if `begin == end`).
 #[expect(
     clippy::cast_possible_truncation,
@@ -2327,7 +2327,7 @@ fn push_line_points<const N: usize>(
     Ok(())
 }
 
-/// gdpc's `_lineArray`: points on the line from `begin` to `end`, optionally thickened.
+/// GDPC's `_lineArray`: points on the line from `begin` to `end`, optionally thickened.
 fn line_points<const N: usize>(
     begin: [i32; N],
     end: [i32; N],
@@ -2365,7 +2365,7 @@ fn line_points<const N: usize>(
 
 /// Returns the points on the line between `begin` and `end` (inclusive).
 ///
-/// Like gdpc, the line between two equal points is empty, coordinates are rounded half to even,
+/// Like GDPC, the line between two equal points is empty, coordinates are rounded half to even,
 /// and a `width > 1` line is returned in x-major order instead of line order.
 ///
 /// # Errors
@@ -2436,7 +2436,7 @@ fn offset_2d(center: IVec2, x: i32, y: i32) -> Result<IVec2, OverflowError> {
 ///
 /// # Errors
 ///
-/// Like gdpc (`IndexError`), [`VectorToolsError::IndexOutOfBounds`] for a filled circle of
+/// Like GDPC (`IndexError`), [`VectorToolsError::IndexOutOfBounds`] for a filled circle of
 /// diameter 1 or 2; overflow if a point overflows.
 pub fn circle(center: IVec2, diameter: i32, filled: bool) -> Result<Vec<IVec2>, VectorToolsError> {
     if diameter == 0 {
@@ -2631,7 +2631,7 @@ pub fn fitting_ellipse(
 /// Returns the points of the specified cylinder along `axis`.
 ///
 /// If a diameter is even, `base_center` is the lower center point in that axis. `tube` has
-/// precedence over `hollow`. gdpc's `diameters: int` form is `IVec2::splat(diameter)`.
+/// precedence over `hollow`. GDPC's `diameters: int` form is `IVec2::splat(diameter)`.
 ///
 /// # Errors
 ///
@@ -2726,14 +2726,14 @@ pub fn fitting_cylinder(
     Ok(points)
 }
 
-/// Returns the points of an ellipsoid centered on `center` with diameters `diameters`, in gdpc's
-/// order (including gdpc's duplicate points on the axes).
+/// Returns the points of an ellipsoid centered on `center` with diameters `diameters`, in GDPC's
+/// order (including GDPC's duplicate points on the axes).
 ///
 /// If `diameters[axis]` is even, `center[axis]` is the lower center point in that axis.
 ///
 /// # Errors
 ///
-/// Like gdpc (`ZeroDivisionError`), [`VectorToolsError::ZeroDiameter`] if a diameter is 0;
+/// Like GDPC (`ZeroDivisionError`), [`VectorToolsError::ZeroDiameter`] if a diameter is 0;
 /// overflow if a point overflows.
 pub fn ellipsoid(
     center: IVec3,
@@ -2751,7 +2751,7 @@ pub fn ellipsoid(
     }
     let (c, ce) = (center, center.try_add(e)?);
     let octants = |local: IVec3| -> Result<[IVec3; 8], OverflowError> {
-        // gdpc: `d = point - center` with `point = local + center`, so `d == local`.
+        // GDPC: `d = point - center` with `point = local + center`, so `d == local`.
         let (plus, minus) = (ce.try_add(local)?, c.try_sub(local)?);
         Ok([
             IVec3::new(plus.x, plus.y, plus.z),

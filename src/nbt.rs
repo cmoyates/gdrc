@@ -1,7 +1,7 @@
 //! Minimal NBT (Named Binary Tag) reader and writer, replacing the Python `nbt` package that
-//! gdpc depends on.
+//! GDPC depends on.
 //!
-//! Compounds keep their tags in file order, which gdpc's SNBT output depends on.
+//! Compounds keep their tags in file order, which GDPC's SNBT output depends on.
 
 use std::io::{self, Read, Write};
 

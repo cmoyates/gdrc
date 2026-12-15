@@ -6,9 +6,9 @@ use std::path::Path;
 
 use crate::nbt::{NbtError, NbtFile, Tag};
 
-/// Recursively converts an NBT tag to an SNBT string, exactly as gdpc's `nbtToSnbt` does.
+/// Recursively converts an NBT tag to an SNBT string, exactly as GDPC's `nbtToSnbt` does.
 ///
-/// gdpc's format has some quirks that this keeps: strings use Python's `repr` (single quotes
+/// GDPC's format has some quirks that this keeps: strings use Python's `repr` (single quotes
 /// unless the string contains a single quote and no double quote; Python escapes), compound
 /// keys are never quoted, floats use Python's float `repr`, and byte arrays print unsigned
 /// values.
@@ -19,7 +19,7 @@ pub fn nbt_to_snbt(tag: &Tag) -> String {
     out
 }
 
-/// Converts an NBT file's root compound to SNBT (gdpc: `nbtToSnbt(nbtFile)`).
+/// Converts an NBT file's root compound to SNBT (GDPC: `nbtToSnbt(nbtFile)`).
 #[must_use]
 pub fn nbt_file_to_snbt(file: &NbtFile) -> String {
     let mut out = String::new();
@@ -200,7 +200,7 @@ pub fn parse_nbt_file(file_path: impl AsRef<Path>) -> Result<NbtFile, NbtError> 
     NbtFile::from_gzip_bytes(&std::fs::read(file_path)?)
 }
 
-/// Saves an NBT file, gzip-compressed (gdpc: `saveNbtFile(path, nbtFile)`).
+/// Saves an NBT file, gzip-compressed (GDPC: `saveNbtFile(path, nbtFile)`).
 ///
 /// # Errors
 ///
@@ -209,7 +209,7 @@ pub fn save_nbt_file(file_path: impl AsRef<Path>, data: &NbtFile) -> io::Result<
     std::fs::write(file_path, data.to_gzip_bytes()?)
 }
 
-/// Saves raw bytes (gdpc: `saveNbtFile(path, bytes)`).
+/// Saves raw bytes (GDPC: `saveNbtFile(path, bytes)`).
 ///
 /// # Errors
 ///

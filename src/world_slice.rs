@@ -34,7 +34,7 @@ pub enum WorldSliceError {
     /// The chunk data is not valid NBT.
     #[error(transparent)]
     Nbt(#[from] NbtError),
-    /// The NBT does not have the expected chunk structure, or is corrupt (in gdpc, a `KeyError`,
+    /// The NBT does not have the expected chunk structure, or is corrupt (in GDPC, a `KeyError`,
     /// `IndexError` or `ValueError`).
     #[error("invalid chunk data: {0}")]
     InvalidChunkData(String),
@@ -193,7 +193,7 @@ struct PalettePaths {
 #[derive(Debug, Clone)]
 enum PaletteBlock {
     Block(Block),
-    /// Not a compound tag: read as unloaded (`minecraft:void_air`), like gdpc.
+    /// Not a compound tag: read as unloaded (`minecraft:void_air`), like GDPC.
     NotCompound,
     /// A compound without a string `Name`.
     Nameless,
@@ -292,7 +292,7 @@ impl ChunkSection {
 ///
 /// Lookups take local positions (relative to [`rect`](Self::rect)'s offset, with an absolute y)
 /// or global positions (the `_global` methods). All chunks that overlap the rect are loaded, so
-/// lookups also work outside the rect as long as the chunk was loaded (as in gdpc).
+/// lookups also work outside the rect as long as the chunk was loaded (as in GDPC).
 #[derive(Debug, Clone)]
 pub struct WorldSlice {
     rect: Rect,
@@ -310,13 +310,13 @@ pub struct WorldSlice {
 }
 
 impl fmt::Display for WorldSlice {
-    /// gdpc's `repr`, such as `WorldSliceRect((0, 0), (16, 16))`.
+    /// GDPC's `repr`, such as `WorldSliceRect((0, 0), (16, 16))`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "WorldSlice{}", self.rect)
     }
 }
 
-/// The chunk containing block coordinate `v` (gdpc: `v >> 4`).
+/// The chunk containing block coordinate `v` (GDPC: `v >> 4`).
 const fn chunk_of(v: i32) -> i32 {
     v.div_euclid(16)
 }
@@ -372,7 +372,7 @@ impl WorldSlice {
 
     /// Builds the slice covering `rect` from chunk data in the GDMC HTTP interface's format (an
     /// NBT file with a `Chunks` list covering the chunks that overlap `rect`, x fastest), as
-    /// returned by [`Client::get_chunks_bytes`]. gdrc addition, for offline use.
+    /// returned by [`Client::get_chunks_bytes`]. GDRC addition, for offline use.
     ///
     /// # Errors
     ///
@@ -459,7 +459,7 @@ impl WorldSlice {
         heightmap_types: &[&str],
     ) -> Result<(), WorldSliceError> {
         let heightmaps_tag = compound_tag(chunk, "Heightmaps")?;
-        // gdpc uses ceil(log2(ySize)); Minecraft uses ceil(log2(ySize + 1)).
+        // GDPC uses ceil(log2(ySize)); Minecraft uses ceil(log2(ySize + 1)).
         let bits = ceil_log2(usize::try_from(self.y_size).unwrap_or(0)).max(1);
         let chunk_origin = chunk_position
             .try_mul(IVec2::splat(16))?
@@ -487,7 +487,7 @@ impl WorldSlice {
             if write_heightmap_chunk_fast(heightmap, &rows, &cols, &values, bits, y_begin) {
                 continue;
             }
-            // x outer, z inner (as gdpc's loop): wrapped indices may hit a cell twice.
+            // x outer, z inner (as GDPC's loop): wrapped indices may hit a cell twice.
             for (in_x, row) in rows.iter().enumerate() {
                 let Some(x) = *row else { continue };
                 for (in_z, col) in cols.iter().enumerate() {
@@ -624,7 +624,7 @@ impl WorldSlice {
         self.y_size
     }
 
-    /// The box of block coordinates this slice covers (gdpc: `box`).
+    /// The box of block coordinates this slice covers (GDPC: `box`).
     #[must_use]
     pub const fn bounding_box(&self) -> Box {
         self.rect.to_box(self.y_begin, self.y_size)

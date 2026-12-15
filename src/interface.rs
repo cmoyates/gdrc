@@ -1,9 +1,9 @@
 //! Direct wrappers for the endpoints of the GDMC HTTP interface (port of `gdpc.interface`).
 //!
-//! These are low-level; the higher-level `Editor` is usually more convenient. gdpc's module-level
+//! These are low-level; the higher-level `Editor` is usually more convenient. GDPC's module-level
 //! functions take `retries`, `timeout` and `host` on every call; here those live in a [`Client`].
 //!
-//! Requests match gdpc's on the wire: the same query parameters in the same order (booleans
+//! Requests match GDPC's on the wire: the same query parameters in the same order (booleans
 //! spelled `True`/`False`, as Python's `requests` sends them), the same headers that matter
 //! (`Accept`, `Accept-Encoding`) and the same bodies. Like `requests`, responses with
 //! `Content-Encoding: gzip` or `deflate` are decompressed.
@@ -30,18 +30,18 @@ use crate::vector_tools::{Box, Rotation};
 /// The default host of the GDMC HTTP interface.
 pub const DEFAULT_HOST: &str = "http://localhost:9000";
 
-/// gdpc's project URL, used in the connection error message.
+/// GDPC's project URL, used in the connection error message.
 const GDPC_URL: &str = "https://github.com/avdstaaij/gdpc";
 
 /// Delay before retrying a request that failed to connect.
 const RETRY_DELAY: Duration = Duration::from_secs(3);
 
-/// An error communicating with the GDMC HTTP interface (gdpc: `InterfaceError` and its
+/// An error communicating with the GDMC HTTP interface (GDPC: `InterfaceError` and its
 /// subclasses).
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum InterfaceError {
-    /// Could not connect to the interface (gdpc: `InterfaceConnectionError`).
+    /// Could not connect to the interface (GDPC: `InterfaceConnectionError`).
     #[error(
         "Could not connect to the GDMC HTTP interface at {host}.\nTo use GDPC, you need to use a \
          \"backend\" that provides the GDMC HTTP interface.\nFor example, by running Minecraft \
@@ -54,21 +54,21 @@ pub enum InterfaceError {
         #[source]
         source: ureq::Error,
     },
-    /// The interface reported an internal server error, status 500 (gdpc:
+    /// The interface reported an internal server error, status 500 (GDPC:
     /// `InterfaceInternalError`).
     #[error("The GDMC HTTP interface reported an internal server error (500)")]
     Internal,
-    /// The build area is not set (gdpc: `BuildAreaNotSetError`).
+    /// The build area is not set (GDPC: `BuildAreaNotSetError`).
     #[error(
         "Failed to get the build area.\nMake sure to set the build area with /setbuildarea \
          in-game.\nFor example: /setbuildarea ~0 0 ~0 ~128 255 ~128"
     )]
     BuildAreaNotSet,
-    /// The response could not be decoded or did not have the expected shape (in gdpc, a
+    /// The response could not be decoded or did not have the expected shape (in GDPC, a
     /// `JSONDecodeError`, `KeyError` or `TypeError`).
     #[error("unexpected response from the GDMC HTTP interface: {0}")]
     InvalidResponse(String),
-    /// Any other HTTP error, such as a timeout (in gdpc, a `requests` exception).
+    /// Any other HTTP error, such as a timeout (in GDPC, a `requests` exception).
     #[error(transparent)]
     Http(ureq::Error),
     /// A coordinate computation overflowed.
@@ -82,19 +82,19 @@ pub enum InterfaceError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BlockUpdates {
-    /// gdpc: `doBlockUpdates` and `spawnDrops`.
+    /// GDPC: `doBlockUpdates` and `spawnDrops`.
     Flags {
         /// Whether to update neighboring blocks.
         do_block_updates: bool,
         /// Whether blocks that are replaced drop items.
         spawn_drops: bool,
     },
-    /// gdpc: `customFlags`, a string of bits such as `"0100011"`.
+    /// GDPC: `customFlags`, a string of bits such as `"0100011"`.
     Custom(String),
 }
 
 impl Default for BlockUpdates {
-    /// gdpc's default: block updates on, no drops.
+    /// GDPC's default: block updates on, no drops.
     fn default() -> Self {
         Self::Flags {
             do_block_updates: true,
@@ -493,7 +493,7 @@ impl Client {
     /// Places blocks. Returns one result per block: `Ok(1)` if the block changed, `Ok(0)` if it
     /// already was that block, or `Err(message)` if placement failed.
     ///
-    /// Blocks without an ID ("nothing" blocks) are not allowed. Block data is sent the way gdpc
+    /// Blocks without an ID ("nothing" blocks) are not allowed. Block data is sent the way GDPC
     /// sends it: as a Python `repr` string, which the interface accepts.
     ///
     /// # Errors
@@ -624,7 +624,7 @@ impl Client {
             .text())
     }
 
-    /// Returns raw chunk data (gzip-compressed NBT, gdpc: `getChunks(asBytes=True)`).
+    /// Returns raw chunk data (gzip-compressed NBT, GDPC: `getChunks(asBytes=True)`).
     ///
     /// `position` is in chunk coordinates; `size` is the number of chunks along x and z
     /// (default 1). On an error the interface reports, returns its error message instead.
@@ -687,7 +687,7 @@ impl Client {
 
     /// Returns a region in the Minecraft structure file format (NBT bytes).
     ///
-    /// If `compressed`, asks for gzip-compressed data. Like gdpc, other requests also accept
+    /// If `compressed`, asks for gzip-compressed data. Like GDPC, other requests also accept
     /// gzip, and a response the server marks as compressed is decompressed.
     ///
     /// # Errors
@@ -883,7 +883,7 @@ impl Client {
     }
 
     /// Returns the Minecraft data version of the server (`OPTIONS /`), as needed in structure
-    /// files. gdrc addition.
+    /// files. GDRC addition.
     ///
     /// # Errors
     ///
@@ -907,7 +907,7 @@ fn build_agent(timeout: Option<Duration>) -> ureq::Agent {
         .new_agent()
 }
 
-/// Errors that `requests` reports as `ConnectionError`, which gdpc retries.
+/// Errors that `requests` reports as `ConnectionError`, which GDPC retries.
 const fn is_connection_error(error: &ureq::Error) -> bool {
     matches!(
         error,
@@ -915,7 +915,7 @@ const fn is_connection_error(error: &ureq::Error) -> bool {
     )
 }
 
-/// The scheme and authority of `host`, like gdpc's `f"{u.scheme}://{u.netloc}"`.
+/// The scheme and authority of `host`, like GDPC's `f"{u.scheme}://{u.netloc}"`.
 fn host_root(host: &str) -> String {
     let (scheme, rest) = host.split_once("://").unwrap_or(("", host));
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
@@ -940,8 +940,8 @@ fn decompress(raw: Vec<u8>, encoding: Option<&str>) -> Result<Vec<u8>, Interface
         .map_err(|error| InterfaceError::InvalidResponse(format!("failed to decompress: {error}")))
 }
 
-/// The `PUT /blocks` body: a JSON array of entries, each written as gdpc writes it, except that
-/// the ID is escaped: gdpc writes it raw, which lets an ID containing `"` inject JSON. Escaping
+/// The `PUT /blocks` body: a JSON array of entries, each written as GDPC writes it, except that
+/// the ID is escaped: GDPC writes it raw, which lets an ID containing `"` inject JSON. Escaping
 /// gives the same bytes for every valid ID.
 ///
 /// Consecutive equal blocks share their text after the position, so it is formatted once.

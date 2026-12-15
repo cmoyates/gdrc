@@ -1,8 +1,8 @@
-# Using gdrc efficiently
+# Using GDRC efficiently
 
-gdrc itself is fast. Most of the time in a build goes to the server: against a real Minecraft
+GDRC itself is fast. Most of the time in a build goes to the server: against a real Minecraft
 server (1.21.11 with the GDMC HTTP interface, on the same machine), each `PUT /blocks` entry costs
-about **20 µs of server time**, while gdrc spends about 0.1 µs preparing it. The advice below is
+about **20 µs of server time**, while GDRC spends about 0.1 µs preparing it. The advice below is
 ordered by how much it matters.
 
 Sections 1, 8 and 10 were measured against a live server, with `FlushMethod` and the scene described there.
@@ -13,26 +13,26 @@ from **fewer requests** or **less server work** are larger against a real game t
 
 ## 1. Keep the default bulk flush (`FlushMethod::Auto`)
 
-gdpc sends buffered blocks as one `PUT /blocks` entry each, and the interface handles those one
-at a time. gdrc's default, `FlushMethod::Auto`, sends the buffer as merged `fill` commands for
+GDPC sends buffered blocks as one `PUT /blocks` entry each, and the interface handles those one
+at a time. GDRC's default, `FlushMethod::Auto`, sends the buffer as merged `fill` commands for
 boxes of at least 64 equal blocks, and one structure file for the rest. These only use endpoints
 of the stock GDMC HTTP interface (no mod changes):
 
 | 30k-block scene (terrain, a palette house, stairs roof, glass dome, tower) | with block updates | without |
 | --- | ---: | ---: |
-| `FlushMethod::Blocks` (gdpc's way) | 966 ms | n/a (see below) |
+| `FlushMethod::Blocks` (GDPC's way) | 966 ms | n/a (see below) |
 | `FlushMethod::Structure`: one structure file | 75 ms | 49 ms |
 | `FlushMethod::Fill`: merged `fill` commands | 343 ms | 326 ms |
 | `FlushMethod::Auto` (default): `fill` for big boxes, a structure for the rest | 77 ms | 49 ms |
 
-`Auto` is 12–20× faster than gdpc's way here, and the world it built was identical, block for
+`Auto` is 12–20× faster than GDPC's way here, and the world it built was identical, block for
 block. It was never slower in small flushes either: from 1 to 256 scattered blocks it was as fast
 or up to 3.4× faster. For a solid 64×24×64 cuboid (98k blocks), `Blocks` takes 2.1 s and `Fill`
 80 ms (12 ms without block updates).
 
 Choose another method with `EditorOptions::flush_method` or `set_flush_method`:
 
-- `Blocks` when you need gdpc's exact behavior: per-block results, and the server completing
+- `Blocks` when you need GDPC's exact behavior: per-block results, and the server completing
   doors and beds from one half.
 - `Structure` for one request per flush.
 - `Fill` for builds made almost entirely of large solid boxes.
@@ -43,9 +43,9 @@ What the bulk methods give up compared with `Blocks`:
 - **Multi-part blocks aren't finished for you.** The server doesn't complete doors and beds: place
   both halves yourself.
 - **Data blocks may take the old path.** Blocks with block entity data (`Block::data`) that
-  don't end up in a `fill` command are sent with `PUT /blocks` after the structure (gdrc can't
+  don't end up in a `fill` command are sent with `PUT /blocks` after the structure (GDRC can't
   turn SNBT into structure NBT yet).
-- **`fill` needs loaded chunks.** It fails in unloaded chunks; gdrc then places those boxes with
+- **`fill` needs loaded chunks.** It fails in unloaded chunks; GDRC then places those boxes with
   the structure, which loads them.
 - **Older interfaces fall back.** If the interface doesn't report its data version (`OPTIONS /`,
   added in GDMC HTTP interface 1.4.3), the editor falls back to `Blocks` with a warning.
@@ -53,14 +53,14 @@ What the bulk methods give up compared with `Blocks`:
 Large buffers make bulk flushes pay off: each flush is one request, so raise `buffer_limit` to
 the size of your build (memory permitting).
 
-**Block updates.** With `Blocks`, buffered blocks always get block updates (a gdpc quirk:
+**Block updates.** With `Blocks`, buffered blocks always get block updates (a GDPC quirk:
 `set_do_block_updates(false)` only affects unbuffered placement). The bulk methods honor
 `set_do_block_updates(false)`, which skips neighbor updates (sand won't fall, water won't flow,
 fences won't connect until something updates them) and is about 1.5× faster.
 
 ## 2. Build in release mode
 
-An unoptimized (`dev`) build of gdrc is 9–60× slower:
+An unoptimized (`dev`) build of GDRC is 9–60× slower:
 
 | Benchmark | dev profile | release |
 | --- | ---: | ---: |
@@ -89,7 +89,7 @@ Without it, **every `place_block` call is an HTTP request**:
 
 That is 129× on loopback, and far more against a real server. Multi-block calls
 (`place_blocks`, every `geometry::place_*`, `Model::build`) buffer internally even when
-buffering is off, as in gdpc, so the difference only shows up for block-by-block loops. Turn
+buffering is off, as in GDPC, so the difference only shows up for block-by-block loops. Turn
 buffering on once (`EditorOptions { buffering: true, .. }` or `editor.set_buffering(true)`) and
 call `flush_buffer()` at the end. Dropping the editor also flushes, but it logs errors instead of
 returning them.
@@ -106,7 +106,7 @@ Each flush is one request, so the buffer limit sets the request count:
 | 4096 | 1 | 0.35 ms |
 
 Raise it for big builds (`set_buffer_limit(4096)` or more). The trade-offs: blocks reach the
-world later, and memory grows with the limit (gdrc pre-sizes the buffer up to 8192 entries).
+world later, and memory grows with the limit (GDRC pre-sizes the buffer up to 8192 entries).
 
 ## 5. Prefer one call for many blocks over a loop of single calls
 
@@ -169,7 +169,7 @@ real server it doesn't help:** the interface runs requests one at a time (HTTP a
 alike), so 4096 blocks took 87 ms with 1 worker and 87 ms with 4. A bigger buffer, or a bulk
 `FlushMethod`, cuts server time; extra workers don't.
 
-If you use it anyway: a failed background flush is only logged (`log::error!`), as in gdpc; it
+If you use it anyway: a failed background flush is only logged (`log::error!`), as in GDPC; it
 is not returned to your code. Install a `log` backend (e.g. `env_logger`) so you see those
 errors, and call `await_buffer_flushes(None)` before reading back what you placed.
 

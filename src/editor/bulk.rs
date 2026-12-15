@@ -48,7 +48,7 @@ fn palette_entry(block: &Block) -> Tag {
 }
 
 /// A structure file holding `blocks`, and the world position of its origin (the blocks' minimum
-/// corner). Blocks with block entity data (SNBT, which gdrc cannot parse into NBT) are left out
+/// corner). Blocks with block entity data (SNBT, which GDRC cannot parse into NBT) are left out
 /// and returned, to be placed another way.
 pub(super) struct StructureBatch<'b> {
     pub(crate) nbt: Vec<u8>,

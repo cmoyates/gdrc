@@ -1,4 +1,4 @@
-//! Port of gdpc `editor`: [`Editor`], high-level interaction with the Minecraft world.
+//! Port of GDPC `editor`: [`Editor`], high-level interaction with the Minecraft world.
 //!
 //! The editor talks to the GDMC HTTP interface, with a local coordinate system, block buffering
 //! and caching, multithreaded buffer flushing and a cached [`WorldSlice`].
@@ -39,19 +39,19 @@ pub enum EditorError {
     #[error(transparent)]
     WorldSlice(#[from] WorldSliceError),
     /// [`Editor::update_world_slice`] was called without a cached world slice
-    /// (gdpc: `RuntimeError`).
+    /// (GDPC: `RuntimeError`).
     #[error("no world slice is cached; call cache_world_slice first")]
     NoWorldSliceCached,
     /// Computing a shape failed (see [`VectorToolsError`]).
     #[error(transparent)]
     Transform(#[from] VectorToolsError),
-    /// A block's "rotation" state is not an integer (gdpc: `ValueError`).
+    /// A block's "rotation" state is not an integer (GDPC: `ValueError`).
     #[error(transparent)]
     InvalidRotationState(#[from] InvalidRotationStateError),
     /// A coordinate computation overflowed.
     #[error(transparent)]
     Overflow(#[from] OverflowError),
-    /// A block was placed in a cached world slice's columns but above its height (gdpc quirk:
+    /// A block was placed in a cached world slice's columns but above its height (GDPC quirk:
     /// `IndexError`, raised after the block was placed).
     #[error("index {index} is out of bounds for the world slice decay axis with size {size}")]
     DecayIndexOutOfBounds {
@@ -62,7 +62,7 @@ pub enum EditorError {
     },
 }
 
-/// A non-empty palette of blocks: a first block and any number of others (gdpc: a non-empty
+/// A non-empty palette of blocks: a first block and any number of others (GDPC: a non-empty
 /// `Sequence[Block]`; an empty one raises `IndexError` when sampled).
 ///
 /// Being non-empty by construction, sampling it cannot fail.
@@ -72,7 +72,7 @@ pub struct Palette<'a> {
     rest: &'a [Block],
 }
 
-/// A palette built from an empty sequence (gdpc: `IndexError` when sampled).
+/// A palette built from an empty sequence (GDPC: `IndexError` when sampled).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("cannot choose from an empty sequence")]
 pub struct EmptyPaletteError;
@@ -144,7 +144,7 @@ impl<'a> TryFrom<&'a Vec<Block>> for Palette<'a> {
     }
 }
 
-/// A block, or a palette of blocks to sample from (gdpc: `Block | Sequence[Block]`).
+/// A block, or a palette of blocks to sample from (GDPC: `Block | Sequence[Block]`).
 ///
 /// A one-block palette still draws from the palette picker; a single block does not.
 #[derive(Debug, Clone, Copy)]
@@ -169,7 +169,7 @@ impl<'a> From<Palette<'a>> for BlockOrPalette<'a> {
 }
 
 impl BlockOrPalette<'_> {
-    /// gdpc: `transformedBlockOrPalette`.
+    /// GDPC: `transformedBlockOrPalette`.
     pub(crate) fn transformed(
         self,
         transform: &Transform,
@@ -204,7 +204,7 @@ impl OwnedBlockOrPalette {
     }
 }
 
-/// The most entries [`OrderedBlocks::presize`] makes room for: gdpc's default cache limit.
+/// The most entries [`OrderedBlocks::presize`] makes room for: GDPC's default cache limit.
 const PRESIZE_LIMIT: usize = 8192;
 
 /// Blocks by position, in insertion order; re-inserting a position moves it to the end.
@@ -325,7 +325,7 @@ impl<'b> SharedBlocks<'b> {
 
 type FlushJob = Box<dyn FnOnce() + Send>;
 
-/// Worker threads for multithreaded buffer flushing (gdpc: a `ThreadPoolExecutor`).
+/// Worker threads for multithreaded buffer flushing (GDPC: a `ThreadPoolExecutor`).
 struct FlushPool {
     sender: Option<mpsc::Sender<FlushJob>>,
     workers: Vec<JoinHandle<()>>,
@@ -401,7 +401,7 @@ impl FlushPool {
 }
 
 impl Drop for FlushPool {
-    /// Runs the queued flushes, then stops the workers (gdpc: `shutdown(wait=True)`).
+    /// Runs the queued flushes, then stops the workers (GDPC: `shutdown(wait=True)`).
     fn drop(&mut self) {
         self.sender = None;
         for worker in self.workers.drain(..) {
@@ -412,7 +412,7 @@ impl Drop for FlushPool {
     }
 }
 
-/// How [`Editor::flush_buffer`] sends buffered blocks to the server. gdrc addition.
+/// How [`Editor::flush_buffer`] sends buffered blocks to the server. GDRC addition.
 ///
 /// The GDMC HTTP interface spends about 20 µs of server time per `PUT /blocks` entry, so for
 /// large builds the flush method matters far more than anything on the client. Measured against
@@ -430,8 +430,8 @@ impl Drop for FlushPool {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FlushMethod {
-    /// One `PUT /blocks` request listing every block, like gdpc. Buffered blocks always get
-    /// block updates (gdpc quirk), and the server reports a result per block.
+    /// One `PUT /blocks` request listing every block, like GDPC. Buffered blocks always get
+    /// block updates (GDPC quirk), and the server reports a result per block.
     Blocks,
     /// One `POST /structure` request with the buffer as a structure file (palette plus block
     /// list). Honors [`Editor::do_block_updates`]. Blocks with block entity data
@@ -444,7 +444,7 @@ pub enum FlushMethod {
     /// works in loaded chunks: boxes whose command fails are then placed as with `Structure`.
     Fill,
     /// [`Fill`](Self::Fill) for boxes of equal blocks of at least 64 blocks, and
-    /// [`Structure`](Self::Structure) for the rest. The default (gdrc divergence: gdpc always
+    /// [`Structure`](Self::Structure) for the rest. The default (GDRC divergence: GDPC always
     /// flushes as [`Blocks`](Self::Blocks)). On a server whose interface does not report its
     /// data version, the editor flushes as `Blocks` instead.
     #[default]
@@ -564,7 +564,7 @@ fn flush_commands(
     Ok(())
 }
 
-/// [`Editor`] settings (gdpc: the `Editor` constructor's keyword arguments).
+/// [`Editor`] settings (GDPC: the `Editor` constructor's keyword arguments).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditorOptions {
     /// The local coordinate system; see [`Editor::transform`].
@@ -581,7 +581,7 @@ pub struct EditorOptions {
     pub cache_limit: usize,
     /// See [`Editor::multithreading`].
     pub multithreading: bool,
-    /// See [`Editor::multithreading_workers`]. gdpc raises `ValueError` for 0; here 0 is not
+    /// See [`Editor::multithreading_workers`]. GDPC raises `ValueError` for 0; here 0 is not
     /// representable.
     pub multithreading_workers: NonZeroUsize,
     /// See [`Editor::retries`].
@@ -590,12 +590,12 @@ pub struct EditorOptions {
     pub timeout: Option<Duration>,
     /// See [`Editor::host`].
     pub host: String,
-    /// See [`Editor::flush_method`]. gdrc addition.
+    /// See [`Editor::flush_method`]. GDRC addition.
     pub flush_method: FlushMethod,
 }
 
 impl Default for EditorOptions {
-    /// gdpc's defaults: identity transform, no dimension, no buffering (limit 1024), no caching
+    /// GDPC's defaults: identity transform, no dimension, no buffering (limit 1024), no caching
     /// (limit 8192), no multithreading (1 worker), 4 retries, no timeout, [`DEFAULT_HOST`].
     fn default() -> Self {
         Self {
@@ -652,7 +652,7 @@ pub struct Editor {
     data_version: DataVersion,
 }
 
-/// The default palette picker: uniform, like gdpc's `random.choice`.
+/// The default palette picker: uniform, like GDPC's `random.choice`.
 #[expect(
     clippy::disallowed_methods,
     reason = "the one sanctioned source of randomness; replaceable via Editor::set_palette_picker"
@@ -746,7 +746,7 @@ impl Editor {
     }
 
     /// Replaces how blocks are picked from a palette: `picker(palette)` returns one of its
-    /// blocks. gdrc addition (gdpc always uses `random.choice`), for deterministic placement.
+    /// blocks. GDRC addition (GDPC always uses `random.choice`), for deterministic placement.
     pub fn set_palette_picker(
         &mut self,
         picker: impl for<'p> FnMut(Palette<'p>) -> &'p Block + Send + 'static,
@@ -772,7 +772,7 @@ impl Editor {
     }
 
     /// Runs `f` with `transform` pushed onto [`transform`](Self::transform), then restores the
-    /// original transform (gdpc: the `pushTransform` context manager). Pass
+    /// original transform (GDPC: the `pushTransform` context manager). Pass
     /// `Transform::default()` to only restore. The transform is not restored if `f` panics.
     ///
     /// # Errors
@@ -963,7 +963,7 @@ impl Editor {
         Ok(())
     }
 
-    /// How buffered blocks are sent to the server; see [`FlushMethod`]. gdrc addition.
+    /// How buffered blocks are sent to the server; see [`FlushMethod`]. GDRC addition.
     #[must_use]
     pub const fn flush_method(&self) -> FlushMethod {
         self.flush_method
@@ -1102,7 +1102,7 @@ impl Editor {
     /// Sets the build area (in global coordinates) and returns the new one.
     ///
     /// Sends the box's exclusive end as `/setbuildarea`'s inclusive end, so the build area grows
-    /// by one block along each axis (gdpc quirk).
+    /// by one block along each axis (GDPC quirk).
     ///
     /// # Errors
     ///
@@ -1214,7 +1214,7 @@ impl Editor {
     /// # Errors
     ///
     /// Returns an error if applying the transform or a request fails, if `block` is an empty
-    /// palette, or if `position` is in a cached world slice's columns but above its height (gdpc
+    /// palette, or if `position` is in a cached world slice's columns but above its height (GDPC
     /// quirk: `IndexError`, after the block was placed).
     pub fn place_block<'b>(
         &mut self,
@@ -1232,7 +1232,7 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// See [`place_block`](Self::place_block); buffering then stays on (gdpc quirk).
+    /// See [`place_block`](Self::place_block); buffering then stays on (GDPC quirk).
     pub fn place_blocks<'b>(
         &mut self,
         positions: impl IntoIterator<Item = IVec3>,
@@ -1268,7 +1268,7 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// See [`place_block`](Self::place_block); buffering then stays on (gdpc quirk).
+    /// See [`place_block`](Self::place_block); buffering then stays on (GDPC quirk).
     pub fn place_blocks_global<'b>(
         &mut self,
         positions: impl IntoIterator<Item = IVec3>,
@@ -1350,7 +1350,7 @@ impl Editor {
     /// on a worker thread (see [`await_buffer_flushes`](Self::await_buffer_flushes)), and errors
     /// are logged instead of returned.
     ///
-    /// Buffered blocks always get the block-update setting the editor was created with (gdpc
+    /// Buffered blocks always get the block-update setting the editor was created with (GDPC
     /// quirk).
     ///
     /// # Errors
@@ -1383,7 +1383,7 @@ impl Editor {
             FlushMethod::Blocks
         };
         let updates = BlockUpdates::Flags {
-            // The gdpc quirk applies only to gdpc's flush method.
+            // The GDPC quirk applies only to GDPC's flush method.
             do_block_updates: if method == FlushMethod::Blocks {
                 self.buffer_do_block_updates
             } else {
@@ -1471,7 +1471,7 @@ impl Editor {
     }
 
     /// [`load_world_slice`](Self::load_world_slice), then caches the slice (replacing any cached
-    /// one) for faster block and biome lookups (gdpc: `loadWorldSlice(cache=True)`).
+    /// one) for faster block and biome lookups (GDPC: `loadWorldSlice(cache=True)`).
     ///
     /// The editor assumes only it changes that part of the world; call
     /// [`update_world_slice`](Self::update_world_slice) after other changes.
@@ -1530,7 +1530,7 @@ impl Editor {
         self.client.clone().with_retries(0).get_version().map(drop)
     }
 
-    /// gdpc: `random.choice` for palettes.
+    /// GDPC: `random.choice` for palettes.
     fn pick(&mut self, blocks: &SharedBlocks<'_>) -> Arc<Block> {
         let palette = match blocks.blocks {
             BlockOrPalette::Block(_) => return Arc::clone(&blocks.first),
@@ -1581,7 +1581,7 @@ impl Editor {
         Ok((!decayed).then_some(slice))
     }
 
-    /// Marks `position` outdated in the cached world slice. Like gdpc, only checks the columns:
+    /// Marks `position` outdated in the cached world slice. Like GDPC, only checks the columns:
     /// below the slice, y wraps around numpy-style; above it, this fails.
     fn mark_decayed(&mut self, position: IVec3) -> Result<(), EditorError> {
         let Some(CachedWorldSlice { slice, decay }) = &mut self.world_slice else {

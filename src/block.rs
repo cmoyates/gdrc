@@ -37,7 +37,7 @@ fn shared_value(value: &str) -> SharedStr {
         .map_or_else(|| SharedStr::from(value), Arc::clone)
 }
 
-/// Block states: string keys and values in insertion order (gdpc uses an ordered `dict`, and
+/// Block states: string keys and values in insertion order (GDPC uses an ordered `dict`, and
 /// the order shows up in [`Block::state_string`]).
 ///
 /// The states are shared copy-on-write between clones: cloning a `BlockStates` (and so a
@@ -192,7 +192,7 @@ impl<K: Into<SharedStr>, V: Into<SharedStr>, const N: usize> From<[(K, V); N]> f
 /// The transform methods change the orientation-related states `axis`, `facing`, `half` and
 /// `rotation`.
 ///
-/// Cloning a block is cheap (gdrc divergence from gdpc's string fields): the ID, states and data
+/// Cloning a block is cheap (GDRC divergence from GDPC's string fields): the ID, states and data
 /// are shared, reference-counted strings.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Block {
@@ -205,7 +205,7 @@ pub struct Block {
 }
 
 impl Default for Block {
-    /// `minecraft:stone`, gdpc's default block.
+    /// `minecraft:stone`, GDPC's default block.
     fn default() -> Self {
         Self::new("minecraft:stone")
     }
@@ -225,7 +225,7 @@ impl Block {
     ///
     /// # Errors
     ///
-    /// Returns [`InvalidRotationStateError`] (gdpc: `ValueError`) if the "rotation" state is not
+    /// Returns [`InvalidRotationStateError`] (GDPC: `ValueError`) if the "rotation" state is not
     /// an integer; the block is then unchanged.
     pub fn transform(
         &mut self,
@@ -343,7 +343,7 @@ impl fmt::Display for Block {
     }
 }
 
-/// Returns transformed copies of a palette of blocks (gdpc: `transformedBlockOrPalette` with a
+/// Returns transformed copies of a palette of blocks (GDPC: `transformedBlockOrPalette` with a
 /// sequence; for a single block use [`Block::transformed`]).
 ///
 /// # Errors
@@ -361,7 +361,7 @@ pub fn transformed_palette(
 }
 
 impl<'de> serde::Deserialize<'de> for BlockStates {
-    /// Deserializes a JSON object of string states, keeping the order of the keys (gdpc builds
+    /// Deserializes a JSON object of string states, keeping the order of the keys (GDPC builds
     /// the states `dict` from the server's JSON, which keeps the order).
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct StatesVisitor;

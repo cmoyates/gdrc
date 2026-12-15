@@ -1,10 +1,11 @@
-# From BeautifulRust (lints/clippy.toml), with one change.
+# Strictest combination of BeautifulRust (lints/clippy.toml) and
+# https://www.namtao.com/rust-toolkit-2026/#clippy.
 
 # BeautifulRust sets this to 0 (flag any bool parameter). gdrc ports gdpc's API, whose
 # shape functions take bool flags (filled, hollow, closed, ...), so it keeps clippy's
 # default of 3. New APIs that are not ports should still prefer enums to bool parameters.
 max-fn-params-bools = 3
 
-# Tests may unwrap and print; a panic is the assertion.
+# Only the test exemption both sources grant. Tests may unwrap; a panic is the assertion.
+# Not exempted in tests: expect, panic, indexing/slicing, print.
 allow-unwrap-in-tests = true
-allow-print-in-tests = true

@@ -16,66 +16,70 @@ thiserror = "2.0.21"
 # TLS off: the GDMC HTTP interface is plain HTTP on localhost.
 ureq = { version = "3.6.0", default-features = false }
 
-# Lints from BeautifulRust (lints/lints.toml).
+# Lints: strictest union of BeautifulRust (lints/lints.toml) and
+# https://www.namtao.com/rust-toolkit-2026/#clippy. Everything denies.
 # CI enforces: cargo clippy --all-targets --all-features -- -D warnings
 
 [lints.rust]
-unsafe_op_in_unsafe_fn = "warn"
-missing_debug_implementations = "warn"
-missing_docs = "warn"
-unreachable_pub = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "deny"
+missing_docs = "deny"
+unreachable_pub = "deny"
+rust_2018_idioms = { level = "deny", priority = -1 }
 
 [lints.clippy]
-all = { level = "warn", priority = -1 }
-pedantic = { level = "warn", priority = -1 }
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
 
-# Panics: return errors, and give every intentional panic a reason.
-unwrap_used = "warn"
-expect_used = "allow"
-panic_in_result_fn = "warn"
-missing_panics_doc = "warn"
-missing_errors_doc = "warn"
-missing_assert_message = "warn"
+# Panics: return errors; no panicking shortcuts.
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+arithmetic_side_effects = "deny"
+unchecked_time_subtraction = "deny"
+panic = "deny"
+unreachable = "deny"
+unimplemented = "deny"
+todo = "deny"
+exit = "deny"
+panic_in_result_fn = "deny"
+missing_panics_doc = "deny"
+missing_errors_doc = "deny"
+missing_assert_message = "deny"
 
 # Suppressions must explain themselves and expire when no longer needed.
-allow_attributes = "warn"
-allow_attributes_without_reason = "warn"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
 
 # Unsafe must be justified.
-undocumented_unsafe_blocks = "warn"
-multiple_unsafe_ops_per_block = "warn"
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
 
 # API shape.
-fn_params_excessive_bools = "warn"
-struct_excessive_bools = "warn"
-clone_on_ref_ptr = "warn"
-redundant_clone = "warn"
-rc_buffer = "warn"
+fn_params_excessive_bools = "deny"
+struct_excessive_bools = "deny"
+clone_on_ref_ptr = "deny"
+redundant_clone = "deny"
+rc_buffer = "deny"
 
 # Idioms.
-string_add = "warn"
-wildcard_imports = "warn"
+string_add = "deny"
+wildcard_imports = "deny"
 
 # Evolution.
-exhaustive_enums = "warn"
+exhaustive_enums = "deny"
 
 # Output and debugging leftovers.
-dbg_macro = "warn"
-todo = "warn"
-print_stdout = "warn"
-print_stderr = "warn"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
 
 # Casts that silently lose information.
-as_conversions = "warn"
-cast_possible_truncation = "warn"
-cast_sign_loss = "warn"
-
-# Pedantic noise.
-module_name_repetitions = "allow"
-must_use_candidate = "allow"
-module_inception = "allow"
-enum_glob_use = "allow"
+as_conversions = "deny"
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"
 
 [dev-dependencies]
 mockito = "1.7.2"

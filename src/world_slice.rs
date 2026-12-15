@@ -82,6 +82,21 @@ impl BitArray {
         })
     }
 
+    /// Writes the entries in order into `out` (entries past the data are left as they are).
+    fn unpack_into(&self, out: &mut [u64]) {
+        let mask = 1_u64
+            .checked_shl(self.bits_per_entry)
+            .map_or(u64::MAX, |bit| bit.wrapping_sub(1));
+        let mut slots = out.iter_mut();
+        for &long in &self.longs {
+            let mut rest = u64::from_ne_bytes(long.to_ne_bytes());
+            for slot in slots.by_ref().take(self.entries_per_long) {
+                *slot = rest & mask;
+                rest = rest.checked_shr(self.bits_per_entry).unwrap_or(0);
+            }
+        }
+    }
+
     fn get(&self, index: usize) -> Result<usize, OverflowError> {
         // An empty array belongs to a palette with a single value.
         let long_index = index.checked_div(self.entries_per_long).or_overflow()?;
@@ -328,20 +343,27 @@ impl WorldSlice {
             let Some((_, heightmap)) = self.heightmaps.iter_mut().find(|(n, _)| n == name) else {
                 continue;
             };
-            for in_chunk in loop_2d(IVec2::ZERO, IVec2::splat(16)) {
-                let position = chunk_origin.try_add(in_chunk)?;
-                // numpy indexing: negative indices wrap, others out of range are skipped.
-                let (Some(x), Some(z)) = (
-                    numpy_index(position.x, heightmap.nrows()),
-                    numpy_index(position.y, heightmap.ncols()),
-                ) else {
-                    continue;
-                };
-                let index =
-                    usize::try_from(in_chunk.y.try_mul(16)?.try_add(in_chunk.x)?).or_overflow()?;
-                let value = i32::try_from(bit_array.get(index)?).or_overflow()?;
-                if let Some(cell) = heightmap.get_mut([x, z]) {
-                    *cell = value.try_add(y_begin)?;
+            let mut values = [0_u64; 16 * 16];
+            bit_array.unpack_into(&mut values);
+            // numpy indexing: negative indices wrap, others out of range are skipped. Any
+            // coordinate overflow fails, as every (x, z) pair is visited.
+            let mut rows = [None; 16];
+            let mut cols = [None; 16];
+            for (offset, (row, col)) in (0_i32..).zip(rows.iter_mut().zip(cols.iter_mut())) {
+                *row = numpy_index(chunk_origin.x.try_add(offset)?, heightmap.nrows());
+                *col = numpy_index(chunk_origin.y.try_add(offset)?, heightmap.ncols());
+            }
+            // x outer, z inner (as gdpc's loop): wrapped indices may hit a cell twice.
+            for (in_x, row) in rows.iter().enumerate() {
+                let Some(x) = *row else { continue };
+                for (in_z, col) in cols.iter().enumerate() {
+                    let Some(z) = *col else { continue };
+                    let index = in_z.try_mul(16)?.try_add(in_x)?;
+                    let raw_value = values.get(index).copied().unwrap_or(0);
+                    let value = i32::try_from(raw_value).or_overflow()?;
+                    if let Some(cell) = heightmap.get_mut([x, z]) {
+                        *cell = value.try_add(y_begin)?;
+                    }
                 }
             }
         }

@@ -17,6 +17,9 @@ pub const TAG_END: u8 = 0;
 /// data is rejected with [`NbtError::TooDeep`] instead of overflowing the stack.
 pub const MAX_DEPTH: usize = 512;
 
+/// Most list elements reserved before reading them (longer lists grow as they are read).
+const MAX_LIST_PREALLOCATION: usize = 1024;
+
 /// An NBT tag value.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -149,6 +152,16 @@ impl Compound {
             .iter()
             .find(|(key, _)| key == name)
             .map(|(_, tag)| tag)
+    }
+
+    /// The entry index (in file order) of the first tag named `name`.
+    pub(crate) fn position(&self, name: &str) -> Option<usize> {
+        self.entries.iter().position(|(key, _)| key == name)
+    }
+
+    /// The tag at entry index `index` (in file order).
+    pub(crate) fn entry(&self, index: usize) -> Option<&Tag> {
+        self.entries.get(index).map(|(_, tag)| tag)
     }
 
     /// Whether a tag named `name` exists.
@@ -307,6 +320,24 @@ impl Reader<'_> {
         Ok(bytes)
     }
 
+    /// Number of unread bytes.
+    const fn remaining(&self) -> usize {
+        self.data.len().saturating_sub(self.position)
+    }
+
+    /// `len` big-endian `N`-byte values, read in one bounds-checked slice.
+    fn array<T, const N: usize>(
+        &mut self,
+        len: usize,
+        from_be_bytes: fn([u8; N]) -> T,
+    ) -> Result<Vec<T>, NbtError> {
+        let bytes = self.slice(len.checked_mul(N).ok_or(NbtError::UnexpectedEof)?)?;
+        Ok(bytes
+            .chunks_exact(N)
+            .map(|chunk| from_be_bytes(chunk.try_into().unwrap_or([0; N])))
+            .collect())
+    }
+
     fn u8(&mut self) -> Result<u8, NbtError> {
         Ok(self.take::<1>()?[0])
     }
@@ -368,9 +399,15 @@ impl Reader<'_> {
                 let element_type = self.u8()?;
                 let len = self.length()?;
                 let items = self.nested(|reader| {
-                    (0..len)
-                        .map(|_| reader.payload(element_type))
-                        .collect::<Result<Vec<_>, _>>()
+                    // The length prefix is untrusted: every element takes at least one byte, so
+                    // the remaining data bounds it, and a constant caps the up-front reservation
+                    // per nesting level.
+                    let mut items =
+                        Vec::with_capacity(len.min(reader.remaining()).min(MAX_LIST_PREALLOCATION));
+                    for _ in 0..len {
+                        items.push(reader.payload(element_type)?);
+                    }
+                    Ok(items)
                 })?;
                 Tag::List(List {
                     element_type,
@@ -380,19 +417,11 @@ impl Reader<'_> {
             10 => Tag::Compound(self.compound()?),
             11 => {
                 let len = self.length()?;
-                Tag::IntArray(
-                    (0..len)
-                        .map(|_| Ok(i32::from_be_bytes(self.take()?)))
-                        .collect::<Result<_, NbtError>>()?,
-                )
+                Tag::IntArray(self.array(len, i32::from_be_bytes)?)
             }
             12 => {
                 let len = self.length()?;
-                Tag::LongArray(
-                    (0..len)
-                        .map(|_| Ok(i64::from_be_bytes(self.take()?)))
-                        .collect::<Result<_, NbtError>>()?,
-                )
+                Tag::LongArray(self.array(len, i64::from_be_bytes)?)
             }
             other => return Err(NbtError::InvalidTagType(other)),
         })

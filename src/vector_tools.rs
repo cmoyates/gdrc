@@ -2005,73 +2005,191 @@ impl<const N: usize> Grid<N> {
         Ok(coords)
     }
 
-    /// Flat indices of the axis-aligned neighbors of `flat` (connectivity 1).
-    fn neighbors(&self, flat: usize) -> Result<Vec<usize>, OverflowError> {
-        let coords = self.unravel(flat)?;
-        let mut neighbors = Vec::with_capacity(N.saturating_mul(2));
-        for ((&coord, &dim), &stride) in coords.iter().zip(&self.dims).zip(&self.strides) {
-            if coord > 0 {
-                neighbors.push(flat.try_sub(stride)?);
+    /// numpy's `argwhere` plus `offset`: the coordinates of the nonzero cells, in C order,
+    /// translated by `offset` and converted to `i32` (overflow if a nonzero cell's does not fit).
+    fn argwhere_global(&self, offset: [i64; N]) -> Result<Vec<[i32; N]>, OverflowError> {
+        let mut found = Vec::new();
+        let (Some(&row_len), Some(&offset_last)) = (self.dims.last(), offset.last()) else {
+            return Ok(found);
+        };
+        if row_len == 0 {
+            return Ok(found);
+        }
+        // Walk the rows along the last axis, advancing the outer coordinates like an odometer.
+        let mut coords = [0_i64; N];
+        let mut dims = [0_i64; N];
+        for (dim_i64, &dim) in dims.iter_mut().zip(&self.dims) {
+            *dim_i64 = i64::try_from(dim)?;
+        }
+        for row in self.cells.chunks_exact(row_len) {
+            // A cheap scan skips empty rows (most of a thickened line's grid).
+            if row.iter().any(|&cell| cell != 0) {
+                // The outer coordinates; the last one is set per cell.
+                let mut row_global = [0_i32; N];
+                for ((global, &coord), &o) in row_global
+                    .iter_mut()
+                    .zip(&coords)
+                    .zip(&offset)
+                    .take(N.saturating_sub(1))
+                {
+                    *global = i32::try_from(coord.try_add(o)?)?;
+                }
+                for (index, _) in (0_i64..).zip(row).filter(|&(_, &cell)| cell != 0) {
+                    let mut point = row_global;
+                    if let Some(last) = point.last_mut() {
+                        *last = i32::try_from(offset_last.try_add(index)?)?;
+                    }
+                    found.push(point);
+                }
             }
-            if coord.try_add(1)? < i64::try_from(dim)? {
-                neighbors.push(flat.try_add(stride)?);
+            for (coord, &dim) in coords.iter_mut().zip(&dims).rev().skip(1) {
+                *coord = coord.try_add(1)?;
+                if *coord < dim {
+                    break;
+                }
+                *coord = 0;
             }
         }
-        Ok(neighbors)
-    }
-
-    /// numpy's `argwhere`: coordinates of the nonzero cells, in C order.
-    fn argwhere(&self) -> Result<Vec<[i64; N]>, OverflowError> {
-        self.cells
-            .iter()
-            .enumerate()
-            .filter(|&(_, &cell)| cell != 0)
-            .map(|(flat, _)| self.unravel(flat))
-            .collect()
+        Ok(found)
     }
 
     /// skimage's `flood_fill(grid, seed, 1, connectivity=1)`.
+    ///
+    /// A scanline fill: the filled region (the unset cells connected to `seed`) does not depend
+    /// on the visit order. Each popped seed fills its run along the last axis, then queues one
+    /// seed per unset run in the neighboring rows next to it.
     fn flood_fill(&mut self, seed: usize) -> Result<(), OverflowError> {
-        let Some(&target) = self.cells.get(seed) else {
+        // Filling a region of set cells with 1 changes nothing.
+        if self.cells.get(seed) != Some(&0) {
+            return Ok(());
+        }
+        let Some(&row_len) = self.dims.last() else {
             return Ok(());
         };
-        let mut stack = vec![seed];
-        let mut visited = vec![false; self.cells.len()];
-        if let Some(seen) = visited.get_mut(seed) {
-            *seen = true;
+        let mut seed_coords = [0_usize; N];
+        for (coord, local) in seed_coords.iter_mut().zip(self.unravel(seed)?) {
+            *coord = usize::try_from(local)?;
         }
-        while let Some(flat) = stack.pop() {
-            if let Some(cell) = self.cells.get_mut(flat) {
-                *cell = 1;
+        let mut stack = vec![(seed, seed_coords)];
+        while let Some((flat, coords)) = stack.pop() {
+            let Some(&z) = coords.last() else {
+                continue;
+            };
+            let row_start = flat.try_sub(z)?;
+            let Some(row) = self.cells.get_mut(row_start..row_start.try_add(row_len)?) else {
+                continue;
+            };
+            // Already filled from another seed.
+            if row.get(z) != Some(&0) {
+                continue;
             }
-            for neighbor in self.neighbors(flat)? {
-                let unvisited = visited.get(neighbor) == Some(&false);
-                if unvisited && self.cells.get(neighbor) == Some(&target) {
-                    if let Some(seen) = visited.get_mut(neighbor) {
-                        *seen = true;
+            let (before, from_z) = row.split_at(z);
+            let left = before
+                .iter()
+                .rposition(|&cell| cell != 0)
+                .map_or(Ok(0), |set| set.try_add(1))?;
+            let right = z.try_add(
+                from_z
+                    .iter()
+                    .position(|&cell| cell != 0)
+                    .unwrap_or(from_z.len()),
+            )?;
+            if let Some(run) = row.get_mut(left..right) {
+                run.fill(1);
+            }
+            let outer_axes = N.saturating_sub(1);
+            for (axis, ((&coord, &dim), &stride)) in coords
+                .iter()
+                .zip(&self.dims)
+                .zip(&self.strides)
+                .enumerate()
+                .take(outer_axes)
+            {
+                let below = coord
+                    .checked_sub(1)
+                    .map(|neighbor| (row_start.checked_sub(stride), neighbor));
+                let above = coord
+                    .checked_add(1)
+                    .filter(|&neighbor| neighbor < dim)
+                    .map(|neighbor| (row_start.checked_add(stride), neighbor));
+                for (neighbor_start, neighbor_coord) in [below, above].into_iter().flatten() {
+                    let neighbor_start = neighbor_start.or_overflow()?;
+                    let Some(neighbor_run) = self
+                        .cells
+                        .get(neighbor_start.try_add(left)?..neighbor_start.try_add(right)?)
+                    else {
+                        continue;
+                    };
+                    let mut in_unset_run = false;
+                    for (index, &cell) in (left..).zip(neighbor_run) {
+                        if cell == 0 && !in_unset_run {
+                            let mut neighbor_coords = coords;
+                            if let Some(c) = neighbor_coords.get_mut(axis) {
+                                *c = neighbor_coord;
+                            }
+                            if let Some(c) = neighbor_coords.last_mut() {
+                                *c = index;
+                            }
+                            stack.push((neighbor_start.try_add(index)?, neighbor_coords));
+                        }
+                        in_unset_run = cell == 0;
                     }
-                    stack.push(neighbor);
                 }
             }
         }
         Ok(())
     }
 
-    /// scipy's `binary_dilation(grid, iterations=iterations)` with the default cross structure.
-    fn binary_dilate(&mut self, iterations: usize) -> Result<(), OverflowError> {
-        for _ in 0..iterations {
-            let mut dilated = Vec::with_capacity(self.cells.len());
-            for (flat, &cell) in self.cells.iter().enumerate() {
-                let set = cell != 0
-                    || self
-                        .neighbors(flat)?
-                        .into_iter()
-                        .any(|neighbor| self.cells.get(neighbor).is_some_and(|&c| c != 0));
-                dilated.push(u8::from(set));
+    /// Sets every in-bounds cell within L1 distance `radius` of `center`: one `center`'s share of
+    /// scipy's `binary_dilation(grid, iterations=radius)` with the default cross structure (`radius`
+    /// cross dilations reach exactly the L1 ball, and a monotone path between two in-bounds cells
+    /// stays in bounds, so the per-iteration clipping drops nothing extra).
+    fn set_l1_ball(&mut self, center: [i64; N], ball: &[[i64; N]]) -> Result<(), OverflowError> {
+        'cells: for offset in ball {
+            let mut flat = 0_usize;
+            for (((&c, &o), &dim), &stride) in
+                center.iter().zip(offset).zip(&self.dims).zip(&self.strides)
+            {
+                let Ok(coord) = usize::try_from(c.try_add(o)?) else {
+                    continue 'cells;
+                };
+                if coord >= dim {
+                    continue 'cells;
+                }
+                flat = flat.try_add(coord.try_mul(stride)?)?;
             }
-            self.cells = dilated;
+            if let Some(cell) = self.cells.get_mut(flat) {
+                *cell = 1;
+            }
         }
         Ok(())
+    }
+}
+
+/// The offsets within L1 distance `radius` of the origin, in `N` dimensions.
+fn l1_ball<const N: usize>(radius: i64) -> Result<Vec<[i64; N]>, OverflowError> {
+    let mut ball = Vec::new();
+    let mut offset = [radius.try_neg()?; N];
+    loop {
+        if offset.iter().map(|o| o.saturating_abs()).sum::<i64>() <= radius {
+            ball.push(offset);
+        }
+        // Odometer over [-radius, radius]^N.
+        let mut axis = N;
+        loop {
+            let Some(next) = axis.checked_sub(1) else {
+                return Ok(ball);
+            };
+            axis = next;
+            let Some(o) = offset.get_mut(axis) else {
+                return Ok(ball);
+            };
+            if *o < radius {
+                *o = o.try_add(1)?;
+                break;
+            }
+            *o = radius.try_neg()?;
+        }
     }
 }
 
@@ -2082,18 +2200,6 @@ fn local_coords<const N: usize>(point: [i32; N], offset: [i32; N]) -> [i64; N] {
         *l = i64::from(p).saturating_sub(i64::from(o));
     }
     local
-}
-
-/// `coords + offset`, converted back to `i32`.
-fn global_coords<const N: usize>(
-    coords: [i64; N],
-    offset: [i64; N],
-) -> Result<[i32; N], OverflowError> {
-    let mut global = [0; N];
-    for ((g, &c), &o) in global.iter_mut().zip(&coords).zip(&offset) {
-        *g = i32::try_from(c.try_add(o)?)?;
-    }
-    Ok(global)
 }
 
 /// The shared body of [`filled_2d`] and [`filled_3d`].
@@ -2121,12 +2227,7 @@ fn filled_points<const N: usize>(
             *cell = cell.saturating_sub(point);
         }
     }
-    let offset = offset.map(i64::from);
-    Ok(filled
-        .argwhere()?
-        .into_iter()
-        .map(|coords| global_coords(coords, offset))
-        .collect::<Result<_, _>>()?)
+    Ok(filled.argwhere_global(offset.map(i64::from))?)
 }
 
 /// Fills the shape outlined by `points`, starting at `seed_point`, and returns the resulting
@@ -2193,24 +2294,28 @@ pub fn filled_3d(
     .collect())
 }
 
-/// gdpc's `_lineArray`: points on the line from `begin` to `end`, optionally thickened.
+/// Appends the points of gdpc's unthickened `_lineArray` from `begin` to `end` to `points`
+/// (nothing if `begin == end`).
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     clippy::as_conversions,
     reason = "mirrors numpy's float interpolation and rint"
 )]
-fn line_points<const N: usize>(
+fn push_line_points<const N: usize>(
     begin: [i32; N],
     end: [i32; N],
-    width: i32,
-) -> Result<Vec<[i32; N]>, VectorToolsError> {
+    points: &mut Vec<[i32; N]>,
+) -> Result<(), VectorToolsError> {
     let delta = local_coords(end, begin);
     let max_delta = delta.iter().map(|d| d.saturating_abs()).max().unwrap_or(0);
     if max_delta == 0 {
-        return Ok(Vec::new());
+        return Ok(());
     }
-    let mut points = Vec::new();
+    // Exact when `max_delta^2` fits: then no `d * step` below overflows, so every point is pushed.
+    if max_delta.checked_mul(max_delta).is_some() {
+        points.reserve(usize::try_from(max_delta)?.saturating_add(1));
+    }
     for step in 0..=max_delta {
         let mut point = [0; N];
         for ((p, &d), &b) in point.iter_mut().zip(&delta).zip(&begin) {
@@ -2219,9 +2324,22 @@ fn line_points<const N: usize>(
         }
         points.push(point);
     }
-    if width <= 1 {
+    Ok(())
+}
+
+/// gdpc's `_lineArray`: points on the line from `begin` to `end`, optionally thickened.
+fn line_points<const N: usize>(
+    begin: [i32; N],
+    end: [i32; N],
+    width: i32,
+) -> Result<Vec<[i32; N]>, VectorToolsError> {
+    let mut points = Vec::new();
+    push_line_points(begin, end, &mut points)?;
+    if points.is_empty() || width <= 1 {
         return Ok(points);
     }
+    // `points` holds `max_delta + 1` points.
+    let max_delta = i64::try_from(points.len())?.try_sub(1)?;
     let mut min_point = [0_i32; N];
     for ((m, &b), &e) in min_point.iter_mut().zip(&begin).zip(&end) {
         *m = b.min(e);
@@ -2229,23 +2347,20 @@ fn line_points<const N: usize>(
     let width = i64::from(width);
     let array_width = usize::try_from(max_delta.try_add(width.try_mul(2)?)?).unwrap_or(0);
     let mut grid = Grid::new([array_width; N])?;
+    let ball = l1_ball::<N>(width.try_sub(1)?)?;
     for &point in &points {
         let mut local = local_coords(point, min_point);
         for coord in &mut local {
             *coord = coord.try_add(width)?;
         }
         grid.set(local)?;
+        grid.set_l1_ball(local, &ball)?;
     }
-    grid.binary_dilate(usize::try_from(width.try_sub(1)?).unwrap_or(0))?;
     let mut offset = [0_i64; N];
     for (o, &m) in offset.iter_mut().zip(&min_point) {
         *o = i64::from(m).try_sub(width)?;
     }
-    Ok(grid
-        .argwhere()?
-        .into_iter()
-        .map(|coords| global_coords(coords, offset))
-        .collect::<Result<_, _>>()?)
+    Ok(grid.argwhere_global(offset)?)
 }
 
 /// Returns the points on the line between `begin` and `end` (inclusive).
@@ -2292,9 +2407,9 @@ fn segments<T: Copy>(points: &[T], closed: bool) -> impl Iterator<Item = (T, T)>
 pub fn line_sequence_2d(points: &[IVec2], closed: bool) -> Result<Vec<IVec2>, VectorToolsError> {
     let mut out = Vec::new();
     for (a, b) in segments(points, closed) {
-        out.extend(line_2d(a, b, 1)?);
+        push_line_points(a.to_array(), b.to_array(), &mut out)?;
     }
-    Ok(out)
+    Ok(out.into_iter().map(IVec2::from_array).collect())
 }
 
 /// Returns all points on the lines that connect `points` (and the last to the first if `closed`).
@@ -2305,9 +2420,9 @@ pub fn line_sequence_2d(points: &[IVec2], closed: bool) -> Result<Vec<IVec2>, Ve
 pub fn line_sequence_3d(points: &[IVec3], closed: bool) -> Result<Vec<IVec3>, VectorToolsError> {
     let mut out = Vec::new();
     for (a, b) in segments(points, closed) {
-        out.extend(line_3d(a, b, 1)?);
+        push_line_points(a.to_array(), b.to_array(), &mut out)?;
     }
-    Ok(out)
+    Ok(out.into_iter().map(IVec3::from_array).collect())
 }
 
 /// `center + (x, y)`.
@@ -2594,16 +2709,18 @@ pub fn fitting_cylinder(
     let mut points = base_points.clone();
     if hn != h0 {
         let height = hn.try_sub(h0)?;
-        let along_axis = |distance: i32| add_dimension(IVec2::ZERO, axis, distance);
-        let top = along_axis(height);
-        for &p in &base_points {
-            points.push(p.try_add(top)?);
-        }
+        // Every base and body point lies at `h0` along the axis, so shifting it by `i` sets that
+        // component to `h0 + i` (at most `hn`): one checked add per layer, not per point.
+        let push_layer = |points: &mut Vec<IVec3>, layer_points: &[IVec3], layer: i32| {
+            points.extend(
+                layer_points
+                    .iter()
+                    .map(|&p| add_dimension(drop_dimension(p, axis), axis, layer)),
+            );
+        };
+        push_layer(&mut points, &base_points, hn);
         for i in 1..height {
-            let shift = along_axis(i);
-            for &p in &body_points {
-                points.push(p.try_add(shift)?);
-            }
+            push_layer(&mut points, &body_points, h0.try_add(i)?);
         }
     }
     Ok(points)
@@ -2648,9 +2765,12 @@ pub fn ellipsoid(
         ])
     };
     let shape = radii.try_add(IVec3::splat(2))?;
+    let square = |v: i32| f64::from(v) * f64::from(v);
+    if shape.cmpgt(IVec3::ZERO).all() {
+        return ellipsoid_positive(shape, radii, hollow, octants);
+    }
     let mut solid = Grid::new(shape.to_array().map(|s| usize::try_from(s).unwrap_or(0)))?;
     let mut points = Vec::new();
-    let square = |v: i32| f64::from(v) * f64::from(v);
     for local in loop_3d(IVec3::ZERO, shape) {
         let e_val = square(local.x) / square(radii.x)
             + square(local.y) / square(radii.y)
@@ -2673,6 +2793,78 @@ pub fn ellipsoid(
                     || !is_solid(local.try_add(Z_3D)?)?);
             if shell {
                 points.extend(octants(local)?);
+            }
+        }
+    }
+    Ok(points)
+}
+
+/// [`ellipsoid`]'s body when every component of `shape` is positive (every real diameter): the
+/// same points in the same order, with the per-axis terms of the ellipse equation precomputed and
+/// the solid grid indexed directly (every lookup is in bounds, so none of the general path's
+/// index errors can occur).
+fn ellipsoid_positive(
+    shape: IVec3,
+    radii: IVec3,
+    hollow: bool,
+    octants: impl Fn(IVec3) -> Result<[IVec3; 8], OverflowError>,
+) -> Result<Vec<IVec3>, VectorToolsError> {
+    let [size_x, size_y, size_z] = shape.to_array().map(|s| usize::try_from(s).unwrap_or(0));
+    // The general path's grid: its size overflows exactly when this does.
+    let volume = size_x.try_mul(size_y)?.try_mul(size_z)?;
+    // `local^2 / radius^2` per axis: the same divisions, summed in the same order.
+    let terms = |size: i32, radius: i32| -> Vec<f64> {
+        let radius_squared = f64::from(radius) * f64::from(radius);
+        (0..size)
+            .map(|v| f64::from(v) * f64::from(v) / radius_squared)
+            .collect()
+    };
+    let (terms_x, terms_y, terms_z) = (
+        terms(shape.x, radii.x),
+        terms(shape.y, radii.y),
+        terms(shape.z, radii.z),
+    );
+    let mut solid = Vec::with_capacity(if hollow { volume } else { 0 });
+    let mut points = Vec::new();
+    for (x, &term_x) in (0..).zip(&terms_x) {
+        for (y, &term_y) in (0..).zip(&terms_y) {
+            for (z, &term_z) in (0..).zip(&terms_z) {
+                let e_val = term_x + term_y + term_z;
+                let local = IVec3::new(x, y, z);
+                let in_line_with_center = local.cmpeq(IVec3::ZERO).bitmask().count_ones() >= 2;
+                let inside = e_val <= 1.0 && (!in_line_with_center || e_val < 1.0);
+                if hollow {
+                    solid.push(inside);
+                } else if inside {
+                    points.extend(octants(local)?);
+                }
+            }
+        }
+    }
+    if hollow {
+        let plane = size_y.try_mul(size_z)?;
+        for x in 0..shape.x.try_sub(1)? {
+            let plane_start = usize::try_from(x)?.try_mul(plane)?;
+            for y in 0..shape.y.try_sub(1)? {
+                let row_start = plane_start.try_add(usize::try_from(y)?.try_mul(size_z)?)?;
+                let row = |start: usize| solid.get(start..).unwrap_or_default();
+                let (here, next_x, next_y) = (
+                    row(row_start),
+                    row(row_start.try_add(plane)?),
+                    row(row_start.try_add(size_z)?),
+                );
+                let next_z = here.get(1..).unwrap_or_default();
+                for ((((z, &solid_here), &solid_x), &solid_y), &solid_z) in
+                    (0..shape.z.try_sub(1)?)
+                        .zip(here)
+                        .zip(next_x)
+                        .zip(next_y)
+                        .zip(next_z)
+                {
+                    if solid_here && (!solid_x || !solid_y || !solid_z) {
+                        points.extend(octants(IVec3::new(x, y, z))?);
+                    }
+                }
             }
         }
     }
@@ -2768,4 +2960,22 @@ pub fn neighbors_3d(
         }
     }
     Ok(neighbors)
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::IVec3;
+
+    use super::line_3d;
+
+    /// A thick line whose grid offset (`min - width`) lies below `i32::MIN` while every point of
+    /// the line fits: only the points are converted back to `i32`, so this is not an overflow.
+    #[test]
+    fn wide_line_grid_offset_below_i32_min_is_not_an_overflow() {
+        for axis in [IVec3::X, IVec3::Z] {
+            let begin = axis * (i32::MIN + 2);
+            let points = line_3d(begin, axis * (i32::MIN + 4), 3).unwrap();
+            assert_eq!(points.iter().map(|p| p.min_element()).min(), Some(i32::MIN));
+        }
+    }
 }

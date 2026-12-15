@@ -154,7 +154,7 @@ impl Model {
                     };
                     let mut block_to_place = block.clone();
                     if let Some(&id) = substitutions.get(&block.id.as_deref()) {
-                        block_to_place.id = Some(id.to_owned());
+                        block_to_place.id = Some(id.into());
                     }
                     editor.place_block(position, &block_to_place, replace)?;
                 }

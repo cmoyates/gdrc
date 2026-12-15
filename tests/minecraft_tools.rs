@@ -40,7 +40,7 @@ fn sign_from(a: &Value) -> SignData<'_> {
 
 fn block_json(block: &Block) -> Value {
     let states: Vec<Value> = block.states.iter().map(|(k, v)| json!([k, v])).collect();
-    json!({"id": block.id, "states": states, "data": block.data})
+    json!({"id": block.id.as_deref(), "states": states, "data": block.data.as_deref()})
 }
 
 fn run_case(name: &str, a: &Value) -> Value {
@@ -102,7 +102,7 @@ fn run_case(name: &str, a: &Value) -> Value {
                 "no Rust dispatch for fixture function {name}"
             );
             let block = Block {
-                id: a["id"].as_str().map(ToOwned::to_owned),
+                id: a["id"].as_str().map(Into::into),
                 ..Block::default()
             };
             #[expect(deprecated, reason = "testing the deprecated function")]

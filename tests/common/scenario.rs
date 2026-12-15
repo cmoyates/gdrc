@@ -9,7 +9,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
 use gdrc::block::{Block, BlockStates};
-use gdrc::editor::{BlockOrPalette, Editor, EditorError, EditorOptions, Palette};
+use gdrc::editor::{BlockOrPalette, Editor, EditorError, EditorOptions, FlushMethod, Palette};
 use gdrc::transform::Transform;
 use gdrc::vector_tools::{Box, Rect, Rotation};
 use gdrc::world_slice::WorldSlice;
@@ -256,12 +256,9 @@ pub fn block_from(spec: &Value) -> Block {
         })
         .unwrap_or_default();
     Block {
-        id: spec["id"].as_str().map(ToOwned::to_owned),
+        id: spec["id"].as_str().map(Into::into),
         states,
-        data: spec
-            .get("data")
-            .and_then(Value::as_str)
-            .map(ToOwned::to_owned),
+        data: spec.get("data").and_then(Value::as_str).map(Into::into),
     }
 }
 
@@ -269,7 +266,7 @@ pub fn block_from(spec: &Value) -> Block {
 #[must_use]
 pub fn block_json(block: &Block) -> Value {
     let states: Vec<Value> = block.states.iter().map(|(k, v)| json!([k, v])).collect();
-    json!({"id": block.id, "states": states, "data": block.data})
+    json!({"id": block.id.as_deref(), "states": states, "data": block.data.as_deref()})
 }
 
 /// A box as fixture JSON.
@@ -328,6 +325,8 @@ pub fn editor_for(settings: &Value, host: String) -> Editor {
     let flag = |key: &str| settings.get(key).and_then(Value::as_bool).unwrap_or(false);
     let defaults = EditorOptions::default();
     let mut editor = Editor::new(EditorOptions {
+        // gdpc flushes with PUT /blocks.
+        flush_method: FlushMethod::Blocks,
         transform: settings
             .get("transform")
             .map_or_else(Transform::default, transform_from),

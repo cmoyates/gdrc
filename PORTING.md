@@ -247,8 +247,8 @@ Deliberate differences:
 
 | gdpc | gdrc |
 |---|---|
-| `Block(id, states, data)` | `Block { id: Option<String>, states: BlockStates, data: Option<String> }`; `Block::new(id)`; `Default` is stone |
-| `dict[str, str]` states | `BlockStates` (insertion-ordered, like a Python `dict`) |
+| `Block(id, states, data)` | `Block { id: Option<SharedStr>, states: BlockStates, data: Option<SharedStr> }` (`SharedStr = Arc<str>`: clones share the strings, so copying a block allocates nothing); `Block::new(id)`; `Default` is stone |
+| `dict[str, str]` states | `BlockStates` (insertion-ordered, like a Python `dict`; copy-on-write between clones; `insert` takes `impl Into<Arc<str>>`, `remove` returns `Arc<str>`) |
 | `transform`, `transformed`, `stateString`, `__str__` | `transform`, `transformed`, `state_string`, `Display` |
 | `fromBlockStateTag` | `Block::from_block_state_tag` → `Option<Block>` (`None` without a string `Name`) |
 | `transformedBlockOrPalette` | `Block::transformed` for one block, `block::transformed_palette` for a palette |
@@ -348,6 +348,7 @@ them in a `Client` (`Client::new(host).with_retries(n).with_timeout(Some(d))`, `
 | `getHeightmap(position, size, heightmapType, blocks, yMin, yMax, dimension)` | `get_heightmap(&HeightmapRequest) -> Array2<i32>` |
 | `placeEntities`, `updateEntities`, `removeEntities`, `getEntities`, `getPlayers` | snake_case; JSON in/out as `serde_json::Value` |
 | `getVersion` | `get_version -> String` |
+| (none) | `get_data_version -> i32` (`OPTIONS /`, gdrc addition: the data version structure files need) |
 | `InterfaceConnectionError`, `InterfaceInternalError`, `BuildAreaNotSetError` | `InterfaceError::{Connection, Internal, BuildAreaNotSet}`; malformed responses (gdpc: `JSONDecodeError`/`KeyError`/`TypeError`) are `InvalidResponse`; other `requests` errors are `Http` |
 
 Tests: the fixture is recorded by running gdpc against a local HTTP server with canned responses
@@ -427,6 +428,7 @@ Corrupt palette indices (out of range) return `WorldSliceError::InvalidChunkData
 | `updateWorldSlice` (`RuntimeError` if none cached) | `update_world_slice()` (`EditorError::NoWorldSliceCached`) |
 | `__del__` / `atexit` cleanup | `Drop`: flush, wait for flushes, join workers; errors are logged |
 | `ThreadPoolExecutor` | std threads over an `mpsc` channel with a pending-count `Condvar` |
+| (none) | `FlushMethod` (gdrc addition, `EditorOptions::flush_method` / `set_flush_method`): `Blocks` (gdpc's `PUT /blocks`), `Structure` (one `POST /structure`), `Fill` (merged `fill` commands), `Auto` (both; **the default, a deliberate divergence from gdpc**, falling back to `Blocks` when `OPTIONS /` has no `DataVersion`). The gdpc characterization tests and the output snapshots pin `Blocks`. The bulk methods honor the live `do_block_updates` (no buffered-updates quirk); failed `fill` commands fall back to the structure. See `docs/PERFORMANCE.md` |
 
 Tests: gdpc `tests/cases_editor.py` runs six scripted scenarios (direct, buffering, caching,
 world_slice, multithreading, drop) against a fake GDMC server with simple rules and records each

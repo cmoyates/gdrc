@@ -82,5 +82,27 @@ cast_possible_truncation = "deny"
 cast_sign_loss = "deny"
 
 [dev-dependencies]
+divan = "0.1.21"
 mockito = "1.7.2"
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+
+# Benchmarks (divan). Run all: `cargo bench`; one: `cargo bench --bench shapes`.
+[[bench]]
+name = "shapes"
+harness = false
+
+[[bench]]
+name = "blocks"
+harness = false
+
+[[bench]]
+name = "world"
+harness = false
+
+[[bench]]
+name = "editor"
+harness = false
+
+[[bench]]
+name = "usage"
+harness = false

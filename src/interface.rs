@@ -236,6 +236,7 @@ enum Method {
     Post,
     Patch,
     Delete,
+    Options,
 }
 
 /// A response with its body read and decompressed.
@@ -401,6 +402,7 @@ impl Client {
             Method::Delete => with_headers!(self.agent.delete(url))
                 .force_send_body()
                 .send(body),
+            Method::Options => with_headers!(self.agent.options(url)).call(),
         }
     }
 
@@ -445,9 +447,9 @@ impl Client {
             .map(|entry| {
                 let data = entry.data.filter(|data| data != "{}");
                 let block = Block {
-                    id: Some(entry.id),
+                    id: Some(entry.id.into()),
                     states: entry.state,
-                    data,
+                    data: data.map(Into::into),
                 };
                 (IVec3::new(entry.x, entry.y, entry.z), block)
             })
@@ -503,11 +505,7 @@ impl Client {
         dimension: Option<&str>,
         updates: &BlockUpdates,
     ) -> Result<Vec<Result<i64, String>>, InterfaceError> {
-        let entries: Vec<String> = blocks
-            .into_iter()
-            .map(|(position, block)| place_blocks_entry(position, block))
-            .collect();
-        let body = format!("[{}]", entries.join(","));
+        let body = place_blocks_body(blocks);
         let mut query = Query::default();
         query.push_opt("dimension", dimension).push_updates(updates);
         let results: Vec<Value> = self
@@ -883,6 +881,22 @@ impl Client {
             .request(Method::Get, "/version", &Query::default(), None, &[])?
             .text())
     }
+
+    /// Returns the Minecraft data version of the server (`OPTIONS /`), as needed in structure
+    /// files. gdrc addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails or the response has no `DataVersion`.
+    pub fn get_data_version(&self) -> Result<i32, InterfaceError> {
+        let info: Value = self
+            .request(Method::Options, "/", &Query::default(), None, &[])?
+            .json()?;
+        info.get("DataVersion")
+            .and_then(Value::as_i64)
+            .and_then(|version| i32::try_from(version).ok())
+            .ok_or_else(|| InterfaceError::InvalidResponse("no DataVersion".to_owned()))
+    }
 }
 
 fn build_agent(timeout: Option<Duration>) -> ureq::Agent {
@@ -926,30 +940,85 @@ fn decompress(raw: Vec<u8>, encoding: Option<&str>) -> Result<Vec<u8>, Interface
         .map_err(|error| InterfaceError::InvalidResponse(format!("failed to decompress: {error}")))
 }
 
-/// One element of the `PUT /blocks` body, written as gdpc writes it, except that the ID is
-/// escaped: gdpc writes it raw, which lets an ID containing `"` inject JSON. Escaping gives the
-/// same bytes for every valid ID.
-fn place_blocks_entry(position: IVec3, block: &Block) -> String {
-    let id = python_json_string(block.id.as_deref().unwrap_or("None"));
-    let mut entry = format!(
-        "{{\"x\":{},\"y\":{},\"z\":{},\"id\":{id}",
-        position.x, position.y, position.z
+/// The `PUT /blocks` body: a JSON array of entries, each written as gdpc writes it, except that
+/// the ID is escaped: gdpc writes it raw, which lets an ID containing `"` inject JSON. Escaping
+/// gives the same bytes for every valid ID.
+///
+/// Consecutive equal blocks share their text after the position, so it is formatted once.
+fn place_blocks_body<'b>(blocks: impl IntoIterator<Item = (IVec3, &'b Block)>) -> String {
+    let mut body = String::from("[");
+    let mut previous: Option<&Block> = None;
+    let mut fields = String::new();
+    for (position, block) in blocks {
+        if previous.is_some() {
+            body.push(',');
+        }
+        if previous != Some(block) {
+            fields.clear();
+            write_block_fields(&mut fields, block);
+            previous = Some(block);
+        }
+        body.push_str("{\"x\":");
+        push_decimal(&mut body, position.x);
+        body.push_str(",\"y\":");
+        push_decimal(&mut body, position.y);
+        body.push_str(",\"z\":");
+        push_decimal(&mut body, position.z);
+        body.push(',');
+        body.push_str(&fields);
+    }
+    body.push(']');
+    body
+}
+
+/// Appends `value` in decimal, as `Display` writes it, without the formatting machinery.
+fn push_decimal(out: &mut String, value: i32) {
+    if value < 0 {
+        out.push('-');
+    }
+    let mut remaining = value.unsigned_abs();
+    // `u32::MAX` has 10 digits.
+    let mut digits = ['0'; 10];
+    let mut last = 0;
+    for (index, digit) in digits.iter_mut().enumerate() {
+        *digit = char::from_digit(remaining % 10, 10).unwrap_or('0');
+        remaining /= 10;
+        if remaining == 0 {
+            last = index;
+            break;
+        }
+    }
+    for digit in digits.iter().take(last.saturating_add(1)).rev() {
+        out.push(*digit);
+    }
+}
+
+/// The part of a `PUT /blocks` entry after the position: ID, states, data and the closing `}`.
+fn write_block_fields(entry: &mut String, block: &Block) {
+    let _ = write!(
+        entry,
+        "\"id\":{}",
+        python_json_string(block.id.as_deref().unwrap_or("None"))
     );
     if !block.states.is_empty() {
-        let states: Vec<String> = block
-            .states
-            .iter()
-            .map(|(key, value)| {
-                format!("{}:{}", python_json_string(key), python_json_string(value))
-            })
-            .collect();
-        let _ = write!(entry, ",\"state\":{{{}}}", states.join(","));
+        entry.push_str(",\"state\":{");
+        for (index, (key, value)) in block.states.iter().enumerate() {
+            if index > 0 {
+                entry.push(',');
+            }
+            let _ = write!(
+                entry,
+                "{}:{}",
+                python_json_string(key),
+                python_json_string(value)
+            );
+        }
+        entry.push('}');
     }
     if let Some(data) = &block.data {
         let _ = write!(entry, ",\"data\":{}", python_str_repr(data));
     }
     entry.push('}');
-    entry
 }
 
 fn missing_key(key: &str) -> InterfaceError {

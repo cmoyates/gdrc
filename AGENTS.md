@@ -10,6 +10,7 @@ Project skills live in `.agents/skills/` (symlinked into `.claude/skills/`), pin
 - `rust-review`: reviewing Rust code.
 - `rust-port`: porting other languages to Rust.
 - `blazing-rust`: performance work; measure first, using `--release`.
+- `perf-hunt` (local, adapted from imranbarbhuiya/skills, MIT): the optimization-pass process for gdrc (benches, fixtures as the correctness oracle, one change at a time). Not in `skills-lock.json`.
 
 ## Before handing back code
 
@@ -22,6 +23,20 @@ cargo test --doc   # nextest skips doctests
 
 - Lints are configured in `Cargo.toml` `[lints]` and `clippy.toml` (BeautifulRust config). Fix lints, don't silence them; when you must, use `#[expect(lint, reason = "...")]` on the narrowest item. Never `#![deny(warnings)]` in source.
 - No new dependencies or build-profile changes (LTO, codegen-units, etc.) without asking.
+
+## Benchmarks
+
+divan benches in `benches/` (`shapes`, `blocks`, `world`, `editor`, `usage`; `editor` and `usage` drive a real `Editor` against an in-process HTTP stub). `usage` compares ways of calling the library and backs `docs/PERFORMANCE.md`: update the guide's numbers when they change. Every bench unwraps its result, so it times only the success path. `scripts/bench.py` runs each benchmark function in its own process (in one process, results depend on what ran before, through allocator state).
+
+```bash
+scripts/bench.py run before --repeat 3                 # all; saves target/bench/before.json
+scripts/bench.py run after --repeat 3 --filter '^shapes::ellipsoid'
+scripts/bench.py compare before after                  # change vs per-bench noise band; exit 1 on regression
+cargo bench --bench shapes -- ellipsoid                # quick look (one process: don't compare these)
+```
+
+- `compare` counts a change only beyond max(3 %, the spread between repeats). Use `--repeat 3` or more; alternate before/after runs for small effects. Don't benchmark while builds or other benches run.
+- `tests/output_snapshots.rs` digests outputs at bench scale (point order, duplicates, block strings, errors, request bodies) in `tests/snapshots/outputs.txt`. It is the behavior oracle for performance work: never regenerate it (`UPDATE_SNAPSHOTS=1`) to make an optimization pass.
 
 ## Port workflow (TDD)
 

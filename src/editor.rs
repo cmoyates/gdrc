@@ -3,7 +3,10 @@
 //! The editor talks to the GDMC HTTP interface, with a local coordinate system, block buffering
 //! and caching, multithreaded buffer flushing and a cached [`WorldSlice`].
 
-use std::collections::{BTreeMap, HashMap};
+mod bulk;
+mod position_hash;
+
+use std::collections::VecDeque;
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::panic::{self, AssertUnwindSafe};
@@ -19,10 +22,11 @@ use thiserror::Error;
 use crate::block::Block;
 use crate::block_state_tools::InvalidRotationStateError;
 use crate::error::{OrOverflow, OverflowError, TryArith};
-use crate::interface::{BlockUpdates, Client, DEFAULT_HOST, InterfaceError};
+use crate::interface::{BlockUpdates, Client, DEFAULT_HOST, InterfaceError, StructurePlacement};
 use crate::transform::Transform;
-use crate::vector_tools::{self, Rect, VectorToolsError, drop_y};
+use crate::vector_tools::{self, Rect, Rotation, VectorToolsError, drop_y};
 use crate::world_slice::{WorldSlice, WorldSliceError, numpy_index};
+use position_hash::PositionMap;
 
 /// An error from an [`Editor`] operation.
 #[derive(Debug, Error)]
@@ -200,64 +204,122 @@ impl OwnedBlockOrPalette {
     }
 }
 
+/// The most entries [`OrderedBlocks::presize`] makes room for: gdpc's default cache limit.
+const PRESIZE_LIMIT: usize = 8192;
+
 /// Blocks by position, in insertion order; re-inserting a position moves it to the end.
+///
+/// `slots` holds the entries in order, with `None` for re-inserted (moved) ones; `index` maps
+/// each position to its slot's sequence number, where the front slot has number `head`.
 #[derive(Debug, Default)]
 struct OrderedBlocks {
-    entries: HashMap<IVec3, (u64, Block)>,
-    order: BTreeMap<u64, IVec3>,
-    next_sequence: u64,
+    slots: VecDeque<Option<(IVec3, Arc<Block>)>>,
+    index: PositionMap<usize>,
+    head: usize,
 }
 
 impl OrderedBlocks {
     fn len(&self) -> usize {
-        self.entries.len()
+        self.index.len()
     }
 
     fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.index.is_empty()
     }
 
     fn get(&self, position: IVec3) -> Option<&Block> {
-        self.entries.get(&position).map(|(_, block)| block)
+        let sequence = *self.index.get(&position)?;
+        let (_, block) = self.slots.get(sequence.wrapping_sub(self.head))?.as_ref()?;
+        Some(block)
     }
 
-    fn insert_last(&mut self, position: IVec3, block: Block) -> Result<(), OverflowError> {
-        let sequence = self.next_sequence;
-        self.next_sequence = sequence.try_add(1)?;
-        if let Some((old_sequence, _)) = self.entries.insert(position, (sequence, block)) {
-            self.order.remove(&old_sequence);
+    /// Before the first insert, makes room for `limit` entries (at most [`PRESIZE_LIMIT`]), so a
+    /// buffer or cache filling up to its limit is not rehashed on the way.
+    fn presize(&mut self, limit: usize) {
+        if self.index.capacity() == 0 {
+            let capacity = limit.min(PRESIZE_LIMIT);
+            self.index.reserve(capacity);
+            self.slots.reserve(capacity);
         }
-        self.order.insert(sequence, position);
+    }
+
+    fn insert_last(&mut self, position: IVec3, block: Arc<Block>) -> Result<(), OverflowError> {
+        let sequence = self.head.try_add(self.slots.len())?;
+        if let Some(old_sequence) = self.index.insert(position, sequence) {
+            if let Some(slot) = self.slots.get_mut(old_sequence.wrapping_sub(self.head)) {
+                *slot = None;
+            }
+        }
+        self.slots.push_back(Some((position, block)));
+        // Keep the moved-entry holes at most as many as the entries.
+        if self.slots.len() > self.index.len().saturating_mul(2).saturating_add(16) {
+            self.compact()?;
+        }
+        Ok(())
+    }
+
+    /// Drops the holes, renumbering the slots.
+    fn compact(&mut self) -> Result<(), OverflowError> {
+        self.slots.retain(Option::is_some);
+        for (offset, (position, _)) in self.slots.iter().flatten().enumerate() {
+            if let Some(sequence) = self.index.get_mut(position) {
+                *sequence = self.head.try_add(offset)?;
+            }
+        }
         Ok(())
     }
 
     fn pop_first(&mut self) {
-        if let Some((_, position)) = self.order.pop_first() {
-            self.entries.remove(&position);
+        while let Some(slot) = self.slots.pop_front() {
+            self.head = self.head.wrapping_add(1);
+            if let Some((position, _)) = slot {
+                self.index.remove(&position);
+                return;
+            }
         }
     }
 
     fn clear(&mut self) {
-        self.entries.clear();
-        self.order.clear();
+        self.slots.clear();
+        self.index.clear();
+        self.head = 0;
     }
 
     fn iter(&self) -> impl Iterator<Item = (IVec3, &Block)> {
-        self.order
-            .values()
-            .filter_map(|&position| self.get(position).map(|block| (position, block)))
+        self.slots
+            .iter()
+            .flatten()
+            .map(|(position, block)| (*position, &**block))
     }
 
-    fn take(&mut self) -> Vec<(IVec3, Block)> {
-        let mut entries = std::mem::take(&mut self.entries);
-        std::mem::take(&mut self.order)
-            .into_values()
-            .filter_map(|position| {
-                entries
-                    .remove(&position)
-                    .map(|(_, block)| (position, block))
-            })
-            .collect()
+    fn take(&mut self) -> Vec<(IVec3, Arc<Block>)> {
+        let slots = std::mem::take(&mut self.slots);
+        self.clear();
+        slots.into_iter().flatten().collect()
+    }
+}
+
+/// A block or palette with a shared copy of each block, so that buffering and caching a placed
+/// block need no copy of it.
+struct SharedBlocks<'b> {
+    blocks: BlockOrPalette<'b>,
+    /// The (first) block.
+    first: Arc<Block>,
+    /// The palette's other blocks, in order.
+    rest: Vec<Arc<Block>>,
+}
+
+impl<'b> SharedBlocks<'b> {
+    fn new(blocks: BlockOrPalette<'b>) -> Self {
+        let (first, rest) = match blocks {
+            BlockOrPalette::Block(block) => (block, [].as_slice()),
+            BlockOrPalette::Palette(palette) => (palette.first(), palette.rest),
+        };
+        Self {
+            blocks,
+            first: Arc::new(first.clone()),
+            rest: rest.iter().map(|block| Arc::new(block.clone())).collect(),
+        }
     }
 }
 
@@ -350,8 +412,128 @@ impl Drop for FlushPool {
     }
 }
 
-/// Places `blocks` and logs the ones the server rejected.
+/// How [`Editor::flush_buffer`] sends buffered blocks to the server. gdrc addition.
+///
+/// The GDMC HTTP interface spends about 20 µs of server time per `PUT /blocks` entry, so for
+/// large builds the flush method matters far more than anything on the client. Measured against
+/// a local Minecraft 1.21.11 server:
+///
+/// | | mixed scene, 30k blocks | solid 64×24×64 cuboid, 98k blocks |
+/// | --- | ---: | ---: |
+/// | `Blocks` | 966 ms | 2.1 s |
+/// | `Structure` | 75 ms (49 ms without block updates) | 146 ms (88 ms) |
+/// | `Fill` | 343 ms (326 ms) | 80 ms (12 ms) |
+/// | `Auto` | 77 ms (49 ms) | about as `Fill` |
+///
+/// All four produced the same world in that test. The bulk methods report no per-block results:
+/// the server's errors are logged per request.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum FlushMethod {
+    /// One `PUT /blocks` request listing every block, like gdpc. Buffered blocks always get
+    /// block updates (gdpc quirk), and the server reports a result per block.
+    Blocks,
+    /// One `POST /structure` request with the buffer as a structure file (palette plus block
+    /// list). Honors [`Editor::do_block_updates`]. Blocks with block entity data
+    /// ([`Block::data`]) are sent with `PUT /blocks` after it. Unlike `PUT /blocks`, the server
+    /// does not "finish" multi-part blocks: place both halves of doors and beds yourself.
+    Structure,
+    /// One `POST /commands` request with `fill` commands, one per box of equal blocks (greedy
+    /// merged, at most 32 768 blocks each). Without [`Editor::do_block_updates`] it uses the
+    /// `strict` mode (Minecraft 1.21.5+); with [`Editor::spawn_drops`], `destroy`. `fill` only
+    /// works in loaded chunks: boxes whose command fails are then placed as with `Structure`.
+    Fill,
+    /// [`Fill`](Self::Fill) for boxes of equal blocks of at least 64 blocks, and
+    /// [`Structure`](Self::Structure) for the rest. The default (gdrc divergence: gdpc always
+    /// flushes as [`Blocks`](Self::Blocks)). On a server whose interface does not report its
+    /// data version, the editor flushes as `Blocks` instead.
+    #[default]
+    Auto,
+}
+
+/// Smallest box [`FlushMethod::Auto`] sends as a `fill` command. Measured on a mixed scene
+/// (terrain, a house, a dome, a tower; 30k blocks): 16 was 1.6x slower than 64, and 64 to 256
+/// were equal within noise.
+const AUTO_FILL_MIN_VOLUME: i32 = 64;
+
+/// Places `blocks` with `method` and logs the ones the server rejected. `data_version` is needed
+/// for [`FlushMethod::Structure`].
 fn flush_blocks<'b>(
+    client: &Client,
+    dimension: Option<&str>,
+    updates: &BlockUpdates,
+    method: FlushMethod,
+    data_version: Option<i32>,
+    blocks: impl IntoIterator<Item = (IVec3, &'b Block)>,
+) -> Result<(), InterfaceError> {
+    let mode = match updates {
+        BlockUpdates::Flags {
+            spawn_drops: true, ..
+        } => " destroy",
+        BlockUpdates::Flags {
+            do_block_updates: false,
+            ..
+        } => " strict",
+        BlockUpdates::Flags { .. } | BlockUpdates::Custom(_) => "",
+    };
+    match (method, data_version) {
+        (FlushMethod::Fill | FlushMethod::Auto, Some(data_version)) => {
+            let min_volume = if method == FlushMethod::Fill {
+                1
+            } else {
+                AUTO_FILL_MIN_VOLUME
+            };
+            let blocks: Vec<_> = blocks.into_iter().collect();
+            let (commands, mut rest) = bulk::split_fill(&blocks, mode, min_volume)?;
+            if !commands.is_empty() {
+                let script = commands
+                    .iter()
+                    .map(|fill| fill.command.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let results = client.run_command(&script, dimension)?;
+                // `fill` fails in unloaded chunks (and on other errors, or when the area
+                // already holds the block): place those boxes with the structure instead, which
+                // loads its chunks.
+                for (index, fill) in commands.iter().enumerate() {
+                    if !results.get(index).is_some_and(|result| result.success) {
+                        rest.extend(fill.placements());
+                    }
+                }
+            }
+            flush_blocks(
+                client,
+                dimension,
+                updates,
+                FlushMethod::Structure,
+                Some(data_version),
+                rest,
+            )
+        }
+        (FlushMethod::Structure, Some(data_version)) => {
+            let Some(batch) = bulk::structure_batch(blocks, data_version)? else {
+                return Ok(());
+            };
+            let options = StructurePlacement {
+                dimension,
+                updates: updates.clone(),
+                ..StructurePlacement::default()
+            };
+            let response = client.place_structure(&batch.nbt, batch.origin, &options)?;
+            if let Some(message) = response.get("message") {
+                log::error!("Server returned error upon placing buffered structure:\n  {message}");
+            }
+            if !batch.leftovers.is_empty() {
+                flush_blocks_individually(client, dimension, updates, batch.leftovers)?;
+            }
+            Ok(())
+        }
+        _ => flush_blocks_individually(client, dimension, updates, blocks),
+    }
+}
+
+/// Places `blocks` with `PUT /blocks` and logs the ones the server rejected.
+fn flush_blocks_individually<'b>(
     client: &Client,
     dimension: Option<&str>,
     updates: &BlockUpdates,
@@ -408,6 +590,8 @@ pub struct EditorOptions {
     pub timeout: Option<Duration>,
     /// See [`Editor::host`].
     pub host: String,
+    /// See [`Editor::flush_method`]. gdrc addition.
+    pub flush_method: FlushMethod,
 }
 
 impl Default for EditorOptions {
@@ -426,6 +610,7 @@ impl Default for EditorOptions {
             retries: 4,
             timeout: None,
             host: DEFAULT_HOST.to_owned(),
+            flush_method: FlushMethod::Auto,
         }
     }
 }
@@ -462,6 +647,9 @@ pub struct Editor {
     /// The cached world slice and its decay grid: both or neither.
     world_slice: Option<CachedWorldSlice>,
     palette_picker: PalettePicker,
+    flush_method: FlushMethod,
+    /// The server's data version, fetched on the first bulk flush.
+    data_version: DataVersion,
 }
 
 /// The default palette picker: uniform, like gdpc's `random.choice`.
@@ -473,6 +661,16 @@ fn random_pick(palette: Palette<'_>) -> &Block {
     palette
         .get(rand::random_range(0..palette.len().get()))
         .unwrap_or_else(|| palette.first())
+}
+
+/// The server's data version, which bulk flushes need for structure files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DataVersion {
+    /// Not asked yet.
+    Unknown,
+    Known(i32),
+    /// The server did not report it: bulk flushes fall back to `PUT /blocks`.
+    Unavailable,
 }
 
 /// A cached world slice with, for each of its blocks, whether it is outdated.
@@ -540,6 +738,8 @@ impl Editor {
             buffer_do_block_updates: true,
             world_slice: None,
             palette_picker: Box::new(random_pick),
+            flush_method: options.flush_method,
+            data_version: DataVersion::Unknown,
         };
         editor.set_multithreading(options.multithreading);
         editor
@@ -763,6 +963,17 @@ impl Editor {
         Ok(())
     }
 
+    /// How buffered blocks are sent to the server; see [`FlushMethod`]. gdrc addition.
+    #[must_use]
+    pub const fn flush_method(&self) -> FlushMethod {
+        self.flush_method
+    }
+
+    /// Sets [`flush_method`](Self::flush_method). It applies from the next flush on.
+    pub const fn set_flush_method(&mut self, flush_method: FlushMethod) {
+        self.flush_method = flush_method;
+    }
+
     /// How many times a request that fails to connect is retried.
     #[must_use]
     pub const fn retries(&self) -> u32 {
@@ -922,7 +1133,14 @@ impl Editor {
     pub fn get_block(&mut self, position: IVec3) -> Result<Block, EditorError> {
         let mut block = self.get_block_global(self.transform.apply(position)?)?;
         let inverse = self.transform.inverted()?;
-        block.transform(inverse.rotation(), inverse.flip())?;
+        // Without rotation or flip, `Block::transform` changes only a "rotation" state
+        // (normalizing it, or failing on a non-integer one).
+        if inverse.rotation() != Rotation::Zero
+            || inverse.flip().any()
+            || block.states.get("rotation").is_some()
+        {
+            block.transform(inverse.rotation(), inverse.flip())?;
+        }
         Ok(block)
     }
 
@@ -954,7 +1172,7 @@ impl Editor {
                 .ok_or_else(|| InterfaceError::InvalidResponse("no block returned".to_owned()))?,
         };
         if self.caching {
-            self.cache_insert(position, block.clone())?;
+            self.cache_insert(position, Arc::new(block.clone()))?;
         }
         Ok(block)
     }
@@ -1006,7 +1224,7 @@ impl Editor {
     ) -> Result<bool, EditorError> {
         let blocks = block.into().transformed(&self.transform)?;
         let position = self.transform.apply(position)?;
-        self.place_single_block_global(position, blocks.borrowed(), replace)
+        self.place_single_block_global(position, &SharedBlocks::new(blocks.borrowed()), replace)
     }
 
     /// Places `block` at each local position, buffering while doing so. Palette blocks are
@@ -1043,7 +1261,7 @@ impl Editor {
         block: impl Into<BlockOrPalette<'b>>,
         replace: Option<&[&str]>,
     ) -> Result<bool, EditorError> {
-        self.place_single_block_global(position, block.into(), replace)
+        self.place_single_block_global(position, &SharedBlocks::new(block.into()), replace)
     }
 
     /// [`place_blocks`](Self::place_blocks), ignoring the transform.
@@ -1070,9 +1288,10 @@ impl Editor {
     ) -> Result<bool, EditorError> {
         let old_buffering = self.buffering;
         self.set_buffering(true)?;
+        let block = SharedBlocks::new(block);
         let mut success = true;
         for position in positions {
-            success &= self.place_single_block_global(position?, block, replace)?;
+            success &= self.place_single_block_global(position?, &block, replace)?;
         }
         self.set_buffering(old_buffering)?;
         Ok(success)
@@ -1081,7 +1300,7 @@ impl Editor {
     fn place_single_block_global(
         &mut self,
         position: IVec3,
-        block: BlockOrPalette<'_>,
+        block: &SharedBlocks<'_>,
         replace: Option<&[&str]>,
     ) -> Result<bool, EditorError> {
         if let Some(replace) = replace {
@@ -1103,10 +1322,11 @@ impl Editor {
             if self.buffer.len() >= self.buffer_limit {
                 self.flush_buffer()?;
             }
-            self.buffer.insert_last(position, block.clone())?;
+            self.buffer.presize(self.buffer_limit);
+            self.buffer.insert_last(position, Arc::clone(&block))?;
         } else {
             let results = self.client.place_blocks(
-                [(position, block)],
+                [(position, &*block)],
                 self.dimension.as_deref(),
                 &BlockUpdates::Flags {
                     do_block_updates: self.updates.do_block_updates,
@@ -1120,7 +1340,7 @@ impl Editor {
         }
 
         if self.caching {
-            self.cache_insert(position, block.clone())?;
+            self.cache_insert(position, block)?;
         }
         self.mark_decayed(position)?;
         Ok(true)
@@ -1137,8 +1357,38 @@ impl Editor {
     ///
     /// Returns an error if a request fails; the unsent part of the buffer is kept.
     pub fn flush_buffer(&mut self) -> Result<(), InterfaceError> {
+        if self.flush_method != FlushMethod::Blocks
+            && self.data_version == DataVersion::Unknown
+            && !self.buffer.is_empty()
+        {
+            match self.client.get_data_version() {
+                Ok(version) => self.data_version = DataVersion::Known(version),
+                Err(error @ InterfaceError::Connection { .. }) => return Err(error),
+                Err(error) => {
+                    log::warn!(
+                        "The server did not report its data version ({error}); flushing blocks \
+                         one by one (FlushMethod::Blocks)"
+                    );
+                    self.data_version = DataVersion::Unavailable;
+                }
+            }
+        }
+        let data_version = match self.data_version {
+            DataVersion::Known(version) => Some(version),
+            DataVersion::Unknown | DataVersion::Unavailable => None,
+        };
+        let method = if data_version.is_some() {
+            self.flush_method
+        } else {
+            FlushMethod::Blocks
+        };
         let updates = BlockUpdates::Flags {
-            do_block_updates: self.buffer_do_block_updates,
+            // The gdpc quirk applies only to gdpc's flush method.
+            do_block_updates: if method == FlushMethod::Blocks {
+                self.buffer_do_block_updates
+            } else {
+                self.updates.do_block_updates
+            },
             spawn_drops: self.updates.spawn_drops,
         };
         if let Some(pool) = &self.flush_pool {
@@ -1154,7 +1404,9 @@ impl Editor {
                             &client,
                             dimension,
                             &updates,
-                            blocks.iter().map(|(p, b)| (*p, b)),
+                            method,
+                            data_version,
+                            blocks.iter().map(|(p, b)| (*p, &**b)),
                         )?;
                     }
                     if !commands.is_empty() {
@@ -1170,7 +1422,14 @@ impl Editor {
         }
         let dimension = self.dimension.as_deref();
         if !self.buffer.is_empty() {
-            flush_blocks(&self.client, dimension, &updates, self.buffer.iter())?;
+            flush_blocks(
+                &self.client,
+                dimension,
+                &updates,
+                method,
+                data_version,
+                self.buffer.iter(),
+            )?;
             self.buffer.clear();
         }
         if !self.command_buffer.is_empty() {
@@ -1272,14 +1531,25 @@ impl Editor {
     }
 
     /// gdpc: `random.choice` for palettes.
-    fn pick<'b>(&mut self, block: BlockOrPalette<'b>) -> &'b Block {
-        match block {
-            BlockOrPalette::Block(block) => block,
-            BlockOrPalette::Palette(palette) => (self.palette_picker)(palette),
+    fn pick(&mut self, blocks: &SharedBlocks<'_>) -> Arc<Block> {
+        let palette = match blocks.blocks {
+            BlockOrPalette::Block(_) => return Arc::clone(&blocks.first),
+            BlockOrPalette::Palette(palette) => palette,
+        };
+        let picked = (self.palette_picker)(palette);
+        if std::ptr::eq(picked, palette.first()) {
+            return Arc::clone(&blocks.first);
         }
+        palette
+            .rest
+            .iter()
+            .position(|block| std::ptr::eq(block, picked))
+            .and_then(|index| blocks.rest.get(index))
+            .map_or_else(|| Arc::new(picked.clone()), Arc::clone)
     }
 
-    fn cache_insert(&mut self, position: IVec3, block: Block) -> Result<(), OverflowError> {
+    fn cache_insert(&mut self, position: IVec3, block: Arc<Block>) -> Result<(), OverflowError> {
+        self.cache.presize(self.cache_limit);
         self.cache.insert_last(position, block)?;
         self.evict_cache();
         Ok(())

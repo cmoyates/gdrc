@@ -35,7 +35,7 @@ fn rect_json(rect: Rect) -> Value {
 
 fn block_json(block: &Block) -> Value {
     let states: Vec<Value> = block.states.iter().map(|(k, v)| json!([k, v])).collect();
-    json!({"id": block.id, "states": states, "data": block.data})
+    json!({"id": block.id.as_deref(), "states": states, "data": block.data.as_deref()})
 }
 
 fn heightmap_types(scenario: &Value) -> Option<Vec<&str>> {

@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
+use std::num::NonZeroUsize;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -15,25 +16,57 @@ use ndarray::Array3;
 use thiserror::Error;
 
 use crate::block::Block;
+use crate::block_state_tools::InvalidRotationStateError;
+use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::interface::{BlockUpdates, Client, DEFAULT_HOST, InterfaceError};
 use crate::transform::Transform;
-use crate::vector_tools::{self, Rect, drop_y};
+use crate::vector_tools::{self, Rect, VectorToolsError, drop_y};
 use crate::world_slice::{WorldSlice, WorldSliceError, numpy_index};
 
-/// An error from an [`Editor`] operation that loads a world slice.
+/// An error from an [`Editor`] operation.
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum EditorError {
     /// A request to the GDMC HTTP interface failed.
     #[error(transparent)]
     Interface(#[from] InterfaceError),
-    /// Loading the world slice failed.
+    /// Loading or reading the world slice failed.
     #[error(transparent)]
     WorldSlice(#[from] WorldSliceError),
     /// [`Editor::update_world_slice`] was called without a cached world slice
     /// (gdpc: `RuntimeError`).
     #[error("no world slice is cached; call cache_world_slice first")]
     NoWorldSliceCached,
+    /// Applying the transform failed: its rotation is outside `0..=3`, or a coordinate
+    /// overflowed.
+    #[error(transparent)]
+    Transform(#[from] VectorToolsError),
+    /// A block's "rotation" state is not an integer (gdpc: `ValueError`).
+    #[error(transparent)]
+    InvalidRotationState(#[from] InvalidRotationStateError),
+    /// A coordinate computation overflowed.
+    #[error(transparent)]
+    Overflow(#[from] OverflowError),
+    /// A block was picked from an empty palette (gdpc: `IndexError`).
+    #[error("cannot choose from an empty sequence")]
+    EmptyPalette,
+    /// The palette picker returned an index outside the palette.
+    #[error("palette picker returned index {index} for a palette of {len} blocks")]
+    PaletteIndexOutOfRange {
+        /// The index the picker returned.
+        index: usize,
+        /// The palette length.
+        len: usize,
+    },
+    /// A block was placed in a cached world slice's columns but above its height (gdpc quirk:
+    /// `IndexError`, raised after the block was placed).
+    #[error("index {index} is out of bounds for the world slice decay axis with size {size}")]
+    DecayIndexOutOfBounds {
+        /// The local index.
+        index: i32,
+        /// The axis size.
+        size: usize,
+    },
 }
 
 /// A block, or a palette of blocks to sample from (gdpc: `Block | Sequence[Block]`).
@@ -74,17 +107,20 @@ impl<'a> From<&'a Vec<Block>> for BlockOrPalette<'a> {
 
 impl BlockOrPalette<'_> {
     /// gdpc: `transformedBlockOrPalette`.
-    pub(crate) fn transformed(self, transform: &Transform) -> OwnedBlockOrPalette {
+    pub(crate) fn transformed(
+        self,
+        transform: &Transform,
+    ) -> Result<OwnedBlockOrPalette, InvalidRotationStateError> {
         let (rotation, flip) = (transform.rotation(), transform.flip());
-        match self {
-            Self::Block(block) => OwnedBlockOrPalette::Block(block.transformed(rotation, flip)),
+        Ok(match self {
+            Self::Block(block) => OwnedBlockOrPalette::Block(block.transformed(rotation, flip)?),
             Self::Palette(palette) => OwnedBlockOrPalette::Palette(
                 palette
                     .iter()
                     .map(|b| b.transformed(rotation, flip))
-                    .collect(),
+                    .collect::<Result<_, _>>()?,
             ),
-        }
+        })
     }
 }
 
@@ -123,13 +159,14 @@ impl OrderedBlocks {
         self.entries.get(&position).map(|(_, block)| block)
     }
 
-    fn insert_last(&mut self, position: IVec3, block: Block) {
+    fn insert_last(&mut self, position: IVec3, block: Block) -> Result<(), OverflowError> {
         let sequence = self.next_sequence;
-        self.next_sequence += 1;
+        self.next_sequence = sequence.try_add(1)?;
         if let Some((old_sequence, _)) = self.entries.insert(position, (sequence, block)) {
             self.order.remove(&old_sequence);
         }
         self.order.insert(sequence, position);
+        Ok(())
     }
 
     fn pop_first(&mut self) {
@@ -172,12 +209,11 @@ struct FlushPool {
 }
 
 impl FlushPool {
-    fn new(worker_count: usize) -> Self {
-        assert!(worker_count > 0, "max_workers must be greater than 0");
+    fn new(worker_count: NonZeroUsize) -> Self {
         let (sender, receiver) = mpsc::channel::<FlushJob>();
         let receiver = Arc::new(Mutex::new(receiver));
         let pending = Arc::new((Mutex::new(0_usize), Condvar::new()));
-        let workers = (0..worker_count)
+        let workers = (0..worker_count.get())
             .map(|_| {
                 let receiver = Arc::clone(&receiver);
                 let pending = Arc::clone(&pending);
@@ -192,7 +228,10 @@ impl FlushPool {
                             log::error!("A buffer flush thread panicked");
                         }
                         let (count, done) = &*pending;
-                        *count.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+                        let mut count = count.lock().unwrap_or_else(PoisonError::into_inner);
+                        // Exact: every running job was counted when submitted.
+                        *count = count.saturating_sub(1);
+                        drop(count);
                         done.notify_all();
                     }
                 })
@@ -207,11 +246,16 @@ impl FlushPool {
 
     fn submit(&self, job: FlushJob) {
         let (count, _) = &*self.pending;
-        *count.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        {
+            let mut count = count.lock().unwrap_or_else(PoisonError::into_inner);
+            // Exact in practice: there cannot be `usize::MAX` jobs in memory at once.
+            *count = count.saturating_add(1);
+        }
         if let Some(sender) = &self.sender {
             if sender.send(job).is_err() {
                 // Every worker has exited; nothing will run the job.
-                *count.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+                let mut count = count.lock().unwrap_or_else(PoisonError::into_inner);
+                *count = count.saturating_sub(1);
             }
         }
     }
@@ -293,8 +337,9 @@ pub struct EditorOptions {
     pub cache_limit: usize,
     /// See [`Editor::multithreading`].
     pub multithreading: bool,
-    /// See [`Editor::multithreading_workers`].
-    pub multithreading_workers: usize,
+    /// See [`Editor::multithreading_workers`]. gdpc raises `ValueError` for 0; here 0 is not
+    /// representable.
+    pub multithreading_workers: NonZeroUsize,
     /// See [`Editor::retries`].
     pub retries: u32,
     /// See [`Editor::timeout`].
@@ -315,7 +360,7 @@ impl Default for EditorOptions {
             caching: false,
             cache_limit: 8192,
             multithreading: false,
-            multithreading_workers: 1,
+            multithreading_workers: NonZeroUsize::MIN,
             retries: 4,
             timeout: None,
             host: DEFAULT_HOST.to_owned(),
@@ -348,7 +393,7 @@ pub struct Editor {
     caching: bool,
     cache: OrderedBlocks,
     cache_limit: usize,
-    multithreading_workers: usize,
+    multithreading_workers: NonZeroUsize,
     flush_pool: Option<FlushPool>,
     updates: UpdateFlags,
     buffer_do_block_updates: bool,
@@ -393,10 +438,6 @@ impl Drop for Editor {
 
 impl Editor {
     /// Creates an editor with the given settings. Palette blocks are sampled uniformly at random.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `options.multithreading` is set and `options.multithreading_workers` is 0.
     #[must_use]
     pub fn new(options: EditorOptions) -> Self {
         let client = Client::new(options.host)
@@ -454,16 +495,21 @@ impl Editor {
     /// Runs `f` with `transform` pushed onto [`transform`](Self::transform), then restores the
     /// original transform (gdpc: the `pushTransform` context manager). Pass
     /// `Transform::default()` to only restore. The transform is not restored if `f` panics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error, without running `f`, if pushing the transform fails (see
+    /// [`Transform::push`]).
     pub fn push_transform<R>(
         &mut self,
         transform: impl Into<Transform>,
         f: impl FnOnce(&mut Self) -> R,
-    ) -> R {
+    ) -> Result<R, VectorToolsError> {
         let original = self.transform;
-        self.transform.push(&transform.into());
+        self.transform.push(&transform.into())?;
         let result = f(self);
         self.transform = original;
-        result
+        Ok(result)
     }
 
     /// The dimension this editor works in; `None` means the interface's default (the overworld).
@@ -561,15 +607,10 @@ impl Editor {
     }
 
     /// Sets [`multithreading`](Self::multithreading). Turning it off waits for pending flushes.
-    ///
-    /// # Panics
-    ///
-    /// Panics when turning it on with [`multithreading_workers`](Self::multithreading_workers)
-    /// set to 0.
     pub fn set_multithreading(&mut self, multithreading: bool) {
         if multithreading && self.flush_pool.is_none() {
             self.flush_pool = Some(FlushPool::new(self.multithreading_workers));
-            if self.multithreading_workers > 1 {
+            if self.multithreading_workers > NonZeroUsize::MIN {
                 log::warn!(
                     "Multithreading with more than one worker thread.\n\
                      An editor has been set to use multithreaded buffer flushing with more than one\n\
@@ -589,17 +630,13 @@ impl Editor {
 
     /// The number of buffer flush worker threads.
     #[must_use]
-    pub const fn multithreading_workers(&self) -> usize {
+    pub const fn multithreading_workers(&self) -> NonZeroUsize {
         self.multithreading_workers
     }
 
     /// Sets [`multithreading_workers`](Self::multithreading_workers), restarting the workers if
     /// multithreading is on.
-    ///
-    /// # Panics
-    ///
-    /// Panics if multithreading is on and `workers` is 0.
-    pub fn set_multithreading_workers(&mut self, workers: usize) {
+    pub fn set_multithreading_workers(&mut self, workers: NonZeroUsize) {
         let restart = self.multithreading() && self.multithreading_workers != workers;
         self.multithreading_workers = workers;
         if restart {
@@ -720,15 +757,17 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request fails.
+    /// Returns an error if applying the transform or the request fails.
     pub fn run_command(
         &mut self,
         command: &str,
         position: Option<IVec3>,
         sync_with_buffer: bool,
-    ) -> Result<(), InterfaceError> {
-        let position = position.map(|position| self.transform.apply(position));
-        self.run_command_global(command, position, sync_with_buffer)
+    ) -> Result<(), EditorError> {
+        let position = position
+            .map(|position| self.transform.apply(position))
+            .transpose()?;
+        Ok(self.run_command_global(command, position, sync_with_buffer)?)
     }
 
     /// [`run_command`](Self::run_command), ignoring the transform.
@@ -779,12 +818,12 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// Returns an error if a request fails.
+    /// Returns an error if the box's end overflows or a request fails.
     pub fn set_build_area(
         &mut self,
         build_area: &vector_tools::Box,
     ) -> Result<vector_tools::Box, InterfaceError> {
-        let (begin, end) = (build_area.offset, build_area.end());
+        let (begin, end) = (build_area.offset, build_area.end()?);
         self.run_command_global(
             &format!(
                 "setbuildarea {} {} {} {} {} {}",
@@ -801,11 +840,12 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// Returns an error if a request is needed and fails.
-    pub fn get_block(&mut self, position: IVec3) -> Result<Block, InterfaceError> {
-        let mut block = self.get_block_global(self.transform.apply(position))?;
-        let inverse = self.transform.inverted();
-        block.transform(inverse.rotation(), inverse.flip());
+    /// Returns an error if applying the transform, a needed request, or reading the cached world
+    /// slice fails.
+    pub fn get_block(&mut self, position: IVec3) -> Result<Block, EditorError> {
+        let mut block = self.get_block_global(self.transform.apply(position)?)?;
+        let inverse = self.transform.inverted()?;
+        block.transform(inverse.rotation(), inverse.flip())?;
         Ok(block)
     }
 
@@ -814,8 +854,8 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// Returns an error if a request is needed and fails.
-    pub fn get_block_global(&mut self, position: IVec3) -> Result<Block, InterfaceError> {
+    /// Returns an error if a needed request or reading the cached world slice fails.
+    pub fn get_block_global(&mut self, position: IVec3) -> Result<Block, EditorError> {
         if self.caching {
             if let Some(block) = self.cache.get(position) {
                 return Ok(block.clone());
@@ -826,8 +866,8 @@ impl Editor {
                 return Ok(block.clone());
             }
         }
-        let block = match self.valid_world_slice(position) {
-            Some(slice) => slice.get_block_global(position),
+        let block = match self.valid_world_slice(position)? {
+            Some(slice) => slice.get_block_global(position)?,
             None => self
                 .client
                 .get_blocks(position, None, self.dimension.as_deref(), true, true)?
@@ -837,7 +877,7 @@ impl Editor {
                 .ok_or_else(|| InterfaceError::InvalidResponse("no block returned".to_owned()))?,
         };
         if self.caching {
-            self.cache_insert(position, block.clone());
+            self.cache_insert(position, block.clone())?;
         }
         Ok(block)
     }
@@ -846,9 +886,10 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// Returns an error if a request is needed and fails.
-    pub fn get_biome(&self, position: IVec3) -> Result<String, InterfaceError> {
-        self.get_biome_global(self.transform.apply(position))
+    /// Returns an error if applying the transform, a needed request, or reading the cached world
+    /// slice fails.
+    pub fn get_biome(&self, position: IVec3) -> Result<String, EditorError> {
+        self.get_biome_global(self.transform.apply(position)?)
     }
 
     /// Returns the biome at global `position`, from the cached world slice (if still valid there)
@@ -856,17 +897,18 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// Returns an error if a request is needed and fails.
-    pub fn get_biome_global(&self, position: IVec3) -> Result<String, InterfaceError> {
-        if let Some(slice) = self.valid_world_slice(position) {
-            return Ok(slice.get_biome_global(position));
+    /// Returns an error if a needed request or reading the cached world slice fails.
+    pub fn get_biome_global(&self, position: IVec3) -> Result<String, EditorError> {
+        if let Some(slice) = self.valid_world_slice(position)? {
+            return Ok(slice.get_biome_global(position)?);
         }
-        self.client
+        Ok(self
+            .client
             .get_biomes(position, None, self.dimension.as_deref())?
             .into_iter()
             .next()
             .map(|(_, biome)| biome)
-            .ok_or_else(|| InterfaceError::InvalidResponse("no biome returned".to_owned()))
+            .ok_or_else(|| InterfaceError::InvalidResponse("no biome returned".to_owned()))?)
     }
 
     /// Places `block` (oriented from the transform's point of view) at local `position`.
@@ -876,20 +918,18 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// Returns an error if a request fails.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `block` is an empty palette, or if `position` is in a cached world slice's
-    /// columns but above its height (gdpc quirk: `IndexError`, after the block was placed).
+    /// Returns an error if applying the transform or a request fails, if `block` is an empty
+    /// palette, or if `position` is in a cached world slice's columns but above its height (gdpc
+    /// quirk: `IndexError`, after the block was placed).
     pub fn place_block<'b>(
         &mut self,
         position: IVec3,
         block: impl Into<BlockOrPalette<'b>>,
         replace: Option<&[&str]>,
-    ) -> Result<bool, InterfaceError> {
-        let blocks = block.into().transformed(&self.transform);
-        self.place_single_block_global(self.transform.apply(position), blocks.borrowed(), replace)
+    ) -> Result<bool, EditorError> {
+        let blocks = block.into().transformed(&self.transform)?;
+        let position = self.transform.apply(position)?;
+        self.place_single_block_global(position, blocks.borrowed(), replace)
     }
 
     /// Places `block` at each local position, buffering while doing so. Palette blocks are
@@ -897,23 +937,19 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// Returns an error if a request fails; buffering then stays on (gdpc quirk).
-    ///
-    /// # Panics
-    ///
-    /// See [`place_block`](Self::place_block).
+    /// See [`place_block`](Self::place_block); buffering then stays on (gdpc quirk).
     pub fn place_blocks<'b>(
         &mut self,
         positions: impl IntoIterator<Item = IVec3>,
         block: impl Into<BlockOrPalette<'b>>,
         replace: Option<&[&str]>,
-    ) -> Result<bool, InterfaceError> {
+    ) -> Result<bool, EditorError> {
         let transform = self.transform;
-        let blocks = block.into().transformed(&transform);
-        self.place_blocks_global(
+        let blocks = block.into().transformed(&transform)?;
+        self.place_fallible_blocks_global(
             positions
                 .into_iter()
-                .map(|position| transform.apply(position)),
+                .map(|position| transform.apply(position).map_err(EditorError::from)),
             blocks.borrowed(),
             replace,
         )
@@ -923,17 +959,13 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// Returns an error if a request fails.
-    ///
-    /// # Panics
-    ///
     /// See [`place_block`](Self::place_block).
     pub fn place_block_global<'b>(
         &mut self,
         position: IVec3,
         block: impl Into<BlockOrPalette<'b>>,
         replace: Option<&[&str]>,
-    ) -> Result<bool, InterfaceError> {
+    ) -> Result<bool, EditorError> {
         self.place_single_block_global(position, block.into(), replace)
     }
 
@@ -941,23 +973,29 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// Returns an error if a request fails; buffering then stays on (gdpc quirk).
-    ///
-    /// # Panics
-    ///
-    /// See [`place_block`](Self::place_block).
+    /// See [`place_block`](Self::place_block); buffering then stays on (gdpc quirk).
     pub fn place_blocks_global<'b>(
         &mut self,
         positions: impl IntoIterator<Item = IVec3>,
         block: impl Into<BlockOrPalette<'b>>,
         replace: Option<&[&str]>,
-    ) -> Result<bool, InterfaceError> {
-        let block = block.into();
+    ) -> Result<bool, EditorError> {
+        self.place_fallible_blocks_global(positions.into_iter().map(Ok), block.into(), replace)
+    }
+
+    /// [`place_blocks_global`](Self::place_blocks_global) for positions that may have failed to
+    /// compute; the first failure stops the placement.
+    fn place_fallible_blocks_global(
+        &mut self,
+        positions: impl IntoIterator<Item = Result<IVec3, EditorError>>,
+        block: BlockOrPalette<'_>,
+        replace: Option<&[&str]>,
+    ) -> Result<bool, EditorError> {
         let old_buffering = self.buffering;
         self.set_buffering(true)?;
         let mut success = true;
         for position in positions {
-            success &= self.place_single_block_global(position, block, replace)?;
+            success &= self.place_single_block_global(position?, block, replace)?;
         }
         self.set_buffering(old_buffering)?;
         Ok(success)
@@ -968,7 +1006,7 @@ impl Editor {
         position: IVec3,
         block: BlockOrPalette<'_>,
         replace: Option<&[&str]>,
-    ) -> Result<bool, InterfaceError> {
+    ) -> Result<bool, EditorError> {
         if let Some(replace) = replace {
             let current = self.get_block_global(position)?;
             if !current
@@ -979,7 +1017,7 @@ impl Editor {
                 return Ok(true);
             }
         }
-        let block = self.pick(block);
+        let block = self.pick(block)?;
         if block.is_nothing() {
             return Ok(true);
         }
@@ -988,7 +1026,7 @@ impl Editor {
             if self.buffer.len() >= self.buffer_limit {
                 self.flush_buffer()?;
             }
-            self.buffer.insert_last(position, block.clone());
+            self.buffer.insert_last(position, block.clone())?;
         } else {
             let results = self.client.place_blocks(
                 [(position, block)],
@@ -1005,9 +1043,9 @@ impl Editor {
         }
 
         if self.caching {
-            self.cache_insert(position, block.clone());
+            self.cache_insert(position, block.clone())?;
         }
-        self.mark_decayed(position);
+        self.mark_decayed(position)?;
         Ok(true)
     }
 
@@ -1160,19 +1198,26 @@ impl Editor {
     }
 
     /// gdpc: `random.choice` for palettes.
-    fn pick<'b>(&mut self, block: BlockOrPalette<'b>) -> &'b Block {
+    fn pick<'b>(&mut self, block: BlockOrPalette<'b>) -> Result<&'b Block, EditorError> {
         match block {
-            BlockOrPalette::Block(block) => block,
+            BlockOrPalette::Block(block) => Ok(block),
+            BlockOrPalette::Palette([]) => Err(EditorError::EmptyPalette),
             BlockOrPalette::Palette(palette) => {
-                assert!(!palette.is_empty(), "cannot choose from an empty sequence");
-                &palette[(self.palette_picker)(palette.len())]
+                let index = (self.palette_picker)(palette.len());
+                palette
+                    .get(index)
+                    .ok_or(EditorError::PaletteIndexOutOfRange {
+                        index,
+                        len: palette.len(),
+                    })
             }
         }
     }
 
-    fn cache_insert(&mut self, position: IVec3, block: Block) {
-        self.cache.insert_last(position, block);
+    fn cache_insert(&mut self, position: IVec3, block: Block) -> Result<(), OverflowError> {
+        self.cache.insert_last(position, block)?;
         self.evict_cache();
+        Ok(())
     }
 
     fn evict_cache(&mut self) {
@@ -1184,39 +1229,45 @@ impl Editor {
     }
 
     /// The cached world slice, if it covers `position` and the block there is not outdated.
-    fn valid_world_slice(&self, position: IVec3) -> Option<&WorldSlice> {
-        let slice = self.world_slice.as_ref()?;
-        let decay = self.world_slice_decay.as_ref()?;
+    fn valid_world_slice(&self, position: IVec3) -> Result<Option<&WorldSlice>, OverflowError> {
+        let (Some(slice), Some(decay)) = (&self.world_slice, &self.world_slice_decay) else {
+            return Ok(None);
+        };
         let bounds = slice.bounding_box();
         if !bounds.contains(position) {
-            return None;
+            return Ok(None);
         }
-        let local = position - bounds.offset;
-        let index = |n: i32| usize::try_from(n).ok();
-        let decayed = decay.get([index(local.x)?, index(local.y)?, index(local.z)?])?;
-        (!decayed).then_some(slice)
+        let local = position.try_sub(bounds.offset)?;
+        let index = |n: i32| usize::try_from(n).or_overflow();
+        let decayed = decay
+            .get([index(local.x)?, index(local.y)?, index(local.z)?])
+            .copied()
+            .unwrap_or(true);
+        Ok((!decayed).then_some(slice))
     }
 
     /// Marks `position` outdated in the cached world slice. Like gdpc, only checks the columns:
-    /// below the slice, y wraps around numpy-style; above it, this panics.
-    fn mark_decayed(&mut self, position: IVec3) {
+    /// below the slice, y wraps around numpy-style; above it, this fails.
+    fn mark_decayed(&mut self, position: IVec3) -> Result<(), EditorError> {
         let (Some(slice), Some(decay)) = (&self.world_slice, &mut self.world_slice_decay) else {
-            return;
+            return Ok(());
         };
         if !slice.rect().contains(drop_y(position)) {
-            return;
+            return Ok(());
         }
-        let local = position - slice.bounding_box().offset;
+        let local = position.try_sub(slice.bounding_box().offset)?;
         let (size_x, size_y, size_z) = decay.dim();
-        let index = |n: i32, len: usize| {
-            numpy_index(n, len).unwrap_or_else(|| {
-                panic!("index {n} is out of bounds for the world slice decay axis with size {len}")
-            })
+        let index = |n: i32, size: usize| {
+            numpy_index(n, size).ok_or(EditorError::DecayIndexOutOfBounds { index: n, size })
         };
-        decay[[
-            index(local.x, size_x),
-            index(local.y, size_y),
-            index(local.z, size_z),
-        ]] = true;
+        let position = [
+            index(local.x, size_x)?,
+            index(local.y, size_y)?,
+            index(local.z, size_z)?,
+        ];
+        if let Some(decayed) = decay.get_mut(position) {
+            *decayed = true;
+        }
+        Ok(())
     }
 }

@@ -331,8 +331,9 @@ impl WorldSlice {
                 ) else {
                     continue;
                 };
-                let index = usize::try_from(in_chunk.y.try_mul(16)?.try_add(in_chunk.x)?)?;
-                let value = i32::try_from(bit_array.get(index)?)?;
+                let index =
+                    usize::try_from(in_chunk.y.try_mul(16)?.try_add(in_chunk.x)?).or_overflow()?;
+                let value = i32::try_from(bit_array.get(index)?).or_overflow()?;
                 if let Some(cell) = heightmap.get_mut([x, z]) {
                     *cell = value.try_add(y_begin)?;
                 }

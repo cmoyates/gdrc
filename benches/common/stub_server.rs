@@ -53,6 +53,10 @@ fn serve(stream: TcpStream, chunks: &[u8]) {
     while let Some(request_line) = read_request(&mut reader) {
         let body: &[u8] = if request_line.starts_with("GET /chunks") {
             chunks
+        } else if request_line.starts_with("OPTIONS / ") {
+            br#"{"minecraftVersion": "1.21.11", "DataVersion": 4671}"#
+        } else if request_line.starts_with("POST /structure") {
+            br#"{"status": 1}"#
         } else if request_line.starts_with("GET /blocks") {
             br#"[{"x": 0, "y": 0, "z": 0, "id": "minecraft:stone", "state": {}, "data": "{}"}]"#
         } else {

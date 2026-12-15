@@ -21,7 +21,7 @@ use std::sync::LazyLock;
 
 use divan::Bencher;
 use gdrc::block::Block;
-use gdrc::editor::{BlockOrPalette, Editor, EditorOptions, Palette};
+use gdrc::editor::{BlockOrPalette, Editor, EditorOptions, FlushMethod, Palette};
 use gdrc::geometry::place_cuboid;
 use gdrc::transform::Transform;
 use gdrc::vector_tools::{Rect, Rotation, loop_3d};
@@ -290,5 +290,75 @@ fn read_4096_slice_direct(bencher: Bencher<'_, '_>) {
             for position in loop_3d(base, base + IVec3::splat(16)) {
                 black_box(slice.get_block(position).unwrap());
             }
+        });
+}
+
+// --- Flush method --------------------------------------------------------------------------
+
+/// A mixed scene: a 64×64 terrain patch (stone, dirt, grass columns of varying height) and a
+/// hollow palette house. About 26k blocks.
+fn scene(editor: &mut Editor) {
+    let stone = Block::new("minecraft:stone");
+    let dirt = Block::new("minecraft:dirt");
+    let grass = Block::new("minecraft:grass_block");
+    let mut seed: u32 = 12_345;
+    for x in 0..64 {
+        for z in 0..64 {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            let height = 4 + (x / 9 + z / 7) % 5 + i32::try_from((seed >> 16) % 3).unwrap();
+            for y in 0..height {
+                let block = if y == height - 1 {
+                    &grass
+                } else if y >= height - 3 {
+                    &dirt
+                } else {
+                    &stone
+                };
+                editor
+                    .place_block(IVec3::new(x, y, z), block, None)
+                    .unwrap();
+            }
+        }
+    }
+    let bricks = [
+        Block::new("minecraft:stone_bricks"),
+        Block::new("minecraft:mossy_stone_bricks"),
+    ];
+    let palette: BlockOrPalette<'_> = Palette::try_from(&bricks).unwrap().into();
+    gdrc::geometry::place_cuboid_hollow(
+        editor,
+        IVec3::new(8, 14, 8),
+        IVec3::new(27, 23, 21),
+        palette,
+        None,
+    )
+    .unwrap();
+}
+
+/// The client-side cost of each flush method for the scene (the stub does no placement work;
+/// against a real server the bulk methods are 8–29× faster end to end, see `FlushMethod`).
+#[divan::bench(args = ["Blocks", "Structure", "Fill", "Auto"])]
+fn flush_method_scene(bencher: Bencher<'_, '_>, method: &str) {
+    let method = match method {
+        "Structure" => FlushMethod::Structure,
+        "Fill" => FlushMethod::Fill,
+        "Auto" => FlushMethod::Auto,
+        _ => FlushMethod::Blocks,
+    };
+    bencher
+        .with_inputs(|| {
+            let mut editor = Editor::new(EditorOptions {
+                buffering: true,
+                buffer_limit: 65_536,
+                flush_method: method,
+                ..options()
+            });
+            editor.set_palette_picker(|palette| palette.first());
+            editor
+        })
+        .bench_local_values(|mut editor| {
+            scene(&mut editor);
+            editor.flush_buffer().unwrap();
+            editor
         });
 }

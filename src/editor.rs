@@ -441,7 +441,8 @@ pub enum FlushMethod {
     Structure,
     /// One `POST /commands` request with `fill` commands, one per box of equal blocks (greedy
     /// merged, at most 32 768 blocks each). Without [`Editor::do_block_updates`] it uses the
-    /// `strict` mode (Minecraft 1.21.5+); with [`Editor::spawn_drops`], `destroy`.
+    /// `strict` mode (Minecraft 1.21.5+); with [`Editor::spawn_drops`], `destroy`. `fill` only
+    /// works in loaded chunks: boxes whose command fails are then placed as with `Structure`.
     Fill,
     /// [`Fill`](Self::Fill) for boxes of equal blocks of at least 64 blocks, and
     /// [`Structure`](Self::Structure) for the rest.
@@ -474,11 +475,29 @@ fn flush_blocks<'b>(
         BlockUpdates::Flags { .. } | BlockUpdates::Custom(_) => "",
     };
     match (method, data_version) {
-        (FlushMethod::Auto, Some(data_version)) => {
+        (FlushMethod::Fill | FlushMethod::Auto, Some(data_version)) => {
+            let min_volume = if method == FlushMethod::Fill {
+                1
+            } else {
+                AUTO_FILL_MIN_VOLUME
+            };
             let blocks: Vec<_> = blocks.into_iter().collect();
-            let (commands, rest) = bulk::split_fill(&blocks, mode, AUTO_FILL_MIN_VOLUME)?;
+            let (commands, mut rest) = bulk::split_fill(&blocks, mode, min_volume)?;
             if !commands.is_empty() {
-                flush_commands(client, dimension, &commands)?;
+                let script = commands
+                    .iter()
+                    .map(|fill| fill.command.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let results = client.run_command(&script, dimension)?;
+                // `fill` fails in unloaded chunks (and on other errors, or when the area
+                // already holds the block): place those boxes with the structure instead, which
+                // loads its chunks.
+                for (index, fill) in commands.iter().enumerate() {
+                    if !results.get(index).is_some_and(|result| result.success) {
+                        rest.extend(fill.placements());
+                    }
+                }
             }
             flush_blocks(
                 client,
@@ -506,10 +525,6 @@ fn flush_blocks<'b>(
                 flush_blocks_individually(client, dimension, updates, batch.leftovers)?;
             }
             Ok(())
-        }
-        (FlushMethod::Fill, _) => {
-            let commands = bulk::fill_commands(blocks, mode)?;
-            flush_commands(client, dimension, &commands)
         }
         _ => flush_blocks_individually(client, dimension, updates, blocks),
     }
@@ -1340,10 +1355,7 @@ impl Editor {
             },
             spawn_drops: self.updates.spawn_drops,
         };
-        if matches!(method, FlushMethod::Structure | FlushMethod::Auto)
-            && self.data_version.is_none()
-            && !self.buffer.is_empty()
-        {
+        if method != FlushMethod::Blocks && self.data_version.is_none() && !self.buffer.is_empty() {
             self.data_version = Some(self.client.get_data_version()?);
         }
         let data_version = self.data_version;

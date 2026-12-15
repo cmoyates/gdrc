@@ -211,17 +211,37 @@ pub(super) fn merge_boxes(positions: &[IVec3]) -> Result<Vec<FillBox>, OverflowE
     Ok(boxes)
 }
 
-/// Splits `blocks` into `fill` commands for the merged boxes of at least `min_volume` blocks,
-/// and the remaining blocks (in input order).
+/// A `fill` command and the blocks it places.
+pub(super) struct FillCommand<'b> {
+    pub(super) command: String,
+    pub(super) fill_box: FillBox,
+    pub(super) block: &'b Block,
+}
+
+impl<'b> FillCommand<'b> {
+    /// The blocks the command places, for placing them another way if it fails.
+    pub(super) fn placements(&self) -> impl Iterator<Item = Placement<'b>> + use<'b> {
+        let FillBox { from, to } = self.fill_box;
+        let block = self.block;
+        (from.x..=to.x).flat_map(move |x| {
+            (from.y..=to.y)
+                .flat_map(move |y| (from.z..=to.z).map(move |z| (IVec3::new(x, y, z), block)))
+        })
+    }
+}
+
+/// Splits `blocks` into `fill` commands for the merged boxes of at least `min_volume` blocks
+/// (per distinct block, in order of first appearance), and the remaining blocks (in input
+/// order). `mode` is a `fill` mode suffix such as `" strict"`, or empty.
 ///
 /// # Errors
 ///
 /// Returns an error on coordinate overflow.
 pub(super) fn split_fill<'b>(
-    blocks: &[(IVec3, &'b Block)],
+    blocks: &[Placement<'b>],
     mode: &str,
     min_volume: i32,
-) -> Result<(Vec<String>, Vec<Placement<'b>>), OverflowError> {
+) -> Result<(Vec<FillCommand<'b>>, Vec<Placement<'b>>), OverflowError> {
     let mut groups: HashMap<&Block, Vec<IVec3>> = HashMap::new();
     let mut order: Vec<&Block> = Vec::new();
     for &(position, block) in blocks {
@@ -240,23 +260,24 @@ pub(super) fn split_fill<'b>(
             continue;
         };
         let mut block_string = None;
-        for FillBox { from, to } in merge_boxes(positions)? {
+        for fill_box in merge_boxes(positions)? {
+            let FillBox { from, to } = fill_box;
             let size = to.try_sub(from)?.try_add(IVec3::ONE)?;
             if size.x.try_mul(size.y)?.try_mul(size.z)? < min_volume {
                 continue;
             }
             let block_string = block_string.get_or_insert_with(|| block.to_string());
-            commands.push(format!(
+            let command = format!(
                 "fill {} {} {} {} {} {} {block_string}{mode}",
                 from.x, from.y, from.z, to.x, to.y, to.z
-            ));
-            for x in from.x..=to.x {
-                for y in from.y..=to.y {
-                    for z in from.z..=to.z {
-                        filled.insert(IVec3::new(x, y, z));
-                    }
-                }
-            }
+            );
+            let fill_command = FillCommand {
+                command,
+                fill_box,
+                block,
+            };
+            filled.extend(fill_command.placements().map(|(position, _)| position));
+            commands.push(fill_command);
         }
     }
     let rest = blocks
@@ -265,43 +286,6 @@ pub(super) fn split_fill<'b>(
         .copied()
         .collect();
     Ok((commands, rest))
-}
-
-/// `fill` commands that place `blocks`, merged into boxes per distinct block. `mode` is a
-/// `fill` mode suffix such as `" strict"`, or empty.
-///
-/// # Errors
-///
-/// Returns an error on coordinate overflow.
-pub(super) fn fill_commands<'b>(
-    blocks: impl IntoIterator<Item = (IVec3, &'b Block)>,
-    mode: &str,
-) -> Result<Vec<String>, OverflowError> {
-    let mut groups: HashMap<&Block, Vec<IVec3>> = HashMap::new();
-    let mut order: Vec<&Block> = Vec::new();
-    for (position, block) in blocks {
-        groups
-            .entry(block)
-            .or_insert_with(|| {
-                order.push(block);
-                Vec::new()
-            })
-            .push(position);
-    }
-    let mut commands = Vec::new();
-    for block in order {
-        let Some(positions) = groups.get(block) else {
-            continue;
-        };
-        let block_string = block.to_string();
-        for FillBox { from, to } in merge_boxes(positions)? {
-            commands.push(format!(
-                "fill {} {} {} {} {} {} {block_string}{mode}",
-                from.x, from.y, from.z, to.x, to.y, to.z
-            ));
-        }
-    }
-    Ok(commands)
 }
 
 #[cfg(test)]
@@ -400,10 +384,9 @@ mod tests {
         blocks.push((IVec3::new(20, 0, 0), &stone));
         blocks.push((IVec3::new(21, 0, 0), &glass));
         let (commands, rest) = split_fill(&blocks, " strict", 64).unwrap();
-        assert_eq!(
-            commands,
-            vec!["fill 0 0 0 7 7 7 minecraft:stone strict".to_owned()]
-        );
+        let texts: Vec<_> = commands.iter().map(|fill| fill.command.as_str()).collect();
+        assert_eq!(texts, vec!["fill 0 0 0 7 7 7 minecraft:stone strict"]);
+        assert_eq!(commands.first().unwrap().placements().count(), 512);
         assert_eq!(
             rest,
             vec![
@@ -420,10 +403,12 @@ mod tests {
             data: Some("{Items:[]}".to_owned()),
             ..Block::new("minecraft:chest")
         };
-        let commands = fill_commands([(IVec3::new(1, 2, 3), &chest)], "").unwrap();
+        let (commands, rest) = split_fill(&[(IVec3::new(1, 2, 3), &chest)], "", 1).unwrap();
+        assert_eq!(rest, Vec::new());
+        let texts: Vec<_> = commands.iter().map(|fill| fill.command.as_str()).collect();
         assert_eq!(
-            commands,
-            vec!["fill 1 2 3 1 2 3 minecraft:chest[facing=west]{Items:[]}".to_owned()]
+            texts,
+            vec!["fill 1 2 3 1 2 3 minecraft:chest[facing=west]{Items:[]}"]
         );
     }
 

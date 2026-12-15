@@ -648,7 +648,14 @@ fn run_editor_op(
             }
         })
     })();
-    Some(result.map_err(|error| match error {
+    Some(result.map_err(editor_error_name))
+}
+
+/// The recorded name of an editor error: gdpc's exception name, or [`PANIC`] for errors that
+/// were panics before gdrc diverged from gdpc's exceptions.
+#[must_use]
+pub fn editor_error_name(error: EditorError) -> String {
+    match error {
         EditorError::NoWorldSliceCached => "RuntimeError".to_owned(),
         // Errors that were panics before gdrc diverged from gdpc's exceptions.
         EditorError::Transform(_)
@@ -658,7 +665,7 @@ fn run_editor_op(
         | EditorError::PaletteIndexOutOfRange { .. }
         | EditorError::DecayIndexOutOfBounds { .. } => PANIC.to_owned(),
         other => format!("{other:?}"),
-    }))
+    }
 }
 
 /// Runs one operation and records it as fixture JSON.

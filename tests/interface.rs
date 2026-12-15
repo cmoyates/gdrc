@@ -1,6 +1,8 @@
 //! Port of gdpc `tests/test_interface.py`: replays each recorded case against a mockito server
 //! with the same canned response, then compares the request gdrc sent and its result with gdpc's.
 
+#![cfg(test)]
+
 pub mod common;
 
 use std::net::TcpListener;
@@ -29,9 +31,9 @@ struct Captured {
 }
 
 fn hex_to_bytes(hex: &str) -> Vec<u8> {
-    (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex"))
+    hex.as_bytes()
+        .chunks(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
         .collect()
 }
 
@@ -69,13 +71,15 @@ fn opt_iv3(a: &Value, key: &str) -> Option<IVec3> {
 }
 
 fn updates(a: &Value) -> BlockUpdates {
-    match opt_str(a, "customFlags").filter(|flags| !flags.is_empty()) {
-        Some(flags) => BlockUpdates::Custom(flags.to_owned()),
-        None => BlockUpdates::Flags {
-            do_block_updates: opt_bool(a, "doBlockUpdates").unwrap_or(true),
-            spawn_drops: opt_bool(a, "spawnDrops").unwrap_or(false),
-        },
-    }
+    opt_str(a, "customFlags")
+        .filter(|flags| !flags.is_empty())
+        .map_or_else(
+            || BlockUpdates::Flags {
+                do_block_updates: opt_bool(a, "doBlockUpdates").unwrap_or(true),
+                spawn_drops: opt_bool(a, "spawnDrops").unwrap_or(false),
+            },
+            |flags| BlockUpdates::Custom(flags.to_owned()),
+        )
 }
 
 fn block_from(spec: &Value) -> Block {
@@ -87,15 +91,15 @@ fn block_from(spec: &Value) -> Block {
                 .iter()
                 .map(|pair| {
                     (
-                        pair[0].as_str().expect("key").to_owned(),
-                        pair[1].as_str().expect("value").to_owned(),
+                        pair[0].as_str().unwrap().to_owned(),
+                        pair[1].as_str().unwrap().to_owned(),
                     )
                 })
                 .collect()
         })
         .unwrap_or_default();
     Block {
-        id: Some(spec["id"].as_str().expect("id").to_owned()),
+        id: Some(spec["id"].as_str().unwrap().to_owned()),
         states,
         data: opt_str(spec, "data").map(ToOwned::to_owned),
     }
@@ -148,7 +152,7 @@ fn run_blocks(client: &Client, function: &str, a: &Value) -> Result<Value, Inter
         "placeBlocks" => {
             let blocks: Vec<(IVec3, Block)> = a["blocks"]
                 .as_array()
-                .expect("blocks")
+                .unwrap()
                 .iter()
                 .map(|entry| (iv3(&entry[0]), block_from(&entry[1])))
                 .collect();
@@ -163,17 +167,21 @@ fn run_blocks(client: &Client, function: &str, a: &Value) -> Result<Value, Inter
                 .collect()
         }
         "runCommand" => {
-            let results = client.run_command(a["command"].as_str().expect("command"), dimension)?;
+            let results = client.run_command(a["command"].as_str().unwrap(), dimension)?;
             results
                 .iter()
                 .map(|r| json!([r.success, r.message]))
                 .collect()
         }
-        "getBuildArea" => {
+        // "getBuildArea", the last function `run` routes here.
+        _ => {
+            assert_eq!(
+                function, "getBuildArea",
+                "no Rust dispatch for fixture function {function}"
+            );
             let area = client.get_build_area()?;
             json!({"offset": j3(area.offset), "size": j3(area.size)})
         }
-        _ => panic!("no Rust dispatch for fixture function {function}"),
     })
 }
 
@@ -205,7 +213,7 @@ fn run_world(client: &Client, function: &str, a: &Value) -> Result<Value, Interf
                 dimension,
                 updates: updates(a),
             };
-            let data = hex_to_bytes(a["structureData"].as_str().expect("hex"));
+            let data = hex_to_bytes(a["structureData"].as_str().unwrap());
             client.place_structure(&data, iv3(&a["position"]), &options)?
         }
         "getStructure" => {
@@ -221,11 +229,16 @@ fn run_world(client: &Client, function: &str, a: &Value) -> Result<Value, Interf
             )?;
             json!({"hex": bytes_to_hex(&data)})
         }
-        "getHeightmap" => {
+        // "getHeightmap", the last function `run` routes here.
+        _ => {
+            assert_eq!(
+                function, "getHeightmap",
+                "no Rust dispatch for fixture function {function}"
+            );
             let blocks: Option<Vec<&str>> = a
                 .get("blocks")
                 .and_then(Value::as_array)
-                .map(|blocks| blocks.iter().map(|b| b.as_str().expect("block")).collect());
+                .map(|blocks| blocks.iter().map(|b| b.as_str().unwrap()).collect());
             let request = HeightmapRequest {
                 position: opt_iv3(a, "position"),
                 size: opt_iv3(a, "size"),
@@ -243,7 +256,6 @@ fn run_world(client: &Client, function: &str, a: &Value) -> Result<Value, Interf
                 .collect::<Vec<_>>()
                 .into()
         }
-        _ => panic!("no Rust dispatch for fixture function {function}"),
     })
 }
 
@@ -259,9 +271,9 @@ fn run_entities(client: &Client, function: &str, a: &Value) -> Result<Value, Int
         "removeEntities" => {
             let uuids: Vec<&str> = a["entities"]
                 .as_array()
-                .expect("uuids")
+                .unwrap()
                 .iter()
-                .map(|u| u.as_str().expect("uuid"))
+                .map(|u| u.as_str().unwrap())
                 .collect();
             client.remove_entities(&uuids, dimension)?
         }
@@ -275,8 +287,14 @@ fn run_entities(client: &Client, function: &str, a: &Value) -> Result<Value, Int
             opt_bool(a, "includeData").unwrap_or(true),
             dimension,
         )?,
-        "getVersion" => json!(client.get_version()?),
-        _ => panic!("no Rust dispatch for fixture function {function}"),
+        // "getVersion", the last of `COVERED`.
+        _ => {
+            assert_eq!(
+                function, "getVersion",
+                "no Rust dispatch for fixture function {function}"
+            );
+            json!(client.get_version()?)
+        }
     })
 }
 
@@ -293,8 +311,8 @@ fn error_matches(expected: &str, error: &InterfaceError) -> bool {
 }
 
 fn closed_port_host() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
-    let port = listener.local_addr().expect("addr").port();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
     drop(listener);
     format!("http://127.0.0.1:{port}")
 }
@@ -309,9 +327,11 @@ fn start_mock(
     let Some(response) = record.get("response").filter(|r| !r.is_null()) else {
         return (closed_port_host(), None);
     };
-    let method = record["requests"][0]["method"].as_str().expect("method");
+    let method = record["requests"].get(0).unwrap()["method"]
+        .as_str()
+        .unwrap();
     let body = body_of(response);
-    let status = usize::try_from(response["status"].as_u64().expect("status")).expect("status");
+    let status = usize::try_from(response["status"].as_u64().unwrap()).unwrap();
     let mut mock = server
         .mock(method, Matcher::Any)
         .match_query(Matcher::Any)
@@ -319,7 +339,7 @@ fn start_mock(
         .with_header("content-length", &body.len().to_string());
     if let Some(headers) = response.get("headers").and_then(Value::as_object) {
         for (name, value) in headers {
-            mock = mock.with_header(name, value.as_str().expect("header"));
+            mock = mock.with_header(name, value.as_str().unwrap());
         }
     }
     let sink = Arc::clone(captured);
@@ -333,7 +353,7 @@ fn start_mock(
                     .unwrap_or_default()
                     .to_owned()
             };
-            sink.lock().expect("lock").push(Captured {
+            sink.lock().unwrap().push(Captured {
                 method: request.method().to_owned(),
                 path: request.path_and_query().to_owned(),
                 accept: header("accept"),
@@ -354,7 +374,7 @@ fn compare_requests(
     failures: &mut Vec<String>,
 ) {
     let args = &record["args"];
-    let expected_requests = record["requests"].as_array().expect("requests");
+    let expected_requests = record["requests"].as_array().unwrap();
     if captured.len() != expected_requests.len() {
         failures.push(format!(
             "{args}: {} requests, expected {}",
@@ -370,10 +390,11 @@ fn compare_requests(
         } else {
             actual.body == expected_body
         };
+        let headers = &expected["headers"];
         let matches = actual.method == expected["method"]
             && actual.path == expected["path"]
-            && actual.accept == expected["headers"]["Accept"]
-            && actual.accept_encoding == expected["headers"]["Accept-Encoding"]
+            && actual.accept == headers["Accept"]
+            && actual.accept_encoding == headers["Accept-Encoding"]
             && body_matches;
         if !matches {
             failures.push(format!(
@@ -386,9 +407,11 @@ fn compare_requests(
 
 /// Replays every recorded case of `function`, collecting differences.
 fn check_function(function: &str) {
-    let records = FIXTURE["cases"][function]
-        .as_array()
-        .expect("recorded cases");
+    let records = FIXTURE
+        .get("cases")
+        .and_then(|cases| cases.get(function))
+        .and_then(Value::as_array)
+        .unwrap();
     let mut server = Server::new();
     let mut failures = Vec::new();
     for record in records {
@@ -408,12 +431,7 @@ fn check_function(function: &str) {
             )),
             (None, Ok(_)) => {}
         }
-        compare_requests(
-            function,
-            record,
-            &captured.lock().expect("lock"),
-            &mut failures,
-        );
+        compare_requests(function, record, &captured.lock().unwrap(), &mut failures);
         if let Some(mock) = mock {
             mock.remove();
         }
@@ -459,9 +477,11 @@ fixture_tests! {
 
 #[test]
 fn test_fixtures_up_to_date() {
-    let recorded: Vec<&String> = FIXTURE["cases"]
+    let recorded: Vec<&String> = FIXTURE
+        .get("cases")
+        .unwrap()
         .as_object()
-        .expect("cases")
+        .unwrap()
         .keys()
         .collect();
     let missing: Vec<_> = recorded
@@ -496,20 +516,20 @@ fn capture(
                 .and_then(|v| v.to_str().ok())
                 .unwrap_or_default()
                 .to_owned();
-            *sink.lock().expect("lock") =
-                Some((request.path_and_query().to_owned(), encoding, text));
+            *sink.lock().unwrap() = Some((request.path_and_query().to_owned(), encoding, text));
             body.clone().into()
         })
         .create();
     call(&Client::new(server.url()));
-    let seen = seen.lock().expect("lock").take();
-    seen.expect("a request")
+    drop(server);
+    let seen = seen.lock().unwrap().take();
+    seen.unwrap()
 }
 
 #[test]
 fn test_bool_query_parameters_use_python_spelling() {
     let (path, _, _) = capture("GET", "[]", |client| {
-        client.get_entities(None, false, None).expect("entities");
+        client.get_entities(None, false, None).unwrap();
     });
     assert_eq!(path, "/entities?includeData=False");
 }
@@ -519,7 +539,7 @@ fn test_return_compressed_false_still_accepts_gzip() {
     let (_, encoding, _) = capture("GET", "", |client| {
         client
             .get_structure(IVec3::ZERO, IVec3::ONE, None, None, false)
-            .expect("structure");
+            .unwrap();
     });
     assert_eq!(encoding, "gzip, deflate");
 }
@@ -533,7 +553,7 @@ fn test_place_blocks_data_is_python_repr() {
     let (_, _, body) = capture("PUT", "[]", |client| {
         client
             .place_blocks([(IVec3::ZERO, &chest)], None, &BlockUpdates::default())
-            .expect("place");
+            .unwrap();
     });
     assert_eq!(
         body,
@@ -549,9 +569,7 @@ fn test_mirror_on_both_axes_becomes_rotation() {
         ..StructurePlacement::default()
     };
     let (path, _, _) = capture("POST", "{}", |client| {
-        client
-            .place_structure(&[], IVec3::ZERO, &options)
-            .expect("structure");
+        client.place_structure(&[], IVec3::ZERO, &options).unwrap();
     });
     assert!(
         path.contains("rotate=3") && !path.contains("mirror"),
@@ -566,7 +584,7 @@ fn test_place_blocks_escapes_block_ids() {
     let (_, _, body) = capture("PUT", "[]", |client| {
         client
             .place_blocks([(IVec3::ZERO, &weird)], None, &BlockUpdates::default())
-            .expect("place");
+            .unwrap();
     });
     assert_eq!(
         body,

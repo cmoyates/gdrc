@@ -1,13 +1,17 @@
 //! Port of gdpc `tests/test_geometry.py`. See `common/scenario.rs` for how scenarios are replayed.
 
+#![cfg(test)]
+
 pub mod common;
 
 use std::sync::LazyLock;
 
-use common::scenario::{BlockArg, ReplayServer, check_scenario, editor_for, replace_of};
+use common::scenario::{
+    BlockArg, ReplayServer, check_scenario, editor_error_name, editor_for, replace_of,
+};
 use common::{int, iv2, iv3, load_fixture};
 use gdrc::block::Block;
-use gdrc::editor::{BlockOrPalette, Editor};
+use gdrc::editor::{BlockOrPalette, Editor, EditorError};
 use gdrc::geometry::{
     place_box, place_box_hollow, place_box_wireframe, place_checkered_box, place_checkered_cuboid,
     place_cuboid, place_cuboid_hollow, place_cuboid_wireframe, place_cylinder, place_ellipsoid,
@@ -15,8 +19,7 @@ use gdrc::geometry::{
     place_line_sequence, place_rect, place_rect_outline, place_sphere, place_striped_box,
     place_striped_cuboid,
 };
-use gdrc::interface::InterfaceError;
-use gdrc::vector_tools::{Box, Rect};
+use gdrc::vector_tools::{Box, Rect, VectorToolsError};
 use glam::{IVec2, IVec3};
 use serde_json::{Value, json};
 
@@ -44,11 +47,11 @@ impl<'a> Args<'a> {
     }
 
     fn block(&self) -> BlockOrPalette<'_> {
-        self.block.as_ref().expect("block").as_arg()
+        self.block.as_ref().unwrap().as_arg()
     }
 
     fn block1(&self) -> BlockOrPalette<'_> {
-        self.block1.as_ref().expect("block1").as_arg()
+        self.block1.as_ref().unwrap().as_arg()
     }
 
     fn block2(&self) -> Option<BlockOrPalette<'_>> {
@@ -68,9 +71,9 @@ impl<'a> Args<'a> {
     }
 
     fn axis(&self, default: usize) -> usize {
-        self.a.get("axis").map_or(default, |v| {
-            usize::try_from(v.as_u64().expect("unsigned")).expect("fits")
-        })
+        self.a
+            .get("axis")
+            .map_or(default, |v| usize::try_from(v.as_u64().unwrap()).unwrap())
     }
 
     fn flag(&self, key: &str) -> bool {
@@ -78,11 +81,13 @@ impl<'a> Args<'a> {
     }
 
     fn bounds(&self) -> Box {
-        Box::new(iv3(&self.a["box"]["offset"]), iv3(&self.a["box"]["size"]))
+        let spec = &self.a["box"];
+        Box::new(iv3(&spec["offset"]), iv3(&spec["size"]))
     }
 
     fn rect(&self) -> Rect {
-        Rect::new(iv2(&self.a["rect"]["offset"]), iv2(&self.a["rect"]["size"]))
+        let spec = &self.a["rect"];
+        Rect::new(iv2(&spec["offset"]), iv2(&spec["size"]))
     }
 }
 
@@ -91,11 +96,11 @@ fn geometry_op(editor: &mut Editor, op: &str, a: &Value) -> Result<Value, String
     box_op(editor, op, &args)
         .unwrap_or_else(|| shape_op(editor, op, &args))
         .map(|()| Value::Null)
-        .map_err(|error| format!("{error:?}"))
+        .map_err(editor_error_name)
 }
 
 /// Cuboids, boxes, rects and patterns; `None` for other operations.
-fn box_op(editor: &mut Editor, op: &str, x: &Args<'_>) -> Option<Result<(), InterfaceError>> {
+fn box_op(editor: &mut Editor, op: &str, x: &Args<'_>) -> Option<Result<(), EditorError>> {
     let (first, last, replace) = (|| x.v3("first"), || x.v3("last"), x.replace());
     Some(match op {
         "placeCuboid" => place_cuboid(editor, first(), last(), x.block(), replace),
@@ -133,7 +138,7 @@ fn box_op(editor: &mut Editor, op: &str, x: &Args<'_>) -> Option<Result<(), Inte
 }
 
 /// Lines, cylinders, spheres and ellipsoids.
-fn shape_op(editor: &mut Editor, op: &str, x: &Args<'_>) -> Result<(), InterfaceError> {
+fn shape_op(editor: &mut Editor, op: &str, x: &Args<'_>) -> Result<(), EditorError> {
     let (c1, c2, replace) = (|| x.v3("corner1"), || x.v3("corner2"), x.replace());
     let hollow = x.flag("hollow");
     match op {
@@ -149,12 +154,7 @@ fn shape_op(editor: &mut Editor, op: &str, x: &Args<'_>) -> Result<(), Interface
             )
         }
         "placeLineSequence" => {
-            let points: Vec<IVec3> = x.a["points"]
-                .as_array()
-                .expect("points")
-                .iter()
-                .map(iv3)
-                .collect();
+            let points: Vec<IVec3> = x.a["points"].as_array().unwrap().iter().map(iv3).collect();
             place_line_sequence(editor, &points, x.block(), x.flag("closed"), replace)
         }
         "placeCylinder" => {
@@ -198,16 +198,14 @@ fn shape_op(editor: &mut Editor, op: &str, x: &Args<'_>) -> Result<(), Interface
                 replace,
             )
         }
-        "placeFittingEllipsoid" => {
-            place_fitting_ellipsoid(editor, c1(), c2(), x.block(), hollow, replace)
-        }
-        other => unreachable!("unknown geometry op {other}"),
+        // "placeFittingEllipsoid", the last shape op.
+        _ => place_fitting_ellipsoid(editor, c1(), c2(), x.block(), hollow, replace),
     }
 }
 
 #[test]
 fn test_fixtures_up_to_date() {
-    let scenarios = FIXTURE["scenarios"].as_object().expect("scenarios");
+    let scenarios = FIXTURE.get("scenarios").unwrap().as_object().unwrap();
     let names: Vec<&str> = scenarios.keys().map(String::as_str).collect();
     assert_eq!(
         names,
@@ -242,7 +240,7 @@ fn test_place_box_with_negative_size_places_mirrored_box() {
         &stone(),
         None,
     )
-    .expect("place_box");
+    .unwrap();
     assert_eq!(
         server.request_lines(),
         [
@@ -263,21 +261,29 @@ fn test_checkered_box_with_negative_size_places_nothing() {
         None,
         None,
     )
-    .expect("place_checkered_box");
+    .unwrap();
     assert_eq!(server.requests(), Vec::<Value>::new());
 }
 
 #[test]
-#[should_panic(expected = "index out of bounds")]
 fn test_striped_box_with_invalid_axis_raises() {
     let mut editor = editor_for(&json!({}), "http://127.0.0.1:9".to_owned());
     let stone = stone();
-    let _ = place_striped_box(
+    let result = place_striped_box(
         &mut editor,
         Box::new(IVec3::ZERO, IVec3::ONE),
         (&stone).into(),
         None,
         3,
         None,
+    );
+    assert!(
+        matches!(
+            result,
+            Err(EditorError::Transform(VectorToolsError::InvalidDimension(
+                3
+            )))
+        ),
+        "invalid axis raises (gdpc: IndexError), got {result:?}"
     );
 }

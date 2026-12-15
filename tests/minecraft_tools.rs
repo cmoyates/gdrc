@@ -1,5 +1,7 @@
 //! Port of gdpc `tests/test_minecraft_tools.py`.
 
+#![cfg(test)]
+
 pub mod common;
 
 use std::sync::LazyLock;
@@ -54,7 +56,7 @@ fn run_case(name: &str, a: &Value) -> Value {
                 description_color: string(a, "desccolor", defaults.description_color),
                 description_is_italic: boolean(a, "descIsItalic", true),
             };
-            json!(book_data(string(a, "text", ""), &options))
+            json!(book_data(string(a, "text", ""), &options).unwrap())
         }
         "signBlock" => {
             let rotation = match a.get("rotation") {
@@ -75,12 +77,16 @@ fn run_case(name: &str, a: &Value) -> Value {
             a.get("page").map_or(0, int),
         )),
         "positionToInventoryIndex" => {
-            json!(position_to_inventory_index(
-                iv2(&a["position"]),
-                iv2(&a["inventorySize"])
-            ))
+            json!(
+                position_to_inventory_index(iv2(&a["position"]), iv2(&a["inventorySize"])).unwrap()
+            )
         }
-        "getObtrusiveness" => {
+        // "getObtrusiveness", the last of `COVERED`.
+        _ => {
+            assert_eq!(
+                name, "getObtrusiveness",
+                "no Rust dispatch for fixture function {name}"
+            );
             let block = Block {
                 id: a["id"].as_str().map(ToOwned::to_owned),
                 ..Block::default()
@@ -89,7 +95,6 @@ fn run_case(name: &str, a: &Value) -> Value {
             let obtrusiveness = gdrc::minecraft_tools::get_obtrusiveness(&block);
             json!(obtrusiveness)
         }
-        _ => panic!("no Rust dispatch for fixture function {name}"),
     }
 }
 
@@ -99,7 +104,7 @@ macro_rules! fixture_tests {
         $(
             #[test]
             fn $test() {
-                check_cases(&FIXTURE["cases"], $name, run_case);
+                check_cases(FIXTURE.get("cases").unwrap(), $name, run_case);
             }
         )*
     };
@@ -117,9 +122,11 @@ fixture_tests! {
 
 #[test]
 fn test_fixtures_up_to_date() {
-    let recorded: Vec<&String> = FIXTURE["cases"]
+    let recorded: Vec<&String> = FIXTURE
+        .get("cases")
+        .unwrap()
         .as_object()
-        .expect("cases")
+        .unwrap()
         .keys()
         .collect();
     let missing: Vec<_> = recorded
@@ -135,13 +142,13 @@ fn test_fixtures_up_to_date() {
 #[test]
 fn test_book_page_limit_is_never_enforced() {
     let text = vec!["page"; 150].join("\u{c}");
-    let data = book_data(&text, &BookOptions::default());
+    let data = book_data(&text, &BookOptions::default()).unwrap();
     assert_eq!(data.matches("{\"text\": \"page").count(), 150);
 }
 
 #[test]
 fn test_aligned_lines_drop_their_last_character() {
-    let data = book_data("\\cTitle", &BookOptions::default());
+    let data = book_data("\\cTitle", &BookOptions::default()).unwrap();
     assert!(data.contains("Titl") && !data.contains("Title"));
 }
 
@@ -163,8 +170,6 @@ fn test_sign_lines_are_repr_of_json() {
 
 #[test]
 fn test_position_outside_inventory_raises() {
-    let result = std::panic::catch_unwind(|| {
-        position_to_inventory_index(IVec2::new(9, 0), IVec2::new(9, 3))
-    });
-    assert!(result.is_err());
+    let result = position_to_inventory_index(IVec2::new(9, 0), IVec2::new(9, 3));
+    assert!(result.is_err(), "gdpc raises ValueError, got {result:?}");
 }

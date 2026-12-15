@@ -1,8 +1,9 @@
 //! Port of gdpc `tests/test_editor.py`. See `common/scenario.rs` for how scenarios are replayed.
 
+#![cfg(test)]
+
 pub mod common;
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::LazyLock;
 
 use common::load_fixture;
@@ -17,7 +18,7 @@ static FIXTURE: LazyLock<Value> = LazyLock::new(|| load_fixture("editor"));
 
 #[test]
 fn test_fixtures_up_to_date() {
-    let scenarios = FIXTURE["scenarios"].as_object().expect("scenarios");
+    let scenarios = FIXTURE.get("scenarios").unwrap().as_object().unwrap();
     let names: Vec<&str> = scenarios.keys().map(String::as_str).collect();
     assert_eq!(
         names,
@@ -75,7 +76,7 @@ fn stairs() -> Block {
 }
 
 fn facing(block: &Block) -> &str {
-    block.states.get("facing").expect("facing")
+    block.states.get("facing").unwrap()
 }
 
 /// Deliberate difference: gdpc rotates the cached block in place on every `getBlock`.
@@ -87,7 +88,7 @@ fn test_get_block_leaves_cached_block_unchanged() {
         server.host(),
     );
     let facings: Vec<String> = (0..4)
-        .map(|_| facing(&editor.get_block(IVec3::ZERO).expect("get_block")).to_owned())
+        .map(|_| facing(&editor.get_block(IVec3::ZERO).unwrap()).to_owned())
         .collect();
     assert_eq!(facings, ["west"; 4]);
     assert_eq!(server.requests().len(), 1);
@@ -101,17 +102,17 @@ fn test_get_block_leaves_buffered_block_unchanged() {
         &json!({"buffering": true, "transform": {"rotation": 1}}),
         server.host(),
     );
-    editor
-        .place_block(IVec3::ZERO, &stairs(), None)
-        .expect("place_block");
+    editor.place_block(IVec3::ZERO, &stairs(), None).unwrap();
     for _ in 0..2 {
-        assert_eq!(
-            facing(&editor.get_block(IVec3::ZERO).expect("get_block")),
-            "north"
-        );
+        assert_eq!(facing(&editor.get_block(IVec3::ZERO).unwrap()), "north");
     }
-    editor.flush_buffer().expect("flush");
-    assert!(server.request_lines()[0].contains(r#""facing":"east""#));
+    editor.flush_buffer().unwrap();
+    let lines = server.request_lines();
+    drop(server);
+    assert!(
+        lines.first().unwrap().contains(r#""facing":"east""#),
+        "the flushed block is rotated once"
+    );
 }
 
 #[test]
@@ -119,15 +120,14 @@ fn test_cache_lookups_do_not_refresh_recency() {
     let server = ReplayServer::new(vec![STAIRS_RESPONSE.into(); 5]);
     let mut editor = editor_for(&json!({"caching": true, "cacheLimit": 2}), server.host());
     for x in [0, 1, 0, 2, 0, 1] {
-        editor
-            .get_block_global(IVec3::new(x, 0, 0))
-            .expect("get_block_global");
+        editor.get_block_global(IVec3::new(x, 0, 0)).unwrap();
     }
     let xs: Vec<String> = server
         .request_lines()
         .iter()
-        .map(|line| line.split('&').next().expect("query").to_owned())
+        .map(|line| line.split('&').next().unwrap().to_owned())
         .collect();
+    drop(server);
     assert_eq!(
         xs,
         [
@@ -144,13 +144,19 @@ fn test_cache_lookups_do_not_refresh_recency() {
 fn test_buffered_flushes_always_send_initial_do_block_updates() {
     let server = ReplayServer::new(vec![br#"[{"status":1}]"#.to_vec()]);
     let mut editor = editor_for(&json!({"buffering": true}), server.host());
-    editor.set_do_block_updates(false).expect("set");
+    editor.set_do_block_updates(false).unwrap();
     editor
         .place_block(IVec3::ZERO, &Block::default(), None)
-        .expect("place_block");
-    editor.flush_buffer().expect("flush");
+        .unwrap();
+    editor.flush_buffer().unwrap();
+    let lines = server.request_lines();
+    drop(server);
     assert!(
-        server.request_lines()[0].starts_with("PUT /blocks?doBlockUpdates=True&spawnDrops=False ")
+        lines
+            .first()
+            .unwrap()
+            .starts_with("PUT /blocks?doBlockUpdates=True&spawnDrops=False "),
+        "the first flush sends doBlockUpdates=True"
     );
 }
 
@@ -163,9 +169,9 @@ fn test_set_build_area_sends_exclusive_end() {
     let mut editor = editor_for(&json!({}), server.host());
     let area = editor
         .set_build_area(&Box::new(IVec3::ZERO, IVec3::new(4, 5, 6)))
-        .expect("set_build_area");
+        .unwrap();
     assert_eq!(
-        server.request_lines()[0],
+        server.request_lines().first().unwrap(),
         "POST /command setbuildarea 0 0 0 4 5 6"
     );
     assert_eq!(
@@ -176,10 +182,12 @@ fn test_set_build_area_sends_exclusive_end() {
 }
 
 fn chunk_response() -> Vec<u8> {
-    let transcript = FIXTURE["scenarios"]["world_slice"]["transcript"]
-        .as_array()
-        .expect("transcript");
-    body_of(&transcript[0]["response"])
+    let scenario = FIXTURE
+        .get("scenarios")
+        .and_then(|scenarios| scenarios.get("world_slice"))
+        .unwrap();
+    let transcript = scenario["transcript"].as_array().unwrap();
+    body_of(&transcript.first().unwrap()["response"])
 }
 
 fn decay_editor(server: &ReplayServer, settings: &Value) -> Editor {
@@ -189,7 +197,7 @@ fn decay_editor(server: &ReplayServer, settings: &Value) -> Editor {
             Some(Rect::new(glam::IVec2::ZERO, glam::IVec2::new(20, 20))),
             None,
         )
-        .expect("cache_world_slice");
+        .unwrap();
     editor
 }
 
@@ -198,18 +206,19 @@ fn test_placing_above_cached_world_slice_raises_after_placing() {
     let server = ReplayServer::new(vec![chunk_response(), br#"[{"status":1}]"#.to_vec()]);
     let mut editor = decay_editor(&server, &json!({"caching": true}));
     let top = IVec3::new(0, 32, 0);
-    let outcome = catch_unwind(AssertUnwindSafe(|| {
-        editor.place_blocks_global([top, IVec3::new(1, 0, 0)], &Block::default(), None)
-    }));
-    assert!(outcome.is_err(), "gdpc raises IndexError");
+    let outcome = editor.place_blocks_global([top, IVec3::new(1, 0, 0)], &Block::default(), None);
+    assert!(
+        matches!(outcome, Err(EditorError::DecayIndexOutOfBounds { .. })),
+        "gdpc raises IndexError, got {outcome:?}"
+    );
     assert!(editor.buffering(), "buffering is left on");
     assert_eq!(
-        editor.get_block_global(top).expect("cached").id.as_deref(),
+        editor.get_block_global(top).unwrap().id.as_deref(),
         Some("minecraft:stone")
     );
-    editor.flush_buffer().expect("flush");
+    editor.flush_buffer().unwrap();
     assert_eq!(
-        server.request_lines()[1..],
+        server.request_lines().get(1..).unwrap(),
         [
             r#"PUT /blocks?doBlockUpdates=True&spawnDrops=False [{"x":0,"y":32,"z":0,"id":"minecraft:stone"}]"#
         ]
@@ -222,21 +231,23 @@ fn test_placing_below_cached_world_slice_marks_top_layer() {
     let mut editor = decay_editor(&server, &json!({}));
     editor
         .place_block_global(IVec3::new(1, -17, 2), &Block::default(), None)
-        .expect("place");
-    let decay = editor.world_slice_decay().expect("decay");
+        .unwrap();
+    let decay = editor.world_slice_decay().unwrap();
     let set: Vec<_> = decay
         .indexed_iter()
         .filter(|(_, decayed)| **decayed)
         .map(|(index, _)| index)
         .collect();
+    drop(server);
     assert_eq!(set, [(1, 47, 2)]);
 }
 
 #[test]
 fn test_update_world_slice_without_cached_slice_fails() {
     let mut editor = editor_for(&json!({}), "http://127.0.0.1:9".to_owned());
-    assert!(matches!(
-        editor.update_world_slice(),
-        Err(EditorError::NoWorldSliceCached)
-    ));
+    let result = editor.update_world_slice();
+    assert!(
+        matches!(result, Err(EditorError::NoWorldSliceCached)),
+        "gdpc raises RuntimeError, got {result:?}"
+    );
 }

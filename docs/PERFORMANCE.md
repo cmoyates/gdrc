@@ -42,9 +42,9 @@ What the bulk methods give up compared with `Blocks`:
 - **No per-block results.** Server errors are logged per request instead.
 - **Multi-part blocks aren't finished for you.** The server doesn't complete doors and beds: place
   both halves yourself.
-- **Data blocks take the old path.** Blocks with block entity data (`Block::data`) go in the
-  `fill` commands (`Auto`, `Fill`) or are sent with `PUT /blocks` after the structure
-  (`Structure`).
+- **Data blocks may take the old path.** Blocks with block entity data (`Block::data`) that
+  don't end up in a `fill` command are sent with `PUT /blocks` after the structure (gdrc can't
+  turn SNBT into structure NBT yet).
 - **`fill` needs loaded chunks.** It fails in unloaded chunks; gdrc then places those boxes with
   the structure, which loads them.
 - **Older interfaces fall back.** If the interface doesn't report its data version (`OPTIONS /`,

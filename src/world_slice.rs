@@ -50,6 +50,55 @@ fn invalid(message: impl Into<String>) -> WorldSliceError {
     WorldSliceError::InvalidChunkData(message.into())
 }
 
+/// Writes a chunk's unpacked heightmap `values` (indexed `z * 16 + x`) plus `y_begin` into
+/// `heightmap` when the chunk covers 16 consecutive rows and 16 consecutive columns of it and no
+/// value can overflow; returns whether it did. The general loop handles everything else (wrapped
+/// or skipped indices, and overflow errors) and writes the same cells.
+fn write_heightmap_chunk_fast(
+    heightmap: &mut Array2<i32>,
+    rows: &[Option<usize>; 16],
+    cols: &[Option<usize>; 16],
+    values: &[u64; 16 * 16],
+    bits: usize,
+    y_begin: i32,
+) -> bool {
+    let consecutive = |indices: &[Option<usize>; 16]| -> Option<usize> {
+        let first = indices.first().copied().flatten()?;
+        (0_usize..)
+            .zip(indices)
+            .all(|(offset, index)| *index == first.checked_add(offset))
+            .then_some(first)
+    };
+    let (Some(first_row), Some(first_col)) = (consecutive(rows), consecutive(cols)) else {
+        return false;
+    };
+    // Values have `bits` bits; the largest must fit with `y_begin` added.
+    let fits = u32::try_from(bits)
+        .ok()
+        .and_then(|bits| 1_u64.checked_shl(bits))
+        .and_then(|limit| i32::try_from(limit.wrapping_sub(1)).ok())
+        .is_some_and(|max| y_begin.checked_add(max).is_some());
+    let Some(last_col) = first_col.checked_add(16) else {
+        return false;
+    };
+    if !fits {
+        return false;
+    }
+    for (in_x, mut row) in (0_usize..16).zip(heightmap.rows_mut().into_iter().skip(first_row)) {
+        let Some(cells) = row
+            .as_slice_mut()
+            .and_then(|row| row.get_mut(first_col..last_col))
+        else {
+            return false;
+        };
+        for (cell, &raw) in cells.iter_mut().zip(values.iter().skip(in_x).step_by(16)) {
+            // Fits: checked above.
+            *cell = i32::try_from(raw).unwrap_or(0).wrapping_add(y_begin);
+        }
+    }
+    true
+}
+
 /// Minecraft's packed array of fixed-width unsigned values in 64-bit longs (entries do not span
 /// longs).
 #[derive(Debug, Clone)]
@@ -398,6 +447,9 @@ impl WorldSlice {
             for (offset, (row, col)) in (0_i32..).zip(rows.iter_mut().zip(cols.iter_mut())) {
                 *row = numpy_index(chunk_origin.x.try_add(offset)?, heightmap.nrows());
                 *col = numpy_index(chunk_origin.y.try_add(offset)?, heightmap.ncols());
+            }
+            if write_heightmap_chunk_fast(heightmap, &rows, &cols, &values, bits, y_begin) {
+                continue;
             }
             // x outer, z inner (as gdpc's loop): wrapped indices may hit a cell twice.
             for (in_x, row) in rows.iter().enumerate() {

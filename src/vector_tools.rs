@@ -2005,21 +2005,6 @@ impl<const N: usize> Grid<N> {
         Ok(coords)
     }
 
-    /// Flat indices of the axis-aligned neighbors of `flat` (connectivity 1).
-    fn neighbors(&self, flat: usize) -> Result<Vec<usize>, OverflowError> {
-        let coords = self.unravel(flat)?;
-        let mut neighbors = Vec::with_capacity(N.saturating_mul(2));
-        for ((&coord, &dim), &stride) in coords.iter().zip(&self.dims).zip(&self.strides) {
-            if coord > 0 {
-                neighbors.push(flat.try_sub(stride)?);
-            }
-            if coord.try_add(1)? < i64::try_from(dim)? {
-                neighbors.push(flat.try_add(stride)?);
-            }
-        }
-        Ok(neighbors)
-    }
-
     /// numpy's `argwhere`: coordinates of the nonzero cells, in C order.
     fn argwhere(&self) -> Result<Vec<[i64; N]>, OverflowError> {
         self.cells
@@ -2032,25 +2017,44 @@ impl<const N: usize> Grid<N> {
 
     /// skimage's `flood_fill(grid, seed, 1, connectivity=1)`.
     fn flood_fill(&mut self, seed: usize) -> Result<(), OverflowError> {
-        let Some(&target) = self.cells.get(seed) else {
+        // Filling a region of set cells with 1 changes nothing; otherwise the region is the
+        // connected unset cells, and setting a cell when it is queued doubles as `visited`.
+        if self.cells.get(seed) != Some(&0) {
             return Ok(());
-        };
-        let mut stack = vec![seed];
-        let mut visited = vec![false; self.cells.len()];
-        if let Some(seen) = visited.get_mut(seed) {
-            *seen = true;
         }
-        while let Some(flat) = stack.pop() {
-            if let Some(cell) = self.cells.get_mut(flat) {
-                *cell = 1;
-            }
-            for neighbor in self.neighbors(flat)? {
-                let unvisited = visited.get(neighbor) == Some(&false);
-                if unvisited && self.cells.get(neighbor) == Some(&target) {
-                    if let Some(seen) = visited.get_mut(neighbor) {
-                        *seen = true;
+        let mut seed_coords = [0_usize; N];
+        for (coord, local) in seed_coords.iter_mut().zip(self.unravel(seed)?) {
+            *coord = usize::try_from(local)?;
+        }
+        if let Some(cell) = self.cells.get_mut(seed) {
+            *cell = 1;
+        }
+        let mut stack = vec![(seed, seed_coords)];
+        while let Some((flat, coords)) = stack.pop() {
+            for (axis, ((&coord, &dim), &stride)) in
+                coords.iter().zip(&self.dims).zip(&self.strides).enumerate()
+            {
+                if coord > 0 {
+                    let neighbor = flat.try_sub(stride)?;
+                    if let Some(cell @ 0) = self.cells.get_mut(neighbor) {
+                        *cell = 1;
+                        let mut neighbor_coords = coords;
+                        if let Some(c) = neighbor_coords.get_mut(axis) {
+                            *c = coord.try_sub(1)?;
+                        }
+                        stack.push((neighbor, neighbor_coords));
                     }
-                    stack.push(neighbor);
+                }
+                if coord.try_add(1)? < dim {
+                    let neighbor = flat.try_add(stride)?;
+                    if let Some(cell @ 0) = self.cells.get_mut(neighbor) {
+                        *cell = 1;
+                        let mut neighbor_coords = coords;
+                        if let Some(c) = neighbor_coords.get_mut(axis) {
+                            *c = coord.try_add(1)?;
+                        }
+                        stack.push((neighbor, neighbor_coords));
+                    }
                 }
             }
         }

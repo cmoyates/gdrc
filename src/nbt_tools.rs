@@ -161,7 +161,7 @@ pub(crate) fn python_str_repr(value: &str) -> String {
     } else {
         '\''
     };
-    let mut out = String::with_capacity(value.len() + 2);
+    let mut out = String::with_capacity(value.len().saturating_add(2));
     out.push(quote);
     for c in value.chars() {
         match c {

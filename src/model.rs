@@ -4,12 +4,36 @@
 use std::collections::HashMap;
 
 use glam::IVec3;
+use thiserror::Error;
 
 use crate::block::Block;
-use crate::editor::Editor;
-use crate::interface::InterfaceError;
+use crate::editor::{Editor, EditorError};
+use crate::error::{OverflowError, TryArith};
 use crate::transform::Transform;
 use crate::vector_tools::Box;
+
+/// An error creating, indexing or building a [`Model`].
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum ModelError {
+    /// The number of blocks does not match the size (gdpc: `ValueError`).
+    #[error("The number of blocks should be equal to size[0] * size[1] * size[2]")]
+    BlockCountMismatch {
+        /// `size.x * size.y * size.z`.
+        expected: i64,
+        /// The number of blocks given.
+        actual: usize,
+    },
+    /// A position's flat index is out of range (gdpc: `IndexError`).
+    #[error("list index out of range")]
+    IndexOutOfRange(IVec3),
+    /// An index computation overflowed.
+    #[error(transparent)]
+    Overflow(#[from] OverflowError),
+    /// Building the model failed.
+    #[error(transparent)]
+    Editor(#[from] EditorError),
+}
 
 /// A 3D model of blocks, stored x-major (`(x * size.y + y) * size.z + z`). `None` entries are
 /// skipped when building.
@@ -24,24 +48,27 @@ impl Model {
     ///
     /// A size with a negative component gives an empty model (gdpc quirk).
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if `blocks` is given and its length is not `size.x * size.y * size.z` (so any
-    /// `blocks` for a negative volume).
-    #[must_use]
-    pub fn new(size: IVec3, blocks: Option<Vec<Option<Block>>>) -> Self {
-        let volume = i64::from(size.x) * i64::from(size.y) * i64::from(size.z);
+    /// Returns [`ModelError::BlockCountMismatch`] if `blocks` is given and its length is not
+    /// `size.x * size.y * size.z` (so any `blocks` for a negative volume).
+    pub fn new(size: IVec3, blocks: Option<Vec<Option<Block>>>) -> Result<Self, ModelError> {
+        let volume = i64::from(size.x)
+            .try_mul(i64::from(size.y))?
+            .try_mul(i64::from(size.z))?;
         let blocks = match blocks {
             Some(blocks) => {
-                assert!(
-                    i64::try_from(blocks.len()).is_ok_and(|len| len == volume),
-                    "The number of blocks should be equal to size[0] * size[1] * size[2]"
-                );
+                if i64::try_from(blocks.len()).ok() != Some(volume) {
+                    return Err(ModelError::BlockCountMismatch {
+                        expected: volume,
+                        actual: blocks.len(),
+                    });
+                }
                 blocks
             }
             None => vec![None; usize::try_from(volume).unwrap_or(0)],
         };
-        Self { size, blocks }
+        Ok(Self { size, blocks })
     }
 
     /// The model's size.
@@ -64,36 +91,44 @@ impl Model {
 
     /// The storage index of `position`, with Python list indexing: the axes are not checked
     /// separately, and a negative index counts from the end.
-    fn index(&self, position: IVec3) -> usize {
-        let (size, position) = (self.size.as_i64vec3(), position.as_i64vec3());
-        let flat = (position.x * size.y + position.y) * size.z + position.z;
+    fn index(&self, position: IVec3) -> Result<usize, ModelError> {
+        let (size, p) = (self.size.as_i64vec3(), position.as_i64vec3());
+        let flat =
+            p.x.try_mul(size.y)?
+                .try_add(p.y)?
+                .try_mul(size.z)?
+                .try_add(p.z)?;
         let len = i64::try_from(self.blocks.len()).unwrap_or(i64::MAX);
-        let wrapped = if flat < 0 { flat + len } else { flat };
+        let wrapped = if flat < 0 { flat.try_add(len)? } else { flat };
         usize::try_from(wrapped)
             .ok()
             .filter(|&index| index < self.blocks.len())
-            .unwrap_or_else(|| panic!("list index out of range"))
+            .ok_or(ModelError::IndexOutOfRange(position))
     }
 
     /// The block at `position`.
     ///
-    /// # Panics
+    /// Positions outside the size but inside the flat range alias other positions (gdpc quirk).
     ///
-    /// Panics if the flat index is out of range. Positions outside the size but inside the flat
-    /// range alias other positions (gdpc quirk).
-    #[must_use]
-    pub fn get_block(&self, position: IVec3) -> Option<&Block> {
-        self.blocks[self.index(position)].as_ref()
+    /// # Errors
+    ///
+    /// Returns [`ModelError::IndexOutOfRange`] if the flat index is out of range.
+    pub fn get_block(&self, position: IVec3) -> Result<Option<&Block>, ModelError> {
+        let index = self.index(position)?;
+        Ok(self.blocks.get(index).and_then(Option::as_ref))
     }
 
     /// Sets the block at `position`.
     ///
-    /// # Panics
+    /// # Errors
     ///
     /// See [`get_block`](Self::get_block).
-    pub fn set_block(&mut self, position: IVec3, block: Option<Block>) {
-        let index = self.index(position);
-        self.blocks[index] = block;
+    pub fn set_block(&mut self, position: IVec3, block: Option<Block>) -> Result<(), ModelError> {
+        let index = self.index(position)?;
+        if let Some(slot) = self.blocks.get_mut(index) {
+            *slot = block;
+        }
+        Ok(())
     }
 
     /// Builds the model with `editor`, with `transform` pushed onto the editor's transform
@@ -102,30 +137,29 @@ impl Model {
     ///
     /// # Errors
     ///
-    /// Returns an error if a request fails; the editor's transform is restored either way.
-    ///
-    /// # Panics
-    ///
-    /// See [`Editor::place_block`].
+    /// Returns an error if pushing the transform or placing a block fails (see
+    /// [`Editor::place_block`]); the editor's transform is restored either way.
     pub fn build(
         &self,
         editor: &mut Editor,
         transform: impl Into<Transform>,
         substitutions: &HashMap<Option<&str>, &str>,
         replace: Option<&[&str]>,
-    ) -> Result<(), InterfaceError> {
-        editor.push_transform(transform, |editor| {
-            for position in Box::new(IVec3::ZERO, self.size).points() {
-                let Some(block) = self.get_block(position) else {
-                    continue;
-                };
-                let mut block_to_place = block.clone();
-                if let Some(&id) = substitutions.get(&block.id.as_deref()) {
-                    block_to_place.id = Some(id.to_owned());
+    ) -> Result<(), ModelError> {
+        editor
+            .push_transform(transform, |editor| {
+                for position in Box::new(IVec3::ZERO, self.size).points()? {
+                    let Some(block) = self.get_block(position)? else {
+                        continue;
+                    };
+                    let mut block_to_place = block.clone();
+                    if let Some(&id) = substitutions.get(&block.id.as_deref()) {
+                        block_to_place.id = Some(id.to_owned());
+                    }
+                    editor.place_block(position, &block_to_place, replace)?;
                 }
-                editor.place_block(position, &block_to_place, replace)?;
-            }
-            Ok(())
-        })
+                Ok(())
+            })
+            .map_err(EditorError::from)?
     }
 }

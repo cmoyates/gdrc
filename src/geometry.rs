@@ -11,25 +11,26 @@
 use glam::{IVec2, IVec3};
 
 use crate::block::Block;
-use crate::editor::{BlockOrPalette, Editor};
-use crate::interface::InterfaceError;
+use crate::editor::{BlockOrPalette, Editor, EditorError};
+use crate::error::TryArith;
+use crate::vector_tools::VectorToolsError;
 use crate::vector_tools::{
     Box, Rect, cylinder, ellipsoid, fitting_cylinder, fitting_ellipsoid, fitting_sphere, line_3d,
     line_sequence_3d,
 };
 
 /// Transforms `first` and `last` and the block, then places `shape(first, last)` globally.
-fn place_transformed_shape<Points: IntoIterator<Item = IVec3>>(
+fn place_transformed_shape<Points: IntoIterator<Item = IVec3>, E: Into<EditorError>>(
     editor: &mut Editor,
     first: IVec3,
     last: IVec3,
-    shape: impl FnOnce(IVec3, IVec3) -> Points,
+    shape: impl FnOnce(IVec3, IVec3) -> Result<Points, E>,
     block: BlockOrPalette<'_>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     let transform = *editor.transform();
-    let blocks = block.transformed(&transform);
-    let points = shape(transform.apply(first), transform.apply(last));
+    let blocks = block.transformed(&transform)?;
+    let points = shape(transform.apply(first)?, transform.apply(last)?).map_err(Into::into)?;
     editor
         .place_blocks_global(points, blocks.borrowed(), replace)
         .map(drop)
@@ -50,23 +51,20 @@ fn nothing() -> Block {
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_cuboid<'b>(
     editor: &mut Editor,
     first: IVec3,
     last: IVec3,
     block: impl Into<BlockOrPalette<'b>>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_transformed_shape(
         editor,
         first,
         last,
-        |first, last| Box::between(first, last).points(),
+        |first, last| Box::between(first, last)?.points(),
         block.into(),
         replace,
     )
@@ -76,23 +74,20 @@ pub fn place_cuboid<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_cuboid_hollow<'b>(
     editor: &mut Editor,
     first: IVec3,
     last: IVec3,
     block: impl Into<BlockOrPalette<'b>>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_transformed_shape(
         editor,
         first,
         last,
-        |first, last| Box::between(first, last).shell(),
+        |first, last| Box::between(first, last)?.shell(),
         block.into(),
         replace,
     )
@@ -102,23 +97,20 @@ pub fn place_cuboid_hollow<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_cuboid_wireframe<'b>(
     editor: &mut Editor,
     first: IVec3,
     last: IVec3,
     block: impl Into<BlockOrPalette<'b>>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_transformed_shape(
         editor,
         first,
         last,
-        |first, last| Box::between(first, last).wireframe(),
+        |first, last| Box::between(first, last)?.wireframe(),
         block.into(),
         replace,
     )
@@ -129,81 +121,69 @@ pub fn place_cuboid_wireframe<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_box<'b>(
     editor: &mut Editor,
     bounds: Box,
     block: impl Into<BlockOrPalette<'b>>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     if has_zero_size(bounds.size) {
         return Ok(());
     }
-    place_cuboid(editor, bounds.begin(), bounds.end() - 1, block, replace)
+    place_cuboid(editor, bounds.begin(), bounds.last()?, block, replace)
 }
 
 /// Places the shell of `bounds`; see [`place_box`].
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_box_hollow<'b>(
     editor: &mut Editor,
     bounds: Box,
     block: impl Into<BlockOrPalette<'b>>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     if has_zero_size(bounds.size) {
         return Ok(());
     }
-    place_cuboid_hollow(editor, bounds.begin(), bounds.end() - 1, block, replace)
+    place_cuboid_hollow(editor, bounds.begin(), bounds.last()?, block, replace)
 }
 
 /// Places the edges of `bounds`; see [`place_box`].
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_box_wireframe<'b>(
     editor: &mut Editor,
     bounds: Box,
     block: impl Into<BlockOrPalette<'b>>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     if has_zero_size(bounds.size) {
         return Ok(());
     }
-    place_cuboid_wireframe(editor, bounds.begin(), bounds.end() - 1, block, replace)
+    place_cuboid_wireframe(editor, bounds.begin(), bounds.last()?, block, replace)
 }
 
 /// Places `rect` (in the XZ-plane) filled with blocks at height `y`.
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_rect<'b>(
     editor: &mut Editor,
     rect: Rect,
     y: i32,
     block: impl Into<BlockOrPalette<'b>>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_box(editor, rect.to_box(y, 1), block, replace)
 }
 
@@ -211,18 +191,15 @@ pub fn place_rect<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_rect_outline<'b>(
     editor: &mut Editor,
     rect: Rect,
     y: i32,
     block: impl Into<BlockOrPalette<'b>>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_box_wireframe(editor, rect.to_box(y, 1), block, replace)
 }
 
@@ -231,11 +208,8 @@ pub fn place_rect_outline<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_checkered_cuboid(
     editor: &mut Editor,
     first: IVec3,
@@ -243,8 +217,8 @@ pub fn place_checkered_cuboid(
     block1: BlockOrPalette<'_>,
     block2: Option<BlockOrPalette<'_>>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
-    place_checkered_box(editor, Box::between(first, last), block1, block2, replace)
+) -> Result<(), EditorError> {
+    place_checkered_box(editor, Box::between(first, last)?, block1, block2, replace)
 }
 
 /// Places a checker pattern of `block1` and `block2` (default: nothing) in `bounds`, starting
@@ -252,20 +226,18 @@ pub fn place_checkered_cuboid(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_checkered_box(
     editor: &mut Editor,
     bounds: Box,
     block1: BlockOrPalette<'_>,
     block2: Option<BlockOrPalette<'_>>,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_pattern(editor, bounds, block1, block2, replace, |pos| {
-        (pos.x + pos.y + pos.z) % 2 == 0
+        // Parity of the sum is the XOR of the parities; no overflow.
+        Ok(is_even(pos.x ^ pos.y ^ pos.z))
     })
 }
 
@@ -274,12 +246,8 @@ pub fn place_checkered_box(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// Panics if `axis > 2` and the box is not empty (gdpc: `IndexError`); see also
-/// [`Editor::place_block`].
+/// Returns [`VectorToolsError::InvalidDimension`] if `axis > 2` and the box is not empty (gdpc:
+/// `IndexError`), or an error if placing a block fails (see [`Editor::place_block`]).
 pub fn place_striped_cuboid(
     editor: &mut Editor,
     first: IVec3,
@@ -288,10 +256,10 @@ pub fn place_striped_cuboid(
     block2: Option<BlockOrPalette<'_>>,
     axis: usize,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_striped_box(
         editor,
-        Box::between(first, last),
+        Box::between(first, last)?,
         block1,
         block2,
         axis,
@@ -304,12 +272,8 @@ pub fn place_striped_cuboid(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// Panics if `axis > 2` and the box is not empty (gdpc: `IndexError`); see also
-/// [`Editor::place_block`].
+/// Returns [`VectorToolsError::InvalidDimension`] if `axis > 2` and the box is not empty (gdpc:
+/// `IndexError`), or an error if placing a block fails (see [`Editor::place_block`]).
 pub fn place_striped_box(
     editor: &mut Editor,
     bounds: Box,
@@ -317,10 +281,20 @@ pub fn place_striped_box(
     block2: Option<BlockOrPalette<'_>>,
     axis: usize,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_pattern(editor, bounds, block1, block2, replace, |pos| {
-        pos[axis] % 2 == 0
+        let component = pos
+            .to_array()
+            .get(axis)
+            .copied()
+            .ok_or(VectorToolsError::InvalidDimension(axis))?;
+        Ok(is_even(component))
     })
+}
+
+/// Python's `n % 2 == 0`.
+const fn is_even(n: i32) -> bool {
+    n & 1 == 0
 }
 
 /// Places `block1` where `is_first(box-local position)`, else `block2`, block by block.
@@ -330,13 +304,13 @@ fn place_pattern(
     block1: BlockOrPalette<'_>,
     block2: Option<BlockOrPalette<'_>>,
     replace: Option<&[&str]>,
-    is_first: impl Fn(IVec3) -> bool,
-) -> Result<(), InterfaceError> {
+    is_first: impl Fn(IVec3) -> Result<bool, EditorError>,
+) -> Result<(), EditorError> {
     let nothing = nothing();
     let block2 = block2.unwrap_or(BlockOrPalette::Block(&nothing));
-    for pos in Box::new(IVec3::ZERO, bounds.size).points() {
-        let block = if is_first(pos) { block1 } else { block2 };
-        editor.place_block(bounds.offset + pos, block, replace)?;
+    for pos in Box::new(IVec3::ZERO, bounds.size).points()? {
+        let block = if is_first(pos)? { block1 } else { block2 };
+        editor.place_block(bounds.offset.try_add(pos)?, block, replace)?;
     }
     Ok(())
 }
@@ -346,11 +320,8 @@ fn place_pattern(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_line<'b>(
     editor: &mut Editor,
     first: IVec3,
@@ -358,7 +329,7 @@ pub fn place_line<'b>(
     block: impl Into<BlockOrPalette<'b>>,
     width: i32,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_transformed_shape(
         editor,
         first,
@@ -373,20 +344,17 @@ pub fn place_line<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_line_sequence<'b>(
     editor: &mut Editor,
     points: &[IVec3],
     block: impl Into<BlockOrPalette<'b>>,
     closed: bool,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     editor
-        .place_blocks(line_sequence_3d(points, closed), block, replace)
+        .place_blocks(line_sequence_3d(points, closed)?, block, replace)
         .map(drop)
 }
 
@@ -395,11 +363,8 @@ pub fn place_line_sequence<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// Panics if `axis > 2`; see also [`Editor::place_block`].
+/// Returns [`VectorToolsError::InvalidDimension`] if `axis > 2`, or an error if computing the
+/// shape or placing a block fails (see [`Editor::place_block`]).
 #[expect(
     clippy::too_many_arguments,
     reason = "mirrors gdpc's placeCylinder parameters"
@@ -414,8 +379,8 @@ pub fn place_cylinder<'b>(
     tube: bool,
     hollow: bool,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
-    let points = cylinder(base_center, diameters, length, axis, tube, hollow);
+) -> Result<(), EditorError> {
+    let points = cylinder(base_center, diameters, length, axis, tube, hollow)?;
     editor.place_blocks(points, block, replace).map(drop)
 }
 
@@ -424,11 +389,8 @@ pub fn place_cylinder<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// Panics if `axis > 2`; see also [`Editor::place_block`].
+/// Returns [`VectorToolsError::InvalidDimension`] if `axis > 2`, or an error if computing the
+/// shape or placing a block fails (see [`Editor::place_block`]).
 #[expect(
     clippy::too_many_arguments,
     reason = "mirrors gdpc's placeFittingCylinder parameters"
@@ -442,7 +404,7 @@ pub fn place_fitting_cylinder<'b>(
     tube: bool,
     hollow: bool,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_transformed_shape(
         editor,
         corner1,
@@ -457,11 +419,8 @@ pub fn place_fitting_cylinder<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_sphere<'b>(
     editor: &mut Editor,
     center: IVec3,
@@ -469,8 +428,8 @@ pub fn place_sphere<'b>(
     block: impl Into<BlockOrPalette<'b>>,
     hollow: bool,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
-    let points = ellipsoid(center, IVec3::splat(diameter), hollow);
+) -> Result<(), EditorError> {
+    let points = ellipsoid(center, IVec3::splat(diameter), hollow)?;
     editor.place_blocks(points, block, replace).map(drop)
 }
 
@@ -478,11 +437,8 @@ pub fn place_sphere<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_fitting_sphere<'b>(
     editor: &mut Editor,
     corner1: IVec3,
@@ -490,7 +446,7 @@ pub fn place_fitting_sphere<'b>(
     block: impl Into<BlockOrPalette<'b>>,
     hollow: bool,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_transformed_shape(
         editor,
         corner1,
@@ -505,11 +461,8 @@ pub fn place_fitting_sphere<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_ellipsoid<'b>(
     editor: &mut Editor,
     center: IVec3,
@@ -517,8 +470,8 @@ pub fn place_ellipsoid<'b>(
     block: impl Into<BlockOrPalette<'b>>,
     hollow: bool,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
-    let points = ellipsoid(center, diameters, hollow);
+) -> Result<(), EditorError> {
+    let points = ellipsoid(center, diameters, hollow)?;
     editor.place_blocks(points, block, replace).map(drop)
 }
 
@@ -526,11 +479,8 @@ pub fn place_ellipsoid<'b>(
 ///
 /// # Errors
 ///
-/// Returns an error if a request fails.
-///
-/// # Panics
-///
-/// See [`Editor::place_block`].
+/// Returns an error if computing the shape or placing a block fails (see
+/// [`Editor::place_block`]).
 pub fn place_fitting_ellipsoid<'b>(
     editor: &mut Editor,
     corner1: IVec3,
@@ -538,7 +488,7 @@ pub fn place_fitting_ellipsoid<'b>(
     block: impl Into<BlockOrPalette<'b>>,
     hollow: bool,
     replace: Option<&[&str]>,
-) -> Result<(), InterfaceError> {
+) -> Result<(), EditorError> {
     place_transformed_shape(
         editor,
         corner1,

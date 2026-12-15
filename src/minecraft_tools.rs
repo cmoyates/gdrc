@@ -4,8 +4,10 @@
 use std::fmt::Write as _;
 
 use glam::IVec2;
+use thiserror::Error;
 
 use crate::block::{Block, BlockStates};
+use crate::error::{OverflowError, TryArith};
 use crate::lookup;
 use crate::nbt_tools::python_str_repr;
 use crate::vector_tools::Rect;
@@ -30,13 +32,14 @@ const fn char_width(c: char) -> i64 {
 }
 
 /// Width of `word` in pixels, including 1 pixel of spacing between characters.
-fn font_width(word: &[char]) -> i64 {
-    word.iter().map(|&c| char_width(c) + 1).sum::<i64>() - 1
+fn font_width(word: &[char]) -> Result<i64, OverflowError> {
+    word.iter()
+        .try_fold(-1_i64, |width, &c| width.try_add(char_width(c))?.try_add(1))
 }
 
 /// Python's `json.dumps` of a string (with the default `ensure_ascii=True`).
 pub(crate) fn python_json_string(value: &str) -> String {
-    let mut out = String::with_capacity(value.len() + 2);
+    let mut out = String::with_capacity(value.len().saturating_add(2));
     out.push('"');
     for c in value.chars() {
         match c {
@@ -167,16 +170,16 @@ struct BookWriter {
 }
 
 impl BookWriter {
-    fn current_page(&mut self) -> &mut String {
-        if self.pages.is_empty() {
-            self.pages.push(String::new());
+    /// Appends `text` to the current (last) page.
+    fn push_to_page(&mut self, text: &str) {
+        match self.pages.last_mut() {
+            Some(page) => page.push_str(text),
+            None => self.pages.push(text.to_owned()),
         }
-        let last = self.pages.len() - 1;
-        &mut self.pages[last]
     }
 
-    fn print_line(&mut self) {
-        let spaces_left = self.pixels_left.div_euclid(4) + 3;
+    fn print_line(&mut self) -> Result<(), OverflowError> {
+        let spaces_left = self.pixels_left.div_euclid(4).try_add(3)?;
         let spaces = |count: i64| " ".repeat(usize::try_from(count).unwrap_or(0));
         let to_print = std::mem::take(&mut self.to_print);
         let line = if let Some(text) = to_print.strip_prefix("\\c") {
@@ -187,81 +190,85 @@ impl BookWriter {
         } else {
             to_print
         };
-        self.current_page().push_str(&line);
+        self.push_to_page(&line);
+        Ok(())
     }
 
-    fn new_line(&mut self) {
-        self.print_line();
+    fn new_line(&mut self) -> Result<(), OverflowError> {
+        self.print_line()?;
         if self.characters_left < 2 || self.lines_left < 1 {
-            self.new_page();
-            return;
+            return self.new_page();
         }
-        self.characters_left -= 2;
-        self.lines_left -= 1;
+        self.characters_left = self.characters_left.try_sub(2)?;
+        self.lines_left = self.lines_left.try_sub(1)?;
         self.pixels_left = BOOK_PIXELS_PER_LINE;
-        self.current_page().push('\n');
+        self.push_to_page("\n");
+        Ok(())
     }
 
-    fn new_page(&mut self) {
-        self.print_line();
+    fn new_page(&mut self) -> Result<(), OverflowError> {
+        self.print_line()?;
         self.characters_left = BOOK_CHARACTERS_PER_PAGE;
         self.lines_left = BOOK_LINES_PER_PAGE;
         self.pixels_left = BOOK_PIXELS_PER_LINE;
         self.pages.push(String::new());
+        Ok(())
     }
 
-    fn write_word(&mut self, word: &str) {
-        let space_width = font_width(&[' ']);
+    fn write_word(&mut self, word: &str) -> Result<(), OverflowError> {
+        let space_width = font_width(&[' '])?;
         let mut word: Vec<char> = word.chars().collect();
         if self.pixels_left != BOOK_PIXELS_PER_LINE {
             if self.characters_left < 1 {
-                self.new_page();
+                self.new_page()?;
             } else if self.pixels_left < space_width {
-                self.new_line();
+                self.new_line()?;
             } else {
                 self.to_print.push(' ');
-                self.characters_left -= 1;
-                self.pixels_left -= space_width;
+                self.characters_left = self.characters_left.try_sub(1)?;
+                self.pixels_left = self.pixels_left.try_sub(space_width)?;
             }
         }
-        let mut width = font_width(&word);
+        let mut width = font_width(&word)?;
         if width > self.pixels_left {
             if width > BOOK_PIXELS_PER_LINE {
                 // Cut the word to fit.
-                let original = word.clone();
-                for letter in original {
-                    let letter_width = font_width(&[letter]) + 1;
+                let mut cut = 0_usize;
+                for &letter in &word {
+                    let letter_width = font_width(&[letter])?.try_add(1)?;
                     if letter_width > self.pixels_left {
-                        self.new_line();
+                        self.new_line()?;
                     }
                     self.to_print.push(letter);
-                    width -= letter_width;
-                    word.remove(0);
-                    self.characters_left -= 1;
-                    self.pixels_left -= letter_width;
+                    width = width.try_sub(letter_width)?;
+                    cut = cut.try_add(1)?;
+                    self.characters_left = self.characters_left.try_sub(1)?;
+                    self.pixels_left = self.pixels_left.try_sub(letter_width)?;
                     if width <= self.pixels_left {
                         break;
                     }
                 }
+                word = word.into_iter().skip(cut).collect();
             } else {
-                self.new_line();
+                self.new_line()?;
             }
         }
-        let length = i64::try_from(word.len()).unwrap_or(i64::MAX);
+        let length = i64::try_from(word.len())?;
         if length > self.characters_left {
-            self.new_page();
+            self.new_page()?;
         }
         self.to_print.extend(word);
-        self.characters_left -= length;
-        self.pixels_left -= width;
+        self.characters_left = self.characters_left.try_sub(length)?;
+        self.pixels_left = self.pixels_left.try_sub(width)?;
+        Ok(())
     }
 }
 
 /// `text[:-1]`.
 fn drop_last_char(text: &str) -> &str {
-    text.char_indices()
-        .last()
-        .map_or(text, |(index, _)| &text[..index])
+    let mut chars = text.chars();
+    chars.next_back();
+    chars.as_str()
 }
 
 /// Whitespace as Python's `str.split()` sees it: Rust's Unicode whitespace plus the ASCII
@@ -280,7 +287,11 @@ fn is_python_whitespace(c: char) -> bool {
 ///
 /// Preserved quirks: gdpc's 100-page limit is never applied, and centered or right-aligned
 /// lines lose their last character.
-pub fn book_data(text: &str, options: &BookOptions<'_>) -> String {
+///
+/// # Errors
+///
+/// Overflow if the layout computations overflow (only for absurdly long words).
+pub fn book_data(text: &str, options: &BookOptions<'_>) -> Result<String, OverflowError> {
     let mut writer = BookWriter {
         characters_left: BOOK_CHARACTERS_PER_PAGE,
         lines_left: BOOK_LINES_PER_PAGE,
@@ -290,8 +301,8 @@ pub fn book_data(text: &str, options: &BookOptions<'_>) -> String {
     };
     for page in text.split('\u{c}') {
         if let Some(raw) = page.strip_prefix("\\\\s") {
-            writer.current_page().push_str(raw);
-            writer.new_page();
+            writer.push_to_page(raw);
+            writer.new_page()?;
             continue;
         }
         for line in page.split('\n') {
@@ -300,11 +311,11 @@ pub fn book_data(text: &str, options: &BookOptions<'_>) -> String {
                 .split(is_python_whitespace)
                 .filter(|word| !word.is_empty())
             {
-                writer.write_word(word);
+                writer.write_word(word)?;
             }
-            writer.new_line();
+            writer.new_line()?;
         }
-        writer.new_page();
+        writer.new_page()?;
     }
     writer.pages.pop();
 
@@ -319,13 +330,13 @@ pub fn book_data(text: &str, options: &BookOptions<'_>) -> String {
         .iter()
         .map(|page| text_component(page))
         .collect();
-    format!(
+    Ok(format!(
         "{{\"minecraft:written_book_content\": {{title: {}, author: {}, pages: [{}]}},\"lore\": [{}]}}",
         python_str_repr(options.title),
         python_str_repr(options.author),
         pages.join(","),
         python_str_repr(&lore),
-    )
+    ))
 }
 
 // =================================================================================================
@@ -379,18 +390,40 @@ pub fn lectern_block(facing: &str, book_data: Option<&str>, page: i32) -> Block 
 // Misc. utilities
 // =================================================================================================
 
+/// An inventory position outside the inventory (gdpc: `ValueError`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("{position} is not between (0, 0) and {inventory_size}!")]
+pub struct InventoryPositionError {
+    /// The position.
+    pub position: IVec2,
+    /// The inventory size.
+    pub inventory_size: IVec2,
+}
+
 /// Returns the flat index of the slot at `position` in an inventory of size `inventory_size`.
 ///
-/// # Panics
+/// # Errors
 ///
-/// Panics (gdpc: `ValueError`) if `position` is outside the inventory.
-#[must_use]
-pub fn position_to_inventory_index(position: IVec2, inventory_size: IVec2) -> i32 {
-    assert!(
-        Rect::new(IVec2::ZERO, inventory_size).contains(position),
-        "{position} is not between (0, 0) and {inventory_size}!"
-    );
-    position.x + position.y * inventory_size.x
+/// Returns [`InventoryPositionError`] (gdpc: `ValueError`) if `position` is outside the
+/// inventory.
+pub fn position_to_inventory_index(
+    position: IVec2,
+    inventory_size: IVec2,
+) -> Result<i32, InventoryPositionError> {
+    let error = InventoryPositionError {
+        position,
+        inventory_size,
+    };
+    if !Rect::new(IVec2::ZERO, inventory_size).contains(position) {
+        return Err(error);
+    }
+    // Inside the inventory, the index is below `inventory_size.x * inventory_size.y`, which is
+    // still checked.
+    position
+        .y
+        .checked_mul(inventory_size.x)
+        .and_then(|row| row.checked_add(position.x))
+        .ok_or(error)
 }
 
 /// Returns the perceived obtrusiveness of `block`, from 0 (invisible) to 4 (opaque).

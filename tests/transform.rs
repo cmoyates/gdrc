@@ -1,5 +1,7 @@
 //! Port of gdpc `tests/test_transform.py`.
 
+#![cfg(test)]
+
 pub mod common;
 
 use std::sync::LazyLock;
@@ -29,30 +31,34 @@ fn transform_json(t: &Transform) -> Value {
 }
 
 fn run_case(name: &str, a: &Value) -> Value {
+    assert!(
+        COVERED.contains(&name),
+        "no Rust dispatch for fixture function {name}"
+    );
     let this = || transform(a, "");
     let other = || transform(a, "other_");
     let box_ = || Box::new(iv3(&a["offset"]), iv3(&a["size"]));
     match name {
         "Transform.repr" => json!(this().to_string()),
-        "Transform.inverted" => transform_json(&this().inverted()),
+        "Transform.inverted" => transform_json(&this().inverted().unwrap()),
         "Transform.invert" => {
             let mut t = this();
-            t.invert();
+            t.invert().unwrap();
             transform_json(&t)
         }
-        "Transform.apply" => j3(this().apply(iv3(&a["vec"]))),
-        "Transform.invApply" => j3(this().inv_apply(iv3(&a["vec"]))),
-        "Transform.compose" => transform_json(&this().compose(&other())),
-        "Transform.invCompose" => transform_json(&this().inv_compose(&other())),
-        "Transform.composeInv" => transform_json(&this().compose_inv(&other())),
+        "Transform.apply" => j3(this().apply(iv3(&a["vec"])).unwrap()),
+        "Transform.invApply" => j3(this().inv_apply(iv3(&a["vec"])).unwrap()),
+        "Transform.compose" => transform_json(&this().compose(&other()).unwrap()),
+        "Transform.invCompose" => transform_json(&this().inv_compose(&other()).unwrap()),
+        "Transform.composeInv" => transform_json(&this().compose_inv(&other()).unwrap()),
         "Transform.push" => {
             let mut t = this();
-            t.push(&other());
+            t.push(&other()).unwrap();
             transform_json(&t)
         }
         "Transform.pop" => {
             let mut t = this();
-            t.pop(&other());
+            t.pop(&other()).unwrap();
             transform_json(&t)
         }
         "Transform.setRotation" => {
@@ -62,14 +68,13 @@ fn run_case(name: &str, a: &Value) -> Value {
         }
         "toTransform" => transform_json(&to_transform(iv3(&a["value"]))),
         "rotatedBoxTransform" => {
-            transform_json(&rotated_box_transform(box_(), int(&a["rotation"])))
+            transform_json(&rotated_box_transform(box_(), int(&a["rotation"])).unwrap())
         }
         "rotatedBoxTransformAndSize" => {
-            let (t, size) = rotated_box_transform_and_size(box_(), int(&a["rotation"]));
+            let (t, size) = rotated_box_transform_and_size(box_(), int(&a["rotation"])).unwrap();
             json!([transform_json(&t), j3(size)])
         }
-        "flippedBoxTransform" => transform_json(&flipped_box_transform(box_(), bv3(&a["flip"]))),
-        _ => panic!("no Rust dispatch for fixture function {name}"),
+        _ => transform_json(&flipped_box_transform(box_(), bv3(&a["flip"])).unwrap()),
     }
 }
 
@@ -79,7 +84,7 @@ macro_rules! fixture_tests {
         $(
             #[test]
             fn $test() {
-                check_cases(&FIXTURE["cases"], $name, run_case);
+                check_cases(&FIXTURE.get("cases").unwrap(), $name, run_case);
             }
         )*
     };
@@ -100,14 +105,17 @@ fixture_tests! {
     fixture_to_transform => "toTransform",
     fixture_rotated_box_transform => "rotatedBoxTransform",
     fixture_rotated_box_transform_and_size => "rotatedBoxTransformAndSize",
+    // Last `run_case` arm (`_`).
     fixture_flipped_box_transform => "flippedBoxTransform",
 }
 
 #[test]
 fn test_fixtures_up_to_date() {
-    let recorded: Vec<&String> = FIXTURE["cases"]
+    let recorded: Vec<&String> = FIXTURE
+        .get("cases")
+        .unwrap()
         .as_object()
-        .expect("cases")
+        .unwrap()
         .keys()
         .collect();
     let missing: Vec<_> = recorded
@@ -123,34 +131,65 @@ fn test_fixtures_up_to_date() {
 #[test]
 fn test_constructor_does_not_normalize_rotation() {
     let mut t = Transform::new(IVec3::ZERO, 5, BVec3::FALSE);
-    assert_eq!(t.rotation(), 5);
-    assert!(std::panic::catch_unwind(|| t.apply(IVec3::X)).is_err());
+    assert_eq!(t.rotation(), 5, "constructor keeps rotation as given");
+    assert!(
+        t.apply(IVec3::X).is_err(),
+        "apply rejects unnormalized rotation"
+    );
     t.set_rotation(5);
-    assert_eq!(t.rotation(), 1);
+    assert_eq!(t.rotation(), 1, "set_rotation normalizes");
 }
 
 #[test]
 fn test_apply_flips_then_rotates_then_translates() {
     let t = Transform::new(IVec3::new(10, 0, 0), 1, BVec3::new(true, false, false));
-    assert_eq!(t.apply(IVec3::X), IVec3::new(10, 0, -1));
+    assert_eq!(
+        t.apply(IVec3::X).unwrap(),
+        IVec3::new(10, 0, -1),
+        "flip, rotate, translate order"
+    );
 }
 
 #[test]
 fn test_operators_match_methods() {
     let a = Transform::new(IVec3::new(1, 2, 3), 1, BVec3::new(false, false, true));
     let b = Transform::new(IVec3::new(-4, 0, 2), 3, BVec3::new(true, false, false));
-    assert_eq!(a * b, a.compose(&b));
-    assert_eq!(a * IVec3::new(5, 6, 7), a.apply(IVec3::new(5, 6, 7)));
-    assert_eq!(!a, a.inverted());
+    assert_eq!(
+        (a * b).unwrap(),
+        a.compose(&b).unwrap(),
+        "Transform * Transform matches compose"
+    );
+    assert_eq!(
+        (a * IVec3::new(5, 6, 7)).unwrap(),
+        a.apply(IVec3::new(5, 6, 7)).unwrap(),
+        "Transform * IVec3 matches apply"
+    );
+    assert_eq!(
+        (!a).unwrap(),
+        a.inverted().unwrap(),
+        "!Transform matches inverted"
+    );
     let mut c = a;
-    c *= b;
-    assert_eq!(c, a.compose(&b));
+    c = (c * b).unwrap();
+    assert_eq!(
+        c,
+        a.compose(&b).unwrap(),
+        "composed product matches compose"
+    );
 }
 
 #[test]
 fn test_inverse_round_trips() {
     let a = Transform::new(IVec3::new(1, 2, 3), 3, BVec3::new(true, true, false));
     let v = IVec3::new(5, -6, 7);
-    assert_eq!(a.inv_apply(a.apply(v)), v);
-    assert_eq!(a * !a, Transform::default());
+    assert_eq!(
+        a.inv_apply(a.apply(v).unwrap()).unwrap(),
+        v,
+        "inv_apply undoes apply"
+    );
+    assert_eq!(
+        (a * (!a).unwrap()).unwrap(),
+        Transform::default(),
+        "a * !a is identity"
+    );
 }

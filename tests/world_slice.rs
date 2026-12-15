@@ -1,5 +1,7 @@
 //! Port of gdpc `tests/test_world_slice.py`, on the same synthetic chunk data.
 
+#![cfg(test)]
+
 pub mod common;
 
 use std::sync::LazyLock;
@@ -17,9 +19,9 @@ use serde_json::{Value, json};
 static FIXTURE: LazyLock<Value> = LazyLock::new(|| load_fixture("world_slice"));
 
 fn hex_to_bytes(hex: &str) -> Vec<u8> {
-    (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex"))
+    hex.as_bytes()
+        .chunks(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
         .collect()
 }
 
@@ -39,11 +41,11 @@ fn block_json(block: &Block) -> Value {
 fn heightmap_types(scenario: &Value) -> Option<Vec<&str>> {
     scenario["heightmapTypes"]
         .as_array()
-        .map(|types| types.iter().map(|t| t.as_str().expect("type")).collect())
+        .map(|types| types.iter().map(|t| t.as_str().unwrap()).collect())
 }
 
 fn load(scenario: &Value) -> Result<WorldSlice, WorldSliceError> {
-    let bytes = hex_to_bytes(scenario["chunksHex"].as_str().expect("hex"));
+    let bytes = hex_to_bytes(scenario["chunksHex"].as_str().unwrap());
     let types = heightmap_types(scenario);
     WorldSlice::from_nbt(
         rect_from(&scenario["rect"]),
@@ -53,7 +55,7 @@ fn load(scenario: &Value) -> Result<WorldSlice, WorldSliceError> {
 }
 
 fn scenarios() -> &'static [Value] {
-    FIXTURE["scenarios"].as_array().expect("scenarios")
+    FIXTURE.get("scenarios").unwrap().as_array().unwrap()
 }
 
 /// Collects mismatches for one scenario, so a failure lists everything that differs.
@@ -78,7 +80,7 @@ fn assert_no_failures(failures: &[String]) {
 fn fixture_properties() {
     let mut failures = Vec::new();
     for scenario in scenarios() {
-        let slice = load(scenario).expect("slice loads");
+        let slice = load(scenario).unwrap();
         let name = slice.to_string();
         compare("repr", &scenario["repr"], &json!(name), &mut failures);
         compare(
@@ -120,7 +122,7 @@ fn fixture_properties() {
 fn fixture_heightmaps() {
     let mut failures = Vec::new();
     for scenario in scenarios() {
-        let slice = load(scenario).expect("slice loads");
+        let slice = load(scenario).unwrap();
         let actual: Vec<Value> = slice
             .heightmaps()
             .iter()
@@ -147,18 +149,19 @@ fn fixture_heightmaps() {
 fn fixture_local_lookups() {
     let mut failures = Vec::new();
     for scenario in scenarios() {
-        let slice = load(scenario).expect("slice loads");
-        for expected in scenario["positions"].as_array().expect("positions") {
+        let slice = load(scenario).unwrap();
+        for expected in scenario["positions"].as_array().unwrap() {
             let position = iv3(&expected["position"]);
             let state_tag = slice
                 .get_block_state_tag(position)
+                .unwrap()
                 .map(|tag| nbt_to_snbt(&Tag::Compound(tag.clone())));
             let actual = json!({
                 "position": expected["position"],
-                "block": block_json(&slice.get_block(position)),
-                "biome": slice.get_biome(position),
+                "block": block_json(&slice.get_block(position).unwrap()),
+                "biome": slice.get_biome(position).unwrap(),
                 "stateTag": state_tag,
-                "sectionPosition": j3(slice.get_chunk_section_position(position)),
+                "sectionPosition": j3(slice.get_chunk_section_position(position).unwrap()),
             });
             compare(
                 &format!("{} {position}", scenario["repr"]),
@@ -175,14 +178,14 @@ fn fixture_local_lookups() {
 fn fixture_global_lookups() {
     let mut failures = Vec::new();
     for scenario in scenarios() {
-        let slice = load(scenario).expect("slice loads");
-        for expected in scenario["globalPositions"].as_array().expect("positions") {
+        let slice = load(scenario).unwrap();
+        for expected in scenario["globalPositions"].as_array().unwrap() {
             let position = iv3(&expected["position"]);
             let actual = json!({
                 "position": expected["position"],
-                "block": block_json(&slice.get_block_global(position)),
-                "biome": slice.get_biome_global(position),
-                "sectionPosition": j3(slice.get_chunk_section_position_global(position)),
+                "block": block_json(&slice.get_block_global(position).unwrap()),
+                "biome": slice.get_biome_global(position).unwrap(),
+                "sectionPosition": j3(slice.get_chunk_section_position_global(position).unwrap()),
             });
             compare(
                 &format!("{} {position}", scenario["repr"]),
@@ -199,13 +202,13 @@ fn fixture_global_lookups() {
 fn fixture_chunk_biomes() {
     let mut failures = Vec::new();
     for scenario in scenarios() {
-        let slice = load(scenario).expect("slice loads");
-        for expected in scenario["chunkBiomes"].as_array().expect("chunk biomes") {
+        let slice = load(scenario).unwrap();
+        for expected in scenario["chunkBiomes"].as_array().unwrap() {
             let position = iv3(&expected["position"]);
             let actual = json!({
                 "position": expected["position"],
-                "counts": slice.get_biome_counts_in_chunk(position),
-                "primary": slice.get_primary_biome_in_chunk(position),
+                "counts": slice.get_biome_counts_in_chunk(position).unwrap(),
+                "primary": slice.get_primary_biome_in_chunk(position).unwrap(),
             });
             compare(
                 &format!("{} {position}", scenario["repr"]),
@@ -220,17 +223,20 @@ fn fixture_chunk_biomes() {
 
 #[test]
 fn fixture_errors() {
-    for case in FIXTURE["errors"].as_array().expect("errors") {
-        let bytes = hex_to_bytes(case["chunksHex"].as_str().expect("hex"));
+    for case in FIXTURE.get("errors").unwrap().as_array().unwrap() {
+        let bytes = hex_to_bytes(case["chunksHex"].as_str().unwrap());
         let result = NbtFile::from_bytes(&bytes)
             .map_err(WorldSliceError::from)
             .and_then(|nbt| WorldSlice::from_nbt(rect_from(&case["rect"]), nbt, None));
-        let matches = match case["error"].as_str().expect("error") {
-            "MalformedFileError" => matches!(result, Err(WorldSliceError::Nbt(_))),
-            "ValueError" | "IndexError" | "KeyError" => {
-                matches!(result, Err(WorldSliceError::InvalidChunkData(_)))
-            }
-            other => panic!("unmapped gdpc error {other}"),
+        let error = case["error"].as_str().unwrap();
+        let matches = if error == "MalformedFileError" {
+            matches!(result, Err(WorldSliceError::Nbt(_)))
+        } else {
+            assert!(
+                matches!(error, "ValueError" | "IndexError" | "KeyError"),
+                "unmapped gdpc error {error}"
+            );
+            matches!(result, Err(WorldSliceError::InvalidChunkData(_)))
         };
         assert!(
             matches,
@@ -259,7 +265,7 @@ fn fixture_chunk_request() {
             .mock("GET", "/chunks")
             .match_query(mockito::Matcher::Exact(query))
             .match_header("accept", "application/octet-stream")
-            .with_body(hex_to_bytes(scenario["chunksHex"].as_str().expect("hex")))
+            .with_body(hex_to_bytes(scenario["chunksHex"].as_str().unwrap()))
             .create();
         let types = heightmap_types(scenario);
         let slice = WorldSlice::new(
@@ -268,22 +274,27 @@ fn fixture_chunk_request() {
             scenario["dimension"].as_str(),
             types.as_deref(),
         )
-        .expect("slice loads");
+        .unwrap();
         mock.assert();
-        assert_eq!(json!(slice.to_string()), scenario["repr"]);
+        drop(server);
+        assert_eq!(
+            json!(slice.to_string()),
+            scenario["repr"],
+            "slice from requested chunks"
+        );
     }
 }
 
 fn single_palette_slice(rect: Rect) -> WorldSlice {
     // Scenario 3 has one chunk at (1, 1) with a single-palette section and a full section.
-    let scenario = &scenarios()[2];
-    let bytes = hex_to_bytes(scenario["chunksHex"].as_str().expect("hex"));
+    let scenario = scenarios().get(2).unwrap();
+    let bytes = hex_to_bytes(scenario["chunksHex"].as_str().unwrap());
     WorldSlice::from_nbt(
         rect,
-        NbtFile::from_bytes(&bytes).expect("nbt"),
+        NbtFile::from_bytes(&bytes).unwrap(),
         Some(&["OCEAN_FLOOR"]),
     )
-    .expect("slice loads")
+    .unwrap()
 }
 
 #[test]
@@ -291,12 +302,18 @@ fn test_positions_outside_rect_but_inside_loaded_chunks_return_blocks() {
     let slice = single_palette_slice(Rect::new(IVec2::new(20, 20), IVec2::new(2, 2)));
     let y = slice.y_begin();
     assert_ne!(
-        slice.get_block(IVec3::new(-4, y, -4)).id.as_deref(),
-        Some("minecraft:void_air")
+        slice
+            .get_block(IVec3::new(-4, y, -4))
+            .unwrap()
+            .id
+            .as_deref(),
+        Some("minecraft:void_air"),
+        "inside a loaded chunk"
     );
     assert_eq!(
-        slice.get_block(IVec3::new(-5, y, 0)).id.as_deref(),
-        Some("minecraft:void_air")
+        slice.get_block(IVec3::new(-5, y, 0)).unwrap().id.as_deref(),
+        Some("minecraft:void_air"),
+        "outside loaded chunks"
     );
 }
 
@@ -306,22 +323,43 @@ fn test_positions_outside_world_height_return_void_air() {
     assert_eq!(
         slice
             .get_block(IVec3::new(0, slice.y_end(), 0))
+            .unwrap()
             .id
             .as_deref(),
-        Some("minecraft:void_air")
+        Some("minecraft:void_air"),
+        "above world height"
     );
-    assert_eq!(slice.get_biome(IVec3::new(0, slice.y_begin() - 1, 0)), "");
+    assert_eq!(
+        slice
+            .get_biome(IVec3::new(0, slice.y_begin().checked_sub(1).unwrap(), 0))
+            .unwrap(),
+        "",
+        "below world height"
+    );
 }
 
 #[test]
 fn test_skipped_sections_have_no_blocks() {
     // Scenario 2's chunk has an empty or missing block_states section somewhere: find one.
-    let scenario = &scenarios()[1];
-    let slice = load(scenario).expect("slice loads");
+    let scenario = scenarios().get(1).unwrap();
+    let slice = load(scenario).unwrap();
     let skipped = (slice.y_begin()..slice.y_end()).step_by(16).find(|&y| {
-        slice.get_block_state_tag(IVec3::new(0, y, 0)).is_none()
-            && slice.get_chunk_section_position(IVec3::new(0, y, 0)).x == 0
+        slice
+            .get_block_state_tag(IVec3::new(0, y, 0))
+            .unwrap()
+            .is_none()
+            && slice
+                .get_chunk_section_position(IVec3::new(0, y, 0))
+                .unwrap()
+                .x
+                == 0
     });
-    let y = skipped.expect("scenario 2 has a skipped section");
-    assert_eq!(slice.get_biome_counts_in_chunk(IVec3::new(0, y, 0)), None);
+    let y = skipped.unwrap();
+    assert_eq!(
+        slice
+            .get_biome_counts_in_chunk(IVec3::new(0, y, 0))
+            .unwrap(),
+        None,
+        "skipped section has no biome counts"
+    );
 }

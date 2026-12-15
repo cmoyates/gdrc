@@ -202,12 +202,11 @@ pub fn invert_facing(facing: &str) -> Option<&'static str> {
 pub struct InvalidRotationStateError(pub String);
 
 /// Parses a "rotation" block state like Python's `int()` (surrounding whitespace and a sign are
-/// allowed) and reduces it modulo 16.
+/// allowed). Not reduced: an unflipped value keeps its text (gdpc quirk).
 fn parse_rotation_state(value: &str) -> Result<i64, InvalidRotationStateError> {
     value
         .trim()
         .parse::<i64>()
-        .map(|parsed| parsed.rem_euclid(16))
         .map_err(|_| InvalidRotationStateError(value.to_owned()))
 }
 
@@ -224,7 +223,7 @@ pub fn rotate_rotation(
     rotation: i32,
 ) -> Result<String, InvalidRotationStateError> {
     // (value + 4 * rotation) % 16, with both terms reduced first so nothing can overflow.
-    let value = parse_rotation_state(block_state_rotation)?;
+    let value = parse_rotation_state(block_state_rotation)?.rem_euclid(16);
     let shift = i64::from(rotation.rem_euclid(4)).saturating_mul(4);
     Ok(value.saturating_add(shift).rem_euclid(16).to_string())
 }
@@ -235,13 +234,14 @@ pub fn rotate_rotation(
 ///
 /// Returns [`InvalidRotationStateError`] if `rotation` is not an integer.
 pub fn flip_rotation(rotation: &str, flip: BVec3) -> Result<String, InvalidRotationStateError> {
-    // Exact: `value` stays in 0..16, so the subtractions cannot saturate.
+    // Like gdpc, the value is reduced modulo 16 only when flipped. Reducing it before the
+    // subtraction gives the same result and keeps it in 0..16, so nothing can saturate.
     let mut value = parse_rotation_state(rotation)?;
     if flip.x {
-        value = 16_i64.saturating_sub(value).rem_euclid(16);
+        value = 16_i64.saturating_sub(value.rem_euclid(16)).rem_euclid(16);
     }
     if flip.z {
-        value = 8_i64.saturating_sub(value).rem_euclid(16);
+        value = 8_i64.saturating_sub(value.rem_euclid(16)).rem_euclid(16);
     }
     Ok(value.to_string())
 }

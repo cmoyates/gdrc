@@ -156,7 +156,8 @@ pub struct WorldSlice {
     chunk_rect: Rect,
     nbt: NbtFile,
     heightmaps: Vec<(String, Array2<i32>)>,
-    sections: HashMap<IVec3, ChunkSection>,
+    /// Per loaded chunk (index `z * chunk_rect.size.x + x`), its sections sorted by y index.
+    sections: Vec<Vec<(i32, ChunkSection)>>,
     block_entities: HashMap<IVec3, Compound>,
     y_begin: i32,
     y_size: i32,
@@ -268,7 +269,7 @@ impl WorldSlice {
             rect,
             chunk_rect,
             heightmaps,
-            sections: HashMap::new(),
+            sections: Vec::new(),
             block_entities: HashMap::new(),
             y_begin,
             y_size,
@@ -286,13 +287,18 @@ impl WorldSlice {
                 .try_mul(chunk_rect.size.x)?
                 .try_add(chunk_position.x)?;
             let chunk_index = usize::try_from(flat).map_err(|_| invalid("negative chunk index"))?;
+            if slice.sections.len() <= chunk_index {
+                slice
+                    .sections
+                    .resize_with(chunk_index.saturating_add(1), Vec::new);
+            }
             let chunk = chunks
                 .items
                 .get(chunk_index)
                 .and_then(Tag::as_compound)
                 .ok_or_else(|| invalid(format!("missing chunk {chunk_index}")))?;
             slice.read_heightmaps(chunk, chunk_position, in_chunk_rect_offset, heightmap_types)?;
-            slice.read_sections(chunk, chunk_position)?;
+            slice.read_sections(chunk, chunk_index)?;
             slice.read_block_entities(chunk)?;
         }
         slice.nbt = nbt;
@@ -345,7 +351,7 @@ impl WorldSlice {
     fn read_sections(
         &mut self,
         chunk: &Compound,
-        chunk_position: IVec2,
+        chunk_index: usize,
     ) -> Result<(), WorldSliceError> {
         for section in &list_tag(chunk, "sections")?.items {
             let section = section
@@ -377,15 +383,24 @@ impl WorldSlice {
                 )?),
                 None => None,
             };
-            self.sections.insert(
-                add_y(chunk_position, y),
-                ChunkSection {
-                    block_palette,
-                    block_states,
-                    biome_palette,
-                    biomes,
-                },
-            );
+            let section = ChunkSection {
+                block_palette,
+                block_states,
+                biome_palette,
+                biomes,
+            };
+            let Some(chunk_sections) = self.sections.get_mut(chunk_index) else {
+                continue;
+            };
+            // A repeated y replaces the earlier section, like a map insert.
+            match chunk_sections.binary_search_by_key(&y, |&(section_y, _)| section_y) {
+                Ok(existing) => {
+                    if let Some(slot) = chunk_sections.get_mut(existing) {
+                        slot.1 = section;
+                    }
+                }
+                Err(insert_at) => chunk_sections.insert(insert_at, (y, section)),
+            }
         }
         Ok(())
     }
@@ -504,9 +519,28 @@ impl WorldSlice {
         &self,
         block_position: IVec3,
     ) -> Result<Option<&ChunkSection>, OverflowError> {
-        Ok(self
-            .sections
-            .get(&self.get_chunk_section_position_global(block_position)?))
+        let section_position = self.get_chunk_section_position_global(block_position)?;
+        let size = self.chunk_rect.size;
+        if !(0..size.x).contains(&section_position.x) || !(0..size.y).contains(&section_position.z)
+        {
+            return Ok(None);
+        }
+        // Both in range above, so non-negative and within the grid.
+        let flat = section_position
+            .z
+            .try_mul(size.x)?
+            .try_add(section_position.x)?;
+        let Some(chunk_sections) = usize::try_from(flat)
+            .ok()
+            .and_then(|index| self.sections.get(index))
+        else {
+            return Ok(None);
+        };
+        Ok(chunk_sections
+            .binary_search_by_key(&section_position.y, |&(section_y, _)| section_y)
+            .ok()
+            .and_then(|index| chunk_sections.get(index))
+            .map(|(_, section)| section))
     }
 
     /// The block state compound tag at global `position`, or `None` if it is not loaded.

@@ -307,7 +307,7 @@ fn blocks(s: &mut Snapshots) {
         },
         Block {
             states: BlockStates::from([("rotation", "5")]),
-            data: Some("{front_text: {messages: ['\"a\"', '\"b\"']}}".to_owned()),
+            data: Some("{front_text: {messages: ['\"a\"', '\"b\"']}}".into()),
             ..Block::new("minecraft:oak_sign")
         },
         Block {

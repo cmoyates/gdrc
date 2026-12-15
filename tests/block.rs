@@ -28,15 +28,15 @@ fn block_from(a: &Value) -> Block {
         })
         .collect();
     Block {
-        id: a["id"].as_str().map(ToOwned::to_owned),
+        id: a["id"].as_str().map(Into::into),
         states,
-        data: a["data"].as_str().map(ToOwned::to_owned),
+        data: a["data"].as_str().map(Into::into),
     }
 }
 
 fn block_json(block: &Block) -> Value {
     let states: Vec<Value> = block.states.iter().map(|(k, v)| json!([k, v])).collect();
-    json!({"id": block.id, "states": states, "data": block.data})
+    json!({"id": block.id.as_deref(), "states": states, "data": block.data.as_deref()})
 }
 
 fn compound_from_hex(hex: &str) -> NbtFile {
@@ -118,7 +118,7 @@ fn test_nothing_block_renders_empty() {
         data: Some("{Items:[]}".into()),
     };
     assert_eq!(nothing.to_string(), "", "no id renders empty");
-    nothing.id = Some(String::new());
+    nothing.id = Some("".into());
     assert_eq!(nothing.to_string(), "", "empty id renders empty");
 }
 

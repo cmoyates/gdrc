@@ -295,7 +295,12 @@ pub fn set_container_item(
     item: &str,
     amount: i32,
 ) -> Result<(), EditorToolsError> {
-    let block_id = editor.get_block(position)?.id.unwrap_or_default();
+    let block_id = editor
+        .get_block(position)?
+        .id
+        .as_deref()
+        .unwrap_or_default()
+        .to_owned();
     let size =
         inventory_size(&block_id).ok_or(EditorToolsError::NotAContainer { position, block_id })?;
     let index = position_to_inventory_index(item_position, size)?;

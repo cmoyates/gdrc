@@ -18,7 +18,7 @@ fn main() {
 
 fn stairs() -> Block {
     Block {
-        id: Some("minecraft:oak_stairs".to_owned()),
+        id: Some("minecraft:oak_stairs".into()),
         states: BlockStates::from([
             ("facing", "north"),
             ("half", "bottom"),
@@ -31,9 +31,9 @@ fn stairs() -> Block {
 
 fn sign() -> Block {
     Block {
-        id: Some("minecraft:oak_sign".to_owned()),
+        id: Some("minecraft:oak_sign".into()),
         states: BlockStates::from([("rotation", "5")]),
-        data: Some("{front_text: {messages: ['\"a\"', '\"b\"', '\"c\"', '\"d\"']}}".to_owned()),
+        data: Some("{front_text: {messages: ['\"a\"', '\"b\"', '\"c\"', '\"d\"']}}".into()),
     }
 }
 

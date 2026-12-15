@@ -69,7 +69,7 @@ const STAIRS_RESPONSE: &str =
 
 fn stairs() -> Block {
     Block {
-        id: Some("minecraft:oak_stairs".to_owned()),
+        id: Some("minecraft:oak_stairs".into()),
         states: [("facing", "north"), ("half", "bottom")].into(),
         data: None,
     }

@@ -1,85 +1,157 @@
 //! The [`Block`] type, which represents a Minecraft block (port of `gdpc.block`).
 
 use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::sync::{Arc, LazyLock};
 
 use glam::BVec3;
 
 use crate::block_state_tools::{
-    InvalidRotationStateError, rotated_axis, transformed_facing, transformed_half,
-    transformed_rotation,
+    AXIS_VALUES, FACING_VALUES, InvalidRotationStateError, ROTATION_VALUES, rotated_axis,
+    transformed_facing, transformed_half, transformed_rotation,
 };
 use crate::nbt::{Compound, Tag};
 use crate::nbt_tools::nbt_to_snbt;
 use crate::vector_tools::Rotation;
 
+/// A shared, immutable string: cloning it is a reference-count increment, not a copy.
+pub type SharedStr = Arc<str>;
+
+/// The state values that block transforms produce, shared so that transforming a block needs no
+/// new strings.
+static TRANSFORM_VALUES: LazyLock<Vec<SharedStr>> = LazyLock::new(|| {
+    AXIS_VALUES
+        .iter()
+        .chain(&FACING_VALUES)
+        .chain(&ROTATION_VALUES)
+        .chain(&["top", "bottom"])
+        .map(|&value| SharedStr::from(value))
+        .collect()
+});
+
+/// `value` as a [`SharedStr`], reusing a shared one for the values transforms produce.
+fn shared_value(value: &str) -> SharedStr {
+    TRANSFORM_VALUES
+        .iter()
+        .find(|shared| &***shared == value)
+        .map_or_else(|| SharedStr::from(value), Arc::clone)
+}
+
 /// Block states: string keys and values in insertion order (gdpc uses an ordered `dict`, and
 /// the order shows up in [`Block::state_string`]).
-#[derive(Debug, Clone, PartialEq, Eq, Default, Hash)]
-pub struct BlockStates(Vec<(String, String)>);
+///
+/// The states are shared copy-on-write between clones: cloning a `BlockStates` (and so a
+/// [`Block`]) is cheap, and changing one copies its states only then.
+#[derive(Clone, Default)]
+#[expect(
+    clippy::rc_buffer,
+    reason = "copy-on-write insert and remove need a growable Vec behind the shared pointer"
+)]
+pub struct BlockStates(Option<Arc<Vec<(SharedStr, SharedStr)>>>);
 
 impl BlockStates {
     /// Creates an empty set of block states.
     #[must_use]
-    pub fn new() -> Self {
-        Self::default()
+    pub const fn new() -> Self {
+        Self(None)
+    }
+
+    fn entries(&self) -> &[(SharedStr, SharedStr)] {
+        self.0.as_deref().map_or(&[], Vec::as_slice)
+    }
+
+    /// The entries, for changing (copied first if shared).
+    fn entries_mut(&mut self) -> &mut Vec<(SharedStr, SharedStr)> {
+        Arc::make_mut(self.0.get_or_insert_with(Arc::default))
     }
 
     /// The value of state `key`.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&str> {
-        self.0
+        self.entries()
             .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.as_str())
+            .find(|(k, _)| &**k == key)
+            .map(|(_, v)| &**v)
     }
 
     /// Sets state `key` to `value`. An existing key keeps its position, like a Python `dict`.
-    pub fn insert(&mut self, key: impl Into<String>, value: impl Into<String>) {
+    pub fn insert(&mut self, key: impl Into<SharedStr>, value: impl Into<SharedStr>) {
         let (key, value) = (key.into(), value.into());
-        match self.0.iter_mut().find(|(k, _)| *k == key) {
+        let entries = self.entries_mut();
+        match entries.iter_mut().find(|(k, _)| *k == key) {
             Some(entry) => entry.1 = value,
-            None => self.0.push((key, value)),
+            None => entries.push((key, value)),
         }
     }
 
-    /// Sets the existing state `key` to `update(value)` if that returns a new value; does nothing
-    /// if `key` is absent. Same result as [`insert`](Self::insert) for an existing key, but
-    /// reuses the value's buffer.
+    /// Sets the existing state `key` to `update(value)` if that returns a different value; does
+    /// nothing if `key` is absent. Same result as [`insert`](Self::insert) for an existing key.
     fn update(&mut self, key: &str, update: impl FnOnce(&str) -> Option<&'static str>) {
-        if let Some((_, value)) = self.0.iter_mut().find(|(k, _)| k == key)
-            && let Some(new_value) = update(value)
-            && new_value != value.as_str()
-        {
-            value.clear();
-            value.push_str(new_value);
+        let Some(index) = self.entries().iter().position(|(k, _)| &**k == key) else {
+            return;
+        };
+        let Some((_, value)) = self.entries().get(index) else {
+            return;
+        };
+        let Some(new_value) = update(value).filter(|new_value| *new_value != &**value) else {
+            return;
+        };
+        if let Some((_, value)) = self.entries_mut().get_mut(index) {
+            *value = shared_value(new_value);
         }
     }
 
     /// Removes state `key`, returning its value.
-    pub fn remove(&mut self, key: &str) -> Option<String> {
-        let index = self.0.iter().position(|(k, _)| k == key)?;
-        Some(self.0.remove(index).1)
+    pub fn remove(&mut self, key: &str) -> Option<SharedStr> {
+        let index = self.entries().iter().position(|(k, _)| &**k == key)?;
+        let entries = self.entries_mut();
+        let (_, value) = entries.remove(index);
+        if entries.is_empty() {
+            self.0 = None;
+        }
+        Some(value)
     }
 
     /// Iterates over `(key, value)` pairs in insertion order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.0.iter().map(|(k, v)| (k.as_str(), v.as_str()))
+        self.entries().iter().map(|(k, v)| (&**k, &**v))
     }
 
     /// Number of states.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.entries().len()
     }
 
     /// Whether there are no states.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.entries().is_empty()
     }
 }
 
-impl<K: Into<String>, V: Into<String>> FromIterator<(K, V)> for BlockStates {
+impl PartialEq for BlockStates {
+    fn eq(&self, other: &Self) -> bool {
+        self.entries() == other.entries()
+    }
+}
+
+impl Eq for BlockStates {}
+
+impl Hash for BlockStates {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.entries().hash(state);
+    }
+}
+
+impl fmt::Debug for BlockStates {
+    /// `BlockStates([("key", "value"), ...])`, as for a tuple struct over a `Vec`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("BlockStates").field(&self.entries()).finish()
+    }
+}
+
+impl<K: Into<SharedStr>, V: Into<SharedStr>> FromIterator<(K, V)> for BlockStates {
     fn from_iter<I: IntoIterator<Item = (K, V)>>(iter: I) -> Self {
         let mut states = Self::new();
         for (key, value) in iter {
@@ -89,7 +161,7 @@ impl<K: Into<String>, V: Into<String>> FromIterator<(K, V)> for BlockStates {
     }
 }
 
-impl<K: Into<String>, V: Into<String>, const N: usize> From<[(K, V); N]> for BlockStates {
+impl<K: Into<SharedStr>, V: Into<SharedStr>, const N: usize> From<[(K, V); N]> for BlockStates {
     fn from(pairs: [(K, V); N]) -> Self {
         pairs.into_iter().collect()
     }
@@ -106,14 +178,17 @@ impl<K: Into<String>, V: Into<String>, const N: usize> From<[(K, V); N]> for Blo
 ///
 /// The transform methods change the orientation-related states `axis`, `facing`, `half` and
 /// `rotation`.
+///
+/// Cloning a block is cheap (gdrc divergence from gdpc's string fields): the ID, states and data
+/// are shared, reference-counted strings.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Block {
     /// Block ID, such as `"minecraft:stone"`.
-    pub id: Option<String>,
+    pub id: Option<SharedStr>,
     /// Block states.
     pub states: BlockStates,
     /// Block entity data (SNBT).
-    pub data: Option<String>,
+    pub data: Option<SharedStr>,
 }
 
 impl Default for Block {
@@ -125,7 +200,7 @@ impl Default for Block {
 
 impl Block {
     /// Creates a block with the given ID and no states or data.
-    pub fn new(id: impl Into<String>) -> Self {
+    pub fn new(id: impl Into<SharedStr>) -> Self {
         Self {
             id: Some(id.into()),
             states: BlockStates::new(),
@@ -231,7 +306,7 @@ impl Block {
                 .filter(|(key, _)| !matches!(*key, "x" | "y" | "z" | "id" | "keepPacked"))
                 .map(|(key, tag)| (key.to_owned(), tag.clone()))
                 .collect();
-            block.data = Some(nbt_to_snbt(&Tag::Compound(clean)));
+            block.data = Some(nbt_to_snbt(&Tag::Compound(clean)).into());
         }
         Some(block)
     }
@@ -285,7 +360,7 @@ impl<'de> serde::Deserialize<'de> for BlockStates {
                 mut map: A,
             ) -> Result<BlockStates, A::Error> {
                 let mut states = BlockStates::new();
-                while let Some((key, value)) = map.next_entry::<String, String>()? {
+                while let Some((key, value)) = map.next_entry::<&str, &str>()? {
                     states.insert(key, value);
                 }
                 Ok(states)

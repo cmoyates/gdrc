@@ -382,9 +382,9 @@ pub fn sign_block(wood: &str, mount: SignMount<'_>, sign: &SignData<'_>) -> Bloc
         ),
     };
     Block {
-        id: Some(id),
+        id: Some(id.into()),
         states,
-        data: Some(sign_data(sign)),
+        data: Some(sign_data(sign).into()),
     }
 }
 
@@ -393,9 +393,9 @@ pub fn sign_block(wood: &str, mount: SignMount<'_>, sign: &SignData<'_>) -> Bloc
 pub fn lectern_block(facing: &str, book: Option<LecternBook<'_>>) -> Block {
     let has_book = if book.is_some() { "true" } else { "false" };
     Block {
-        id: Some("minecraft:lectern".to_owned()),
+        id: Some("minecraft:lectern".into()),
         states: BlockStates::from([("facing", facing), ("has_book", has_book)]),
-        data: Some(lectern_data(book)),
+        data: Some(lectern_data(book).into()),
     }
 }
 

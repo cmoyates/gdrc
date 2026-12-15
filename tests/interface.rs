@@ -100,15 +100,15 @@ fn block_from(spec: &Value) -> Block {
         })
         .unwrap_or_default();
     Block {
-        id: Some(spec["id"].as_str().unwrap().to_owned()),
+        id: Some(spec["id"].as_str().unwrap().into()),
         states,
-        data: opt_str(spec, "data").map(ToOwned::to_owned),
+        data: opt_str(spec, "data").map(Into::into),
     }
 }
 
 fn block_json(block: &Block) -> Value {
     let states: Vec<Value> = block.states.iter().map(|(k, v)| json!([k, v])).collect();
-    json!({"id": block.id, "states": states, "data": block.data})
+    json!({"id": block.id.as_deref(), "states": states, "data": block.data.as_deref()})
 }
 
 fn run(client: &Client, function: &str, a: &Value) -> Result<Value, InterfaceError> {
@@ -548,7 +548,7 @@ fn test_return_compressed_false_still_accepts_gzip() {
 #[test]
 fn test_place_blocks_data_is_python_repr() {
     let chest = Block {
-        data: Some("{Items:[]}".to_owned()),
+        data: Some("{Items:[]}".into()),
         ..Block::new("minecraft:chest")
     };
     let (_, _, body) = capture("PUT", "[]", |client| {

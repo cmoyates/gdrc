@@ -447,9 +447,9 @@ impl Client {
             .map(|entry| {
                 let data = entry.data.filter(|data| data != "{}");
                 let block = Block {
-                    id: Some(entry.id),
+                    id: Some(entry.id.into()),
                     states: entry.state,
-                    data,
+                    data: data.map(Into::into),
                 };
                 (IVec3::new(entry.x, entry.y, entry.z), block)
             })

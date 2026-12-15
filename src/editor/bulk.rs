@@ -33,7 +33,10 @@ fn int_list(vector: IVec3) -> Tag {
 
 fn palette_entry(block: &Block) -> Tag {
     let mut entry = Compound::new();
-    entry.push("Name", Tag::String(block.id.clone().unwrap_or_default()));
+    entry.push(
+        "Name",
+        Tag::String(block.id.as_deref().unwrap_or_default().to_owned()),
+    );
     if !block.states.is_empty() {
         let mut properties = Compound::new();
         for (key, value) in block.states.iter() {
@@ -400,7 +403,7 @@ mod tests {
     fn fill_commands_include_states_and_data() {
         let chest = Block {
             states: crate::block::BlockStates::from([("facing", "west")]),
-            data: Some("{Items:[]}".to_owned()),
+            data: Some("{Items:[]}".into()),
             ..Block::new("minecraft:chest")
         };
         let (commands, rest) = split_fill(&[(IVec3::new(1, 2, 3), &chest)], "", 1).unwrap();
@@ -420,7 +423,7 @@ mod tests {
             ..Block::new("minecraft:oak_stairs")
         };
         let chest = Block {
-            data: Some("{Items:[]}".to_owned()),
+            data: Some("{Items:[]}".into()),
             ..Block::new("minecraft:chest")
         };
         let blocks = [

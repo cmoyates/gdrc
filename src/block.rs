@@ -1,7 +1,7 @@
 //! The [`Block`] type, which represents a Minecraft block (port of `gdpc.block`).
 
 use std::fmt;
-use std::hash::{Hash, Hasher};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, LazyLock};
 
 use glam::BVec3;
@@ -131,16 +131,29 @@ impl BlockStates {
 }
 
 impl PartialEq for BlockStates {
+    /// Order-insensitive, like Python `dict` equality: states read from a world slice (chunk NBT
+    /// order) equal the same states from `GET /blocks` (alphabetical) or built by hand.
     fn eq(&self, other: &Self) -> bool {
-        self.entries() == other.entries()
+        self.len() == other.len()
+            && self
+                .entries()
+                .iter()
+                .all(|(key, value)| other.get(key) == Some(&**value))
     }
 }
 
 impl Eq for BlockStates {}
 
 impl Hash for BlockStates {
+    /// Order-insensitive, to match [`PartialEq`]: the entries' hashes are combined by addition.
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.entries().hash(state);
+        let combined = self.entries().iter().fold(0_u64, |sum, entry| {
+            let mut entry_hasher = DefaultHasher::new();
+            entry.hash(&mut entry_hasher);
+            sum.wrapping_add(entry_hasher.finish())
+        });
+        state.write_usize(self.len());
+        state.write_u64(combined);
     }
 }
 

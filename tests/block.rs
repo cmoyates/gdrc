@@ -179,3 +179,33 @@ fn test_half_is_flipped_only_for_bottom_and_top() {
         "top flips to bottom"
     );
 }
+
+/// gdrc check (gdpc's dataclass equality compares states as a `dict`): state order does not
+/// matter for equality or hashing.
+#[test]
+fn test_block_equality_ignores_state_order() {
+    use std::collections::HashSet;
+
+    let ordered = Block {
+        states: [("facing", "north"), ("half", "top")].into(),
+        ..Block::new("minecraft:oak_stairs")
+    };
+    let reversed = Block {
+        states: [("half", "top"), ("facing", "north")].into(),
+        ..Block::new("minecraft:oak_stairs")
+    };
+    let other = Block {
+        states: [("half", "bottom"), ("facing", "north")].into(),
+        ..Block::new("minecraft:oak_stairs")
+    };
+    assert_eq!(ordered, reversed);
+    assert_ne!(ordered, other);
+    assert_ne!(ordered, Block::new("minecraft:oak_stairs"));
+    let set: HashSet<Block> = [ordered.clone(), reversed].into_iter().collect();
+    assert_eq!(set.len(), 1);
+    // Display keeps each block's own order.
+    assert_eq!(
+        ordered.to_string(),
+        "minecraft:oak_stairs[facing=north,half=top]"
+    );
+}

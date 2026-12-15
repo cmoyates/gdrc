@@ -503,11 +503,7 @@ impl Client {
         dimension: Option<&str>,
         updates: &BlockUpdates,
     ) -> Result<Vec<Result<i64, String>>, InterfaceError> {
-        let entries: Vec<String> = blocks
-            .into_iter()
-            .map(|(position, block)| place_blocks_entry(position, block))
-            .collect();
-        let body = format!("[{}]", entries.join(","));
+        let body = place_blocks_body(blocks);
         let mut query = Query::default();
         query.push_opt("dimension", dimension).push_updates(updates);
         let results: Vec<Value> = self
@@ -926,30 +922,61 @@ fn decompress(raw: Vec<u8>, encoding: Option<&str>) -> Result<Vec<u8>, Interface
         .map_err(|error| InterfaceError::InvalidResponse(format!("failed to decompress: {error}")))
 }
 
-/// One element of the `PUT /blocks` body, written as gdpc writes it, except that the ID is
-/// escaped: gdpc writes it raw, which lets an ID containing `"` inject JSON. Escaping gives the
-/// same bytes for every valid ID.
-fn place_blocks_entry(position: IVec3, block: &Block) -> String {
-    let id = python_json_string(block.id.as_deref().unwrap_or("None"));
-    let mut entry = format!(
-        "{{\"x\":{},\"y\":{},\"z\":{},\"id\":{id}",
-        position.x, position.y, position.z
+/// The `PUT /blocks` body: a JSON array of entries, each written as gdpc writes it, except that
+/// the ID is escaped: gdpc writes it raw, which lets an ID containing `"` inject JSON. Escaping
+/// gives the same bytes for every valid ID.
+///
+/// Consecutive equal blocks share their text after the position, so it is formatted once.
+fn place_blocks_body<'b>(blocks: impl IntoIterator<Item = (IVec3, &'b Block)>) -> String {
+    let mut body = String::from("[");
+    let mut previous: Option<&Block> = None;
+    let mut fields = String::new();
+    for (position, block) in blocks {
+        if previous.is_some() {
+            body.push(',');
+        }
+        if previous != Some(block) {
+            fields.clear();
+            write_block_fields(&mut fields, block);
+            previous = Some(block);
+        }
+        let _ = write!(
+            body,
+            "{{\"x\":{},\"y\":{},\"z\":{},",
+            position.x, position.y, position.z
+        );
+        body.push_str(&fields);
+    }
+    body.push(']');
+    body
+}
+
+/// The part of a `PUT /blocks` entry after the position: ID, states, data and the closing `}`.
+fn write_block_fields(entry: &mut String, block: &Block) {
+    let _ = write!(
+        entry,
+        "\"id\":{}",
+        python_json_string(block.id.as_deref().unwrap_or("None"))
     );
     if !block.states.is_empty() {
-        let states: Vec<String> = block
-            .states
-            .iter()
-            .map(|(key, value)| {
-                format!("{}:{}", python_json_string(key), python_json_string(value))
-            })
-            .collect();
-        let _ = write!(entry, ",\"state\":{{{}}}", states.join(","));
+        entry.push_str(",\"state\":{");
+        for (index, (key, value)) in block.states.iter().enumerate() {
+            if index > 0 {
+                entry.push(',');
+            }
+            let _ = write!(
+                entry,
+                "{}:{}",
+                python_json_string(key),
+                python_json_string(value)
+            );
+        }
+        entry.push('}');
     }
     if let Some(data) = &block.data {
         let _ = write!(entry, ",\"data\":{}", python_str_repr(data));
     }
     entry.push('}');
-    entry
 }
 
 fn missing_key(key: &str) -> InterfaceError {

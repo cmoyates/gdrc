@@ -11,6 +11,7 @@ pub mod nbt_tools;
 pub mod transform;
 pub mod utils;
 pub mod vector_tools;
+pub mod world_slice;
 
 pub use block::Block;
 pub use transform::Transform;

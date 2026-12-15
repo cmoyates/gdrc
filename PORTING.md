@@ -295,3 +295,34 @@ Deliberate differences:
 Preserved quirks: `get_structure(compressed: false)` still accepts gzip; block data is sent as
 a Python `repr` string, so the `placeBlocks` body is not strict JSON; mirroring on both axes
 becomes a rotation by 2.
+
+## world_slice
+
+| gdpc | gdrc |
+|---|---|
+| `WorldSlice(rect, dimension, heightmapTypes, retries, timeout, host)` | `WorldSlice::new(&Client, rect, dimension, Option<&[&str]>) -> Result<_, WorldSliceError>` |
+| (none) | `WorldSlice::from_nbt(rect, NbtFile, heightmap_types)`: build from chunk data you already have (gdrc addition, for offline use and tests) |
+| `__repr__` | `Display` (`WorldSliceRect((x, z), (w, d))`) |
+| `rect`, `chunkRect`, `yBegin`, `yEnd`, `ySize`, `nbt` | `rect()`, `chunk_rect()`, `y_begin()`, `y_end()`, `y_size()`, `nbt()` |
+| `box` | `bounding_box()` (`box` is a reserved word) |
+| `heightmaps: dict[str, ndarray]` | `heightmaps() -> &[(String, Array2<i32>)]` (request order), `heightmap(name)` |
+| `getChunkSectionPosition[Global]`, `getBlockStateTag[Global]`, `getBlock[Global]`, `getBiome[Global]`, `getBiomeCountsInChunk[Global]`, `getPrimaryBiomeInChunk[Global]` | snake_case with `_global` suffix; counts are `Vec<(String, usize)>` in first-seen order (gdpc's dict order) |
+| `TypeError` for a non-`Rect` | the type system |
+| `KeyError`/`IndexError`/`ValueError` on malformed chunk data; `MalformedFileError` on bad NBT | `WorldSliceError::InvalidChunkData` / `WorldSliceError::Nbt` |
+
+Tests: no GDMC server is needed. gdpc `tests/cases_world_slice.py` generates chunk NBT with
+bit-packed block states, biomes and heightmaps (full, single-palette, empty and missing
+sections; block entities), loads it with `interface.getChunks` patched, and records properties,
+heightmaps, ~340 local and 40 global lookups per scenario, chunk biome counts, the chunk request,
+and three error cases. The Rust tests load the same bytes with `from_nbt` (and once through
+`new` with mockito, checking the request); named tests map one-to-one.
+
+Preserved quirks:
+- Heightmaps use `ceil(log2(ySize))` bits per entry (Minecraft: `ceil(log2(ySize + 1))`), so a
+  256-high world decodes with 8 bits instead of 9.
+- Heightmap writes use numpy indexing: positions left of the rect wrap around (later writes
+  overwrite them) and others out of range are skipped.
+- Lookups only check whether the chunk section is loaded, not the rect.
+- Biome ties in `get_primary_biome_in_chunk` go to the first biome found.
+
+Corrupt palette indices (out of range) panic at lookup time, like gdpc's `IndexError`.

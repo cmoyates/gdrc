@@ -6,9 +6,10 @@ pub mod common;
 
 use std::sync::LazyLock;
 
-use common::{bv3, check_cases, int, load_fixture};
+use common::{bv3, check_cases, load_fixture, rotation_mod_4};
 use gdrc::block::{Block, BlockStates};
 use gdrc::nbt::NbtFile;
+use gdrc::vector_tools::Rotation;
 use glam::BVec3;
 use serde_json::{Value, json};
 
@@ -57,7 +58,7 @@ fn run_case(name: &str, a: &Value) -> Value {
         "Block.stateString" => json!(block_from(a).state_string()),
         "Block.transformed" => block_json(
             &block_from(a)
-                .transformed(int(&a["rotation"]), bv3(&a["flip"]))
+                .transformed(rotation_mod_4(&a["rotation"]), bv3(&a["flip"]))
                 .unwrap(),
         ),
         _ => {
@@ -140,7 +141,7 @@ fn test_transform_flips_before_rotating() {
     let mut stairs = Block::new("minecraft:oak_stairs");
     stairs.states.insert("facing", "east");
     let transformed = stairs
-        .transformed(1, BVec3::new(true, false, false))
+        .transformed(Rotation::Quarter, BVec3::new(true, false, false))
         .unwrap();
     assert_eq!(
         transformed.states.get("facing"),
@@ -157,7 +158,10 @@ fn test_half_is_flipped_only_for_bottom_and_top() {
         ..Block::new("x")
     };
     assert_eq!(
-        door.transformed(0, flip_y).unwrap().states.get("half"),
+        door.transformed(Rotation::Zero, flip_y)
+            .unwrap()
+            .states
+            .get("half"),
         Some("lower"),
         "door half is not flipped"
     );
@@ -166,7 +170,11 @@ fn test_half_is_flipped_only_for_bottom_and_top() {
         ..Block::new("x")
     };
     assert_eq!(
-        stairs.transformed(0, flip_y).unwrap().states.get("half"),
+        stairs
+            .transformed(Rotation::Zero, flip_y)
+            .unwrap()
+            .states
+            .get("half"),
         Some("bottom"),
         "top flips to bottom"
     );

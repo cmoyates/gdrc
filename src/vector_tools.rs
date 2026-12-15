@@ -497,12 +497,6 @@ pub enum VectorToolsError {
     /// A dimension index was not 0, 1 or 2.
     #[error("invalid dimension \"{0}\"")]
     InvalidDimension(usize),
-    /// A rotation was not in `0..=3`.
-    #[error("rotation must be in {{0,1,2,3}}, got {0}")]
-    InvalidRotation(i32),
-    /// A rotation in degrees was not a multiple of 90.
-    #[error("only ±90°-rotations and their multiples are valid, got {0}")]
-    InvalidDegrees(i32),
     /// A division or modulo by zero.
     #[error("division by zero")]
     DivisionByZero,
@@ -522,6 +516,136 @@ pub enum VectorToolsError {
 impl From<TryFromIntError> for VectorToolsError {
     fn from(error: TryFromIntError) -> Self {
         Self::Overflow(error.into())
+    }
+}
+
+// =================================================================================================
+// Rotation
+// =================================================================================================
+
+/// A rotation in the XZ-plane by a whole number of quarter turns (gdpc: an `int` in `0..=3`).
+///
+/// A quarter turn rotates (1,0,0) to (0,0,1), which is clockwise in Minecraft's coordinate
+/// system. Being a closed set of four values, it cannot hold gdpc's out-of-range rotations: build
+/// one with [`from_quarter_turns`](Self::from_quarter_turns) (any integer, reduced modulo 4, as
+/// gdpc's block-state helpers do), [`TryFrom<i32>`] (only `0..=3`, as gdpc's `rotate2D` and
+/// `Transform.apply` accept) or [`from_degrees`](Self::from_degrees).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, PartialOrd, Ord)]
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "a closed set: there are exactly four quarter-turn rotations"
+)]
+pub enum Rotation {
+    /// No rotation (gdpc: 0).
+    #[default]
+    Zero,
+    /// One quarter turn (gdpc: 1).
+    Quarter,
+    /// Two quarter turns (gdpc: 2).
+    Half,
+    /// Three quarter turns (gdpc: 3).
+    ThreeQuarters,
+}
+
+/// A rotation integer outside `0..=3` (gdpc: `ValueError`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("rotation must be in {{0,1,2,3}}, got {0}")]
+pub struct InvalidRotationError(pub i32);
+
+/// A rotation in degrees that is not a multiple of 90 (gdpc: `ValueError`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("only ±90°-rotations and their multiples are valid, got {0}")]
+pub struct InvalidDegreesError(pub i32);
+
+impl Rotation {
+    /// All rotations, in order of quarter turns.
+    pub const ALL: [Self; 4] = [Self::Zero, Self::Quarter, Self::Half, Self::ThreeQuarters];
+
+    /// The rotation by `turns` quarter turns, reduced modulo 4 (so -1 is three quarter turns).
+    #[must_use]
+    pub const fn from_quarter_turns(turns: i32) -> Self {
+        match turns.rem_euclid(4) {
+            0 => Self::Zero,
+            1 => Self::Quarter,
+            2 => Self::Half,
+            _ => Self::ThreeQuarters,
+        }
+    }
+
+    /// The rotation by `degrees`, reduced modulo 360.
+    ///
+    /// # Errors
+    ///
+    /// [`InvalidDegreesError`] if `degrees` is not a multiple of 90.
+    pub const fn from_degrees(degrees: i32) -> Result<Self, InvalidDegreesError> {
+        if degrees.rem_euclid(90) == 0 {
+            Ok(Self::from_quarter_turns(degrees.div_euclid(90)))
+        } else {
+            Err(InvalidDegreesError(degrees))
+        }
+    }
+
+    /// The number of quarter turns, in `0..=3` (gdpc's integer rotation).
+    #[must_use]
+    pub const fn quarter_turns(self) -> i32 {
+        match self {
+            Self::Zero => 0,
+            Self::Quarter => 1,
+            Self::Half => 2,
+            Self::ThreeQuarters => 3,
+        }
+    }
+
+    /// This rotation followed by `other` (gdpc: `(a + b) % 4`).
+    #[must_use]
+    pub const fn then(self, other: Self) -> Self {
+        // Exact: both are in 0..=3.
+        Self::from_quarter_turns(self.quarter_turns().saturating_add(other.quarter_turns()))
+    }
+
+    /// The rotation that undoes this one (gdpc: `(4 - r) % 4`).
+    #[must_use]
+    pub const fn inverse(self) -> Self {
+        // Exact: the operand is in 0..=3.
+        Self::from_quarter_turns(4_i32.saturating_sub(self.quarter_turns()))
+    }
+
+    /// This rotation followed by the inverse of `other` (gdpc: `(a - b + 4) % 4`).
+    #[must_use]
+    pub const fn minus(self, other: Self) -> Self {
+        self.then(other.inverse())
+    }
+
+    /// Whether this rotation swaps the X and Z axes (an odd number of quarter turns).
+    #[must_use]
+    pub const fn swaps_axes(self) -> bool {
+        matches!(self, Self::Quarter | Self::ThreeQuarters)
+    }
+}
+
+impl TryFrom<i32> for Rotation {
+    type Error = InvalidRotationError;
+
+    /// Only `0..=3`, like gdpc's `rotate2D`.
+    fn try_from(turns: i32) -> Result<Self, Self::Error> {
+        if (0..4).contains(&turns) {
+            Ok(Self::from_quarter_turns(turns))
+        } else {
+            Err(InvalidRotationError(turns))
+        }
+    }
+}
+
+impl From<Rotation> for i32 {
+    fn from(rotation: Rotation) -> Self {
+        rotation.quarter_turns()
+    }
+}
+
+impl fmt::Display for Rotation {
+    /// gdpc's integer rotation.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.quarter_turns())
     }
 }
 
@@ -776,73 +900,45 @@ pub fn perpendicular(vec: IVec2) -> Result<IVec2, OverflowError> {
     Ok(IVec2::new(vec.y, vec.x.try_neg()?))
 }
 
-/// Returns `vec`, rotated by `rotation` quarter turns.
+/// Returns `vec`, rotated by `rotation`.
 ///
 /// # Errors
 ///
-/// [`VectorToolsError::InvalidRotation`] if `rotation` is not in `0..=3`; overflow if a negated
-/// component is `i32::MIN`.
-pub fn rotate_2d(vec: IVec2, rotation: i32) -> Result<IVec2, VectorToolsError> {
-    match rotation {
-        0 => Ok(vec),
-        1 => Ok(IVec2::new(vec.y.try_neg()?, vec.x)),
-        2 => Ok(vec.try_neg()?),
-        3 => Ok(IVec2::new(vec.y, vec.x.try_neg()?)),
-        _ => Err(VectorToolsError::InvalidRotation(rotation)),
-    }
+/// Overflow if a negated component is `i32::MIN`.
+pub fn rotate_2d(vec: IVec2, rotation: Rotation) -> Result<IVec2, OverflowError> {
+    Ok(match rotation {
+        Rotation::Zero => vec,
+        Rotation::Quarter => IVec2::new(vec.y.try_neg()?, vec.x),
+        Rotation::Half => vec.try_neg()?,
+        Rotation::ThreeQuarters => IVec2::new(vec.y, vec.x.try_neg()?),
+    })
 }
 
-/// Returns `vec`, rotated in the XZ-plane by `rotation` quarter turns.
+/// Returns `vec`, rotated in the XZ-plane by `rotation`.
 ///
 /// # Errors
 ///
 /// See [`rotate_2d`].
-pub fn rotate_3d(vec: IVec3, rotation: i32) -> Result<IVec3, VectorToolsError> {
+pub fn rotate_3d(vec: IVec3, rotation: Rotation) -> Result<IVec3, OverflowError> {
     Ok(add_y(rotate_2d(drop_y(vec), rotation)?, vec.y))
 }
 
-/// Returns `vec`, rotated by `degrees`.
-///
-/// # Errors
-///
-/// [`VectorToolsError::InvalidDegrees`] if `degrees` is not a multiple of 90; see also
-/// [`rotate_2d`].
-pub fn rotate_2d_deg(vec: IVec2, degrees: i32) -> Result<IVec2, VectorToolsError> {
-    if degrees % 90 != 0 {
-        return Err(VectorToolsError::InvalidDegrees(degrees));
-    }
-    rotate_2d(vec, python_mod(floor_div(degrees, 90)?, 4)?)
-}
-
-/// Returns `vec`, rotated in the XZ-plane by `degrees`.
-///
-/// # Errors
-///
-/// See [`rotate_2d_deg`].
-pub fn rotate_3d_deg(vec: IVec3, degrees: i32) -> Result<IVec3, VectorToolsError> {
-    Ok(add_y(rotate_2d_deg(drop_y(vec), degrees)?, vec.y))
-}
-
 /// Returns the rotation such that applying it after `flip` is equivalent to applying `flip`
 /// after `rotation`.
-///
 #[must_use]
-pub fn flip_rotation_2d(rotation: i32, flip: BVec2) -> i32 {
-    // gdpc: (rotation * scale.x * scale.y + 4) % 4, with each scale ±1. Adding 4 does not change
-    // the result modulo 4, and the negation is exact in `i64`.
-    let rotation = i64::from(rotation);
-    let scaled = if flip.x == flip.y {
+pub const fn flip_rotation_2d(rotation: Rotation, flip: BVec2) -> Rotation {
+    // gdpc: (rotation * scale.x * scale.y + 4) % 4, with each scale ±1.
+    if flip.x == flip.y {
         rotation
     } else {
-        rotation.saturating_neg()
-    };
-    mod_4(scaled)
+        rotation.inverse()
+    }
 }
 
 /// Returns the rotation such that applying it after `flip` is equivalent to applying `flip`
 /// after `rotation`.
 #[must_use]
-pub fn flip_rotation_3d(rotation: i32, flip: BVec3) -> i32 {
+pub const fn flip_rotation_3d(rotation: Rotation, flip: BVec3) -> Rotation {
     flip_rotation_2d(rotation, BVec2::new(flip.x, flip.z))
 }
 
@@ -869,15 +965,10 @@ fn halve<V: Halve>(vector: V) -> V {
     vector.halved()
 }
 
-/// `value % 4` with Python's modulo (always in `0..4`).
-pub(crate) fn mod_4(value: i64) -> i32 {
-    i32::try_from(value.rem_euclid(4)).unwrap_or_default()
-}
-
 /// Returns the effective size of a rect of size `size` rotated by `rotation`.
 #[must_use]
-pub const fn rotate_size_2d(size: IVec2, rotation: i32) -> IVec2 {
-    if rotation == 1 || rotation == 3 {
+pub const fn rotate_size_2d(size: IVec2, rotation: Rotation) -> IVec2 {
+    if rotation.swaps_axes() {
         IVec2::new(size.y, size.x)
     } else {
         size
@@ -886,7 +977,7 @@ pub const fn rotate_size_2d(size: IVec2, rotation: i32) -> IVec2 {
 
 /// Returns the effective size of a box of size `size` rotated in the XZ-plane by `rotation`.
 #[must_use]
-pub const fn rotate_size_3d(size: IVec3, rotation: i32) -> IVec3 {
+pub const fn rotate_size_3d(size: IVec3, rotation: Rotation) -> IVec3 {
     add_y(rotate_size_2d(drop_y(size), rotation), size.y)
 }
 
@@ -926,16 +1017,16 @@ pub fn to_axis_vector_2d(vec: IVec2) -> IVec2 {
 
 /// Returns the rotation that rotates (0,-1) closest to `direction`.
 #[must_use]
-pub fn direction_to_rotation(direction: IVec2) -> i32 {
+pub fn direction_to_rotation(direction: IVec2) -> Rotation {
     let vec = to_axis_vector_2d(direction);
     if vec.y < 0 {
-        0
+        Rotation::Zero
     } else if vec.x > 0 {
-        1
+        Rotation::Quarter
     } else if vec.y > 0 {
-        2
+        Rotation::Half
     } else {
-        3
+        Rotation::ThreeQuarters
     }
 }
 

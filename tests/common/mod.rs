@@ -10,6 +10,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 
+use gdrc::vector_tools::Rotation;
 use glam::{BVec2, BVec3, IVec2, IVec3};
 use serde_json::{Value, json};
 
@@ -38,6 +39,27 @@ pub fn load_fixture(module: &str) -> Value {
 #[must_use]
 pub fn int(value: &Value) -> i32 {
     i32::try_from(value.as_i64().unwrap()).unwrap()
+}
+
+/// A fixture rotation, which must be in `0..=3` (gdpc's `rotate2D` and `Transform.apply` reject
+/// others).
+///
+/// # Panics
+///
+/// Panics if the value is not an integer in `0..=3`.
+#[must_use]
+pub fn rotation(value: &Value) -> Rotation {
+    Rotation::try_from(int(value)).unwrap()
+}
+
+/// A fixture rotation reduced modulo 4, as gdpc's block-state helpers do.
+///
+/// # Panics
+///
+/// Panics if the value is not an `i32`.
+#[must_use]
+pub fn rotation_mod_4(value: &Value) -> Rotation {
+    Rotation::from_quarter_turns(int(value))
 }
 
 /// A fixture bool.

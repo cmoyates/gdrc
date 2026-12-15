@@ -6,8 +6,9 @@ pub mod common;
 
 use std::sync::LazyLock;
 
-use common::{bv3, check_cases, int, iv3, j3, load_fixture};
+use common::{bv3, check_cases, iv3, j3, load_fixture, rotation_mod_4};
 use gdrc::block_state_tools as bst;
+use gdrc::vector_tools::Rotation;
 use glam::{BVec3, IVec3};
 use serde_json::{Value, json};
 
@@ -30,27 +31,41 @@ fn run_case(name: &str, a: &Value) -> Value {
         "facingToRotation" => json!(found(bst::facing_to_rotation(&s("facing")))),
         "facingToVector" => j3(found(bst::facing_to_vector(&s("facing")))),
         "invertFacing" => json!(found(bst::invert_facing(&s("facing")))),
-        "rotateFacing" => json!(bst::rotate_facing(&s("facing"), int(&a["rotation"]))),
+        "rotateFacing" => json!(bst::rotate_facing(
+            &s("facing"),
+            rotation_mod_4(&a["rotation"])
+        )),
         "flipFacing" => json!(bst::flip_facing(&s("facing"), flip())),
         "transformFacing" => {
             json!(bst::transform_facing(
                 &s("facing"),
-                int(&a["rotation"]),
+                rotation_mod_4(&a["rotation"]),
                 flip()
             ))
         }
         "rotationToFacing" => json!(found(bst::rotation_to_facing(&s("rotation")))),
         "rotationToVector" => j3(found(bst::rotation_to_vector(&s("rotation")))),
         "rotateRotation" => {
-            json!(bst::rotate_rotation(&s("blockStateRotation"), int(&a["rotation"])).unwrap())
+            json!(
+                bst::rotate_rotation(&s("blockStateRotation"), rotation_mod_4(&a["rotation"]))
+                    .unwrap()
+            )
         }
         "flipRotation" => json!(bst::flip_rotation(&s("rotation"), flip()).unwrap()),
         "transformRotation" => json!(
-            bst::transform_rotation(&s("blockStateRotation"), int(&a["rotation"]), flip()).unwrap()
+            bst::transform_rotation(
+                &s("blockStateRotation"),
+                rotation_mod_4(&a["rotation"]),
+                flip()
+            )
+            .unwrap()
         ),
         "axisToVector" => j3(found(bst::axis_to_vector(&s("axis")))),
-        "rotateAxis" => json!(bst::rotate_axis(&s("axis"), int(&a["rotation"]))),
-        "transformAxis" => json!(bst::transform_axis(&s("axis"), int(&a["rotation"]))),
+        "rotateAxis" => json!(bst::rotate_axis(&s("axis"), rotation_mod_4(&a["rotation"]))),
+        "transformAxis" => json!(bst::transform_axis(
+            &s("axis"),
+            rotation_mod_4(&a["rotation"])
+        )),
         "vectorToAxis" => json!(found(bst::vector_to_axis(iv3(&a["vec"])))),
         "vectorToFacing" => json!(found(bst::vector_to_facing(iv3(&a["vec"])))),
         "invertHalf" => json!(bst::invert_half(&s("half"))),
@@ -132,11 +147,15 @@ fn test_fixtures_up_to_date() {
 #[test]
 fn test_unknown_strings_pass_through_transforms() {
     assert_eq!(
-        bst::rotate_facing("sideways", 1),
+        bst::rotate_facing("sideways", Rotation::Quarter),
         "sideways",
         "unknown facing"
     );
-    assert_eq!(bst::rotate_axis("w", 1), "w", "unknown axis");
+    assert_eq!(
+        bst::rotate_axis("w", Rotation::Quarter),
+        "w",
+        "unknown axis"
+    );
     assert_eq!(bst::invert_half("lower"), "lower", "unknown half");
 }
 
@@ -157,22 +176,22 @@ fn test_lookups_raise_on_unknown_strings() {
 #[test]
 fn test_rotation_state_parsing_is_lenient_like_int() {
     assert_eq!(
-        bst::rotate_rotation(" 7 ", 0).unwrap(),
+        bst::rotate_rotation(" 7 ", Rotation::Zero).unwrap(),
         "7",
         "whitespace stripped"
     );
     assert_eq!(
-        bst::rotate_rotation("-1", 0).unwrap(),
+        bst::rotate_rotation("-1", Rotation::Zero).unwrap(),
         "15",
         "negative wraps"
     );
     assert_eq!(
-        bst::rotate_rotation("16", 1).unwrap(),
+        bst::rotate_rotation("16", Rotation::Quarter).unwrap(),
         "4",
         "out of range wraps"
     );
     assert!(
-        bst::rotate_rotation("abc", 0).is_err(),
+        bst::rotate_rotation("abc", Rotation::Zero).is_err(),
         "non-integer rotation state is rejected"
     );
 }

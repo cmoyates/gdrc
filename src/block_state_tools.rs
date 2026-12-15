@@ -8,6 +8,8 @@ use glam::{BVec3, IVec3};
 
 use thiserror::Error;
 
+use crate::vector_tools::Rotation;
+
 /// The possible values for the "axis" block state.
 pub const AXIS_VALUES: [&str; 3] = ["x", "y", "z"];
 
@@ -118,11 +120,11 @@ pub fn rotation_to_vector(rotation: &str) -> Option<IVec3> {
 
 /// Returns `values[(index + rotation) % values.len()]` with Python's modulo, computed without
 /// overflow: `rotation` is reduced modulo the (small) length first.
-fn rotated_value(values: &[&'static str], index: usize, rotation: i32) -> &'static str {
+fn rotated_value(values: &[&'static str], index: usize, rotation: Rotation) -> &'static str {
     let len = values.len();
     let shift = i32::try_from(len)
         .ok()
-        .and_then(|len_i32| rotation.checked_rem_euclid(len_i32))
+        .and_then(|len_i32| rotation.quarter_turns().checked_rem_euclid(len_i32))
         .and_then(|shift| usize::try_from(shift).ok())
         .unwrap_or(0);
     // Exact: `index` and `shift` are both below `len`, so the sum cannot saturate.
@@ -133,7 +135,7 @@ fn rotated_value(values: &[&'static str], index: usize, rotation: i32) -> &'stat
 /// Returns the rotated "axis" block state string. Strings other than `"x"`/`"z"` are returned
 /// unchanged.
 #[must_use]
-pub fn rotate_axis(axis: &str, rotation: i32) -> String {
+pub fn rotate_axis(axis: &str, rotation: Rotation) -> String {
     let strings = ["x", "z"];
     strings
         .iter()
@@ -144,14 +146,14 @@ pub fn rotate_axis(axis: &str, rotation: i32) -> String {
 
 /// Returns the transformed "axis" block state string (flipping does not affect axes).
 #[must_use]
-pub fn transform_axis(axis: &str, rotation: i32) -> String {
+pub fn transform_axis(axis: &str, rotation: Rotation) -> String {
     rotate_axis(axis, rotation)
 }
 
 /// Returns the rotated "facing" block state string. Non-horizontal and unknown strings are
 /// returned unchanged.
 #[must_use]
-pub fn rotate_facing(facing: &str, rotation: i32) -> String {
+pub fn rotate_facing(facing: &str, rotation: Rotation) -> String {
     HORIZONTAL_FACINGS
         .iter()
         .position(|&s| s == facing)
@@ -178,7 +180,7 @@ pub fn flip_facing(facing: &str, flip: BVec3) -> String {
 
 /// Returns the transformed "facing" block state string. Flips first, rotates second.
 #[must_use]
-pub fn transform_facing(facing: &str, rotation: i32, flip: BVec3) -> String {
+pub fn transform_facing(facing: &str, rotation: Rotation, flip: BVec3) -> String {
     rotate_facing(&flip_facing(facing, flip), rotation)
 }
 
@@ -220,11 +222,11 @@ fn parse_rotation_state(value: &str) -> Result<i64, InvalidRotationStateError> {
 /// Returns [`InvalidRotationStateError`] if `block_state_rotation` is not an integer.
 pub fn rotate_rotation(
     block_state_rotation: &str,
-    rotation: i32,
+    rotation: Rotation,
 ) -> Result<String, InvalidRotationStateError> {
-    // (value + 4 * rotation) % 16, with both terms reduced first so nothing can overflow.
+    // (value + 4 * rotation) % 16, with the value reduced first so nothing can overflow.
     let value = parse_rotation_state(block_state_rotation)?.rem_euclid(16);
-    let shift = i64::from(rotation.rem_euclid(4)).saturating_mul(4);
+    let shift = i64::from(rotation.quarter_turns()).saturating_mul(4);
     Ok(value.saturating_add(shift).rem_euclid(16).to_string())
 }
 
@@ -253,7 +255,7 @@ pub fn flip_rotation(rotation: &str, flip: BVec3) -> Result<String, InvalidRotat
 /// Returns [`InvalidRotationStateError`] if `block_state_rotation` is not an integer.
 pub fn transform_rotation(
     block_state_rotation: &str,
-    rotation: i32,
+    rotation: Rotation,
     flip: BVec3,
 ) -> Result<String, InvalidRotationStateError> {
     rotate_rotation(&flip_rotation(block_state_rotation, flip)?, rotation)

@@ -11,9 +11,12 @@ use std::sync::LazyLock;
 
 use common::{
     boolean, bv2, bv3, check_cases, int, iv2, iv2_list, iv3, iv3_list, j2, j2_list, j3, j3_list,
-    load_fixture,
+    load_fixture, rotation,
 };
-use gdrc::vector_tools::{self as vt, Box, IntVector, Rect, VectorToolsError};
+use gdrc::vector_tools::{
+    self as vt, Box, IntVector, InvalidDegreesError, InvalidRotationError, Rect, Rotation,
+    VectorToolsError,
+};
 use glam::{IVec2, IVec3};
 use ndarray::Array;
 use serde_json::{Value, json};
@@ -72,6 +75,7 @@ fn run_case(name: &str, a: &Value) -> Value {
     let vec2 = |k: &str| iv2(&a[k]);
     let vec3 = |k: &str| iv3(&a[k]);
     let i = |k: &str| int(&a[k]);
+    let rot = |k: &str| rotation(&a[k]);
     let b = |k: &str| boolean(&a[k]);
     let dim = |k: &str| usize::try_from(int(&a[k])).unwrap();
     match name {
@@ -83,14 +87,22 @@ fn run_case(name: &str, a: &Value) -> Value {
         "trueMod2D" => j2(vt::true_mod_2d(vec2("vec"), i("modulus")).unwrap()),
         "trueMod3D" => j3(vt::true_mod_3d(vec3("vec"), i("modulus")).unwrap()),
         "perpendicular" => j2(vt::perpendicular(vec2("vec")).unwrap()),
-        "rotate2D" => j2(vt::rotate_2d(vec2("vec"), i("rotation")).unwrap()),
-        "rotate3D" => j3(vt::rotate_3d(vec3("vec"), i("rotation")).unwrap()),
-        "rotate2Ddeg" => j2(vt::rotate_2d_deg(vec2("vec"), i("degrees")).unwrap()),
-        "rotate3Ddeg" => j3(vt::rotate_3d_deg(vec3("vec"), i("degrees")).unwrap()),
-        "flipRotation2D" => json!(vt::flip_rotation_2d(i("rotation"), bv2(&a["flip"]))),
-        "flipRotation3D" => json!(vt::flip_rotation_3d(i("rotation"), bv3(&a["flip"]))),
-        "rotateSize2D" => j2(vt::rotate_size_2d(vec2("size"), i("rotation"))),
-        "rotateSize3D" => j3(vt::rotate_size_3d(vec3("size"), i("rotation"))),
+        "rotate2D" => j2(vt::rotate_2d(vec2("vec"), rot("rotation")).unwrap()),
+        "rotate3D" => j3(vt::rotate_3d(vec3("vec"), rot("rotation")).unwrap()),
+        "rotate2Ddeg" => {
+            j2(vt::rotate_2d(vec2("vec"), Rotation::from_degrees(i("degrees")).unwrap()).unwrap())
+        }
+        "rotate3Ddeg" => {
+            j3(vt::rotate_3d(vec3("vec"), Rotation::from_degrees(i("degrees")).unwrap()).unwrap())
+        }
+        "flipRotation2D" => {
+            json!(vt::flip_rotation_2d(rot("rotation"), bv2(&a["flip"])).quarter_turns())
+        }
+        "flipRotation3D" => {
+            json!(vt::flip_rotation_3d(rot("rotation"), bv3(&a["flip"])).quarter_turns())
+        }
+        "rotateSize2D" => j2(vt::rotate_size_2d(vec2("size"), rot("rotation"))),
+        "rotateSize3D" => j3(vt::rotate_size_3d(vec3("size"), rot("rotation"))),
         "flipToScale2D" => j2(vt::flip_to_scale_2d(bv2(&a["flip"]))),
         "flipToScale3D" => j3(vt::flip_to_scale_3d(bv3(&a["flip"]))),
         "scaleToFlip2D" => {
@@ -102,7 +114,9 @@ fn run_case(name: &str, a: &Value) -> Value {
             json!([f.x, f.y, f.z])
         }
         "toAxisVector2D" => j2(vt::to_axis_vector_2d(vec2("vec"))),
-        "directionToRotation" => json!(vt::direction_to_rotation(vec2("direction"))),
+        "directionToRotation" => {
+            json!(vt::direction_to_rotation(vec2("direction")).quarter_turns())
+        }
         "length" => either(
             &a["vec"],
             |v| json!(vt::length(v)),
@@ -692,13 +706,13 @@ fn test_invalid_arguments_raise_value_error() {
         "dimension 3"
     );
     assert_eq!(
-        vt::rotate_2d(IVec2::new(1, 2), 4),
-        Err(VectorToolsError::InvalidRotation(4)),
+        Rotation::try_from(4),
+        Err(InvalidRotationError(4)),
         "rotation 4"
     );
     assert_eq!(
-        vt::rotate_2d_deg(IVec2::new(1, 2), 45),
-        Err(VectorToolsError::InvalidDegrees(45)),
+        Rotation::from_degrees(45),
+        Err(InvalidDegreesError(45)),
         "45 degrees"
     );
 }

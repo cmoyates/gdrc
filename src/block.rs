@@ -9,6 +9,7 @@ use crate::block_state_tools::{
 };
 use crate::nbt::{Compound, Tag};
 use crate::nbt_tools::nbt_to_snbt;
+use crate::vector_tools::Rotation;
 
 /// Block states: string keys and values in insertion order (gdpc uses an ordered `dict`, and
 /// the order shows up in [`Block::state_string`]).
@@ -126,7 +127,7 @@ impl Block {
     /// an integer; the block is then unchanged.
     pub fn transform(
         &mut self,
-        rotation: i32,
+        rotation: Rotation,
         flip: BVec3,
     ) -> Result<(), InvalidRotationStateError> {
         let block_rotation = self
@@ -159,7 +160,7 @@ impl Block {
     /// See [`transform`](Self::transform).
     pub fn transformed(
         &self,
-        rotation: i32,
+        rotation: Rotation,
         flip: BVec3,
     ) -> Result<Self, InvalidRotationStateError> {
         let mut block = self.clone();
@@ -239,7 +240,7 @@ impl fmt::Display for Block {
 /// See [`Block::transform`].
 pub fn transformed_palette(
     palette: &[Block],
-    rotation: i32,
+    rotation: Rotation,
     flip: BVec3,
 ) -> Result<Vec<Block>, InvalidRotationStateError> {
     palette

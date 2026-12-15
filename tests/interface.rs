@@ -8,9 +8,10 @@ pub mod common;
 use std::net::TcpListener;
 use std::sync::{Arc, LazyLock, Mutex};
 
-use common::{int, iv2, iv3, j3, load_fixture};
+use common::{int, iv2, iv3, j3, load_fixture, rotation_mod_4};
 use gdrc::block::{Block, BlockStates};
 use gdrc::interface::{BlockUpdates, Client, HeightmapRequest, InterfaceError, StructurePlacement};
+use gdrc::vector_tools::Rotation;
 use glam::{BVec2, IVec3};
 use mockito::{Matcher, Mock, Server};
 use serde_json::{Value, json};
@@ -207,7 +208,7 @@ fn run_world(client: &Client, function: &str, a: &Value) -> Result<Value, Interf
                 .map(|m| BVec2::new(int(&m[0]) != 0, int(&m[1]) != 0));
             let options = StructurePlacement {
                 mirror,
-                rotate: a.get("rotate").filter(|v| !v.is_null()).map(int),
+                rotate: a.get("rotate").filter(|v| !v.is_null()).map(rotation_mod_4),
                 pivot: opt_iv3(a, "pivot"),
                 include_entities: opt_bool(a, "includeEntities"),
                 dimension,
@@ -565,7 +566,7 @@ fn test_place_blocks_data_is_python_repr() {
 fn test_mirror_on_both_axes_becomes_rotation() {
     let options = StructurePlacement {
         mirror: Some(BVec2::TRUE),
-        rotate: Some(1),
+        rotate: Some(Rotation::Quarter),
         ..StructurePlacement::default()
     };
     let (path, _, _) = capture("POST", "{}", |client| {

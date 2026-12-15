@@ -505,7 +505,7 @@ impl Editor {
         &mut self,
         transform: impl Into<Transform>,
         f: impl FnOnce(&mut Self) -> R,
-    ) -> Result<R, VectorToolsError> {
+    ) -> Result<R, OverflowError> {
         let original = self.transform;
         self.transform.push(&transform.into())?;
         let result = f(self);

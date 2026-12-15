@@ -11,13 +11,13 @@ use std::sync::{Arc, Mutex};
 use gdrc::block::{Block, BlockStates};
 use gdrc::editor::{BlockOrPalette, Editor, EditorError, EditorOptions};
 use gdrc::transform::Transform;
-use gdrc::vector_tools::{Box, Rect};
+use gdrc::vector_tools::{Box, Rect, Rotation};
 use gdrc::world_slice::WorldSlice;
 use glam::IVec3;
 use mockito::{Matcher, Mock, Server, ServerGuard};
 use serde_json::{Value, json};
 
-use super::{bv3, int, iv2, iv3, j2, j3};
+use super::{bv3, iv2, iv3, j2, j3, rotation};
 
 /// Decodes a hex string.
 ///
@@ -218,7 +218,7 @@ impl ReplayServer {
 pub fn transform_from(spec: &Value) -> Transform {
     Transform::new(
         spec.get("translation").map_or(IVec3::ZERO, iv3),
-        spec.get("rotation").map_or(0, int),
+        spec.get("rotation").map_or(Rotation::Zero, rotation),
         spec.get("flip").map_or(glam::BVec3::FALSE, bv3),
     )
 }
@@ -229,7 +229,7 @@ pub fn transform_json(transform: &Transform) -> Value {
     let flip = transform.flip();
     json!({
         "translation": j3(transform.translation()),
-        "rotation": transform.rotation(),
+        "rotation": transform.rotation().quarter_turns(),
         "flip": [flip.x, flip.y, flip.z],
     })
 }

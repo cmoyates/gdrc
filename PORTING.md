@@ -17,9 +17,8 @@ checked and returns `OverflowError` (`gdrc::error`), alone or wrapped in a modul
 `VectorToolsError::Overflow`; arithmetic that provably can't overflow is computed exactly (in
 `i64`, or with `rem_euclid`/`div_euclid`) and stays infallible. The tests unwrap these results,
 so the recorded gdpc errors still match. API changes from the first port:
-- `vector_tools`: new `VectorToolsError` (`Overflow`, `InvalidDimension`, `InvalidRotation`,
-  `InvalidDegrees`, `DivisionByZero`, `IndexOutOfBounds`, `EmptyPointSet`). Fallible: the
-  dimension and rotation helpers, `distance`/`distance2`/`l1_distance`, every shape function
+- `vector_tools`: new `VectorToolsError` (`Overflow`, `InvalidDimension`, `DivisionByZero`,
+  `IndexOutOfBounds`, `EmptyPointSet`). Fallible: the dimension and rotation helpers, `distance`/`distance2`/`l1_distance`, every shape function
   (`filled_*`, `line_*`, `circle`, `ellipse`, `cylinder`, `ellipsoid`, `sphere`, `fitting_*`,
   `cuboid_*`, `neighbors_*`), and the `Rect`/`Box` methods that add or subtract (`end`, `last`,
   `set_end`, `set_last`, `corners`, `middle`, `center`, `points`, `outline`, `shell`,
@@ -29,7 +28,7 @@ so the recorded gdpc errors still match. API changes from the first port:
 - `block_state_tools`: `InvalidRotationStateError` for unparsable rotation states;
   `rotate_rotation`/`flip_rotation`/`transform_rotation` and `Block::transform[ed]` return it.
 - `transform`: `apply`, `inv_apply`, `compose`, `inv_compose`, `compose_inv`, `inverted`, `push`,
-  `pop`, `invert` return `Result<_, VectorToolsError>`; `Transform * Transform`,
+  `pop`, `invert` return `Result<_, OverflowError>`; `Transform * Transform`,
   `Transform * IVec3` and `!t` output `Result`; `*=` (`MulAssign`) is gone (use
   `t = (t * u)?`). The box-transform helpers return `Result<_, OverflowError>`.
 - `world_slice`: lookups (`get_block*`, `get_biome*`, `get_block_state_tag*`,
@@ -38,7 +37,7 @@ so the recorded gdpc errors still match. API changes from the first port:
 - `editor`: `EditorError` gains `Transform`, `InvalidRotationState`, `Overflow`, `EmptyPalette`,
   `PaletteIndexOutOfRange`, `DecayIndexOutOfBounds`; `get_*`, `place_*` and `run_command`
   return it. `multithreading_workers` is a `NonZeroUsize` (0 workers can't be expressed).
-  `push_transform` returns `Result<R, VectorToolsError>`.
+  `push_transform` returns `Result<R, OverflowError>`.
 - `geometry`: every `place_*` returns `Result<(), EditorError>`.
 - `editor_tools`: `EditorToolsError` wraps `EditorError` and gains `MissingBlockId`,
   `UnknownContainer`, `InventoryPosition`; `place_container_block` returns it, the other tools
@@ -48,6 +47,18 @@ so the recorded gdpc errors still match. API changes from the first port:
 - `lookup`: `variate` returns `VariateTypeError` for a `None` variation with a `None` extension.
 - `model`: new `ModelError` (`BlockCountMismatch`, `IndexOutOfRange`, `Overflow`, `Editor`);
   `new`, `get_block`, `set_block` and `build` return it.
+
+**Divergence: illegal states are unrepresentable.** Where gdpc validates an argument at run time,
+gdrc uses a type that can only hold valid values, so the check happens once, when the value is
+built, and every function taking it is infallible on that account:
+- `vector_tools::Rotation` (`Zero`, `Quarter`, `Half`, `ThreeQuarters`) replaces the `int`
+  rotation everywhere (`rotate_*`, `flip_rotation_*`, `rotate_size_*`, `direction_to_rotation`,
+  `Transform`, the box-transform helpers, the block-state helpers, `Block::transform[ed]`,
+  `StructurePlacement::rotate`). Build one with `Rotation::from_quarter_turns` (any integer,
+  modulo 4, like gdpc's block-state helpers and `setRotation`), `Rotation::try_from(i32)`
+  (`0..=3` only, `InvalidRotationError`, like gdpc's `rotate2D`) or `Rotation::from_degrees`
+  (`InvalidDegreesError` unless a multiple of 90). `rotate2Ddeg/3Ddeg` are
+  `rotate_2d/3d(v, Rotation::from_degrees(d)?)`. The transform methods can now only overflow.
 
 Golden fixtures: much behavior is recorded by running gdpc over many inputs
 (`tests/cases_<module>.py` in the fork) into `tests/fixtures/<module>.json`, regenerated with
@@ -93,7 +104,7 @@ Preserved quirks:
 | `ivec2`/`ivec3`/`bvec2`/`bvec3` (PyGLM), `Vec2iLike`/`Vec3iLike` | `glam::IVec2`/`IVec3`/`BVec2`/`BVec3` |
 | Constants (`EAST_3D`, `ORDERED_CARDINALS`, ...) | Same names; `frozenset`s and `tuple`s become arrays |
 | `dropDimension`, `addDimension`, `dropY`, `addY`, `setY` | `drop_dimension`, `add_dimension`, `drop_y`, `add_y`, `set_y` (`dimension: usize`) |
-| `trueMod2D/3D`, `perpendicular`, `rotate2D/3D`, `rotate2Ddeg/3Ddeg` | `true_mod_2d/3d`, `perpendicular`, `rotate_2d/3d`, `rotate_2d_deg/3d_deg` |
+| `trueMod2D/3D`, `perpendicular`, `rotate2D/3D`, `rotate2Ddeg/3Ddeg` | `true_mod_2d/3d`, `perpendicular`, `rotate_2d/3d` (taking a `Rotation`); degrees via `Rotation::from_degrees` |
 | `flipRotation2D/3D`, `rotateSize2D/3D`, `flipToScale2D/3D`, `scaleToFlip2D/3D` | `flip_rotation_2d/3d`, `rotate_size_2d/3d`, `flip_to_scale_2d/3d`, `scale_to_flip_2d/3d` |
 | `toAxisVector2D`, `directionToRotation` | `to_axis_vector_2d`, `direction_to_rotation` |
 | `length`, `length2`, `distance`, `distance2`, `l1Norm`, `l1Distance` | Same (snake_case), generic over the `IntVector` trait (`IVec2`/`IVec3`) |
@@ -224,8 +235,8 @@ ported; `Debug` serves that role. `from_block_state_tag` ignores non-string `Pro
 
 | gdpc | gdrc |
 |---|---|
-| `Transform(translation, rotation, flip)` | `Transform::new(translation, rotation, flip)`; `Default` is the identity |
-| `.translation`/`.rotation`/`.flip` properties | getters, plus `set_*` (`set_rotation` reduces modulo 4) |
+| `Transform(translation, rotation, flip)` | `Transform::new(translation, Rotation, flip)`; `Default` is the identity |
+| `.translation`/`.rotation`/`.flip` properties | getters, plus `set_*` (`setRotation(int)` is `set_rotation(Rotation::from_quarter_turns(n))`) |
 | `apply`, `invApply`, `compose`, `invCompose`, `composeInv`, `push`, `pop`, `inverted`, `invert` | snake_case methods |
 | `a @ b`, `t * vec`, `a @= b`, `~t` | `a * b`, `t * vec`, `a = (a * b)?`, `!t` (all `Result`) |
 | `__repr__` | `Display` (same text, Python `True`/`False`) |
@@ -235,8 +246,8 @@ ported; `Debug` serves that role. `from_block_state_tag` ignores non-string `Pro
 Tests: `test_fixtures_up_to_date` → 15 `fixture_*` tests (2040 cases); named tests map
 one-to-one.
 
-Preserved quirk: the constructor keeps an out-of-range rotation (only the setter reduces it), and
-applying such a transform returns `VectorToolsError::InvalidRotation` (gdpc: `ValueError`).
+Dropped quirk: gdpc's constructor keeps an out-of-range rotation and `apply` then raises
+`ValueError`; a `Rotation` cannot be out of range (`Rotation::try_from(5)` is the error instead).
 
 NBT reading safety (gdrc addition): nesting deeper than `nbt::MAX_DEPTH` (512, Minecraft's limit)
 is rejected with `NbtError::TooDeep` instead of overflowing the stack. The decompressed size of

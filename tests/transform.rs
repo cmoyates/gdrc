@@ -6,12 +6,12 @@ pub mod common;
 
 use std::sync::LazyLock;
 
-use common::{bv3, check_cases, int, iv3, j3, load_fixture};
+use common::{bv3, check_cases, iv3, j3, load_fixture, rotation, rotation_mod_4};
 use gdrc::transform::{
     Transform, flipped_box_transform, rotated_box_transform, rotated_box_transform_and_size,
     to_transform,
 };
-use gdrc::vector_tools::Box;
+use gdrc::vector_tools::{Box, InvalidRotationError, Rotation};
 use glam::{BVec3, IVec3};
 use serde_json::{Value, json};
 
@@ -20,14 +20,14 @@ static FIXTURE: LazyLock<Value> = LazyLock::new(|| load_fixture("transform"));
 fn transform(a: &Value, prefix: &str) -> Transform {
     Transform::new(
         iv3(&a[format!("{prefix}translation")]),
-        int(&a[format!("{prefix}rotation")]),
+        rotation(&a[format!("{prefix}rotation")]),
         bv3(&a[format!("{prefix}flip")]),
     )
 }
 
 fn transform_json(t: &Transform) -> Value {
     let flip = t.flip();
-    json!({"translation": j3(t.translation()), "rotation": t.rotation(), "flip": [flip.x, flip.y, flip.z]})
+    json!({"translation": j3(t.translation()), "rotation": t.rotation().quarter_turns(), "flip": [flip.x, flip.y, flip.z]})
 }
 
 fn run_case(name: &str, a: &Value) -> Value {
@@ -63,15 +63,16 @@ fn run_case(name: &str, a: &Value) -> Value {
         }
         "Transform.setRotation" => {
             let mut t = Transform::default();
-            t.set_rotation(int(&a["value"]));
+            t.set_rotation(rotation_mod_4(&a["value"]));
             transform_json(&t)
         }
         "toTransform" => transform_json(&to_transform(iv3(&a["value"]))),
         "rotatedBoxTransform" => {
-            transform_json(&rotated_box_transform(box_(), int(&a["rotation"])).unwrap())
+            transform_json(&rotated_box_transform(box_(), rotation(&a["rotation"])).unwrap())
         }
         "rotatedBoxTransformAndSize" => {
-            let (t, size) = rotated_box_transform_and_size(box_(), int(&a["rotation"])).unwrap();
+            let (t, size) =
+                rotated_box_transform_and_size(box_(), rotation(&a["rotation"])).unwrap();
             json!([transform_json(&t), j3(size)])
         }
         _ => transform_json(&flipped_box_transform(box_(), bv3(&a["flip"])).unwrap()),
@@ -130,19 +131,29 @@ fn test_fixtures_up_to_date() {
 
 #[test]
 fn test_constructor_does_not_normalize_rotation() {
-    let mut t = Transform::new(IVec3::ZERO, 5, BVec3::FALSE);
-    assert_eq!(t.rotation(), 5, "constructor keeps rotation as given");
-    assert!(
-        t.apply(IVec3::X).is_err(),
-        "apply rejects unnormalized rotation"
+    // Divergence: gdpc's constructor keeps rotation 5 and `apply` then raises; in gdrc such a
+    // rotation cannot be represented. The strict conversion rejects it, the wrapping one reduces it.
+    assert_eq!(
+        Rotation::try_from(5),
+        Err(InvalidRotationError(5)),
+        "out-of-range rotation is rejected"
     );
-    t.set_rotation(5);
-    assert_eq!(t.rotation(), 1, "set_rotation normalizes");
+    let mut t = Transform::default();
+    t.set_rotation(Rotation::from_quarter_turns(5));
+    assert_eq!(
+        t.rotation(),
+        Rotation::Quarter,
+        "wrapping conversion normalizes"
+    );
 }
 
 #[test]
 fn test_apply_flips_then_rotates_then_translates() {
-    let t = Transform::new(IVec3::new(10, 0, 0), 1, BVec3::new(true, false, false));
+    let t = Transform::new(
+        IVec3::new(10, 0, 0),
+        Rotation::Quarter,
+        BVec3::new(true, false, false),
+    );
     assert_eq!(
         t.apply(IVec3::X).unwrap(),
         IVec3::new(10, 0, -1),
@@ -152,8 +163,16 @@ fn test_apply_flips_then_rotates_then_translates() {
 
 #[test]
 fn test_operators_match_methods() {
-    let a = Transform::new(IVec3::new(1, 2, 3), 1, BVec3::new(false, false, true));
-    let b = Transform::new(IVec3::new(-4, 0, 2), 3, BVec3::new(true, false, false));
+    let a = Transform::new(
+        IVec3::new(1, 2, 3),
+        Rotation::Quarter,
+        BVec3::new(false, false, true),
+    );
+    let b = Transform::new(
+        IVec3::new(-4, 0, 2),
+        Rotation::ThreeQuarters,
+        BVec3::new(true, false, false),
+    );
     assert_eq!(
         (a * b).unwrap(),
         a.compose(&b).unwrap(),
@@ -180,7 +199,11 @@ fn test_operators_match_methods() {
 
 #[test]
 fn test_inverse_round_trips() {
-    let a = Transform::new(IVec3::new(1, 2, 3), 3, BVec3::new(true, true, false));
+    let a = Transform::new(
+        IVec3::new(1, 2, 3),
+        Rotation::ThreeQuarters,
+        BVec3::new(true, true, false),
+    );
     let v = IVec3::new(5, -6, 7);
     assert_eq!(
         a.inv_apply(a.apply(v).unwrap()).unwrap(),

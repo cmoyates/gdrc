@@ -25,7 +25,7 @@ use crate::error::OverflowError;
 use crate::minecraft_tools::python_json_string;
 use crate::nbt_tools::python_str_repr;
 use crate::utils::with_retries;
-use crate::vector_tools::{Box, mod_4};
+use crate::vector_tools::{Box, Rotation};
 
 /// The default host of the GDMC HTTP interface.
 pub const DEFAULT_HOST: &str = "http://localhost:9000";
@@ -117,8 +117,8 @@ pub struct CommandResult {
 pub struct StructurePlacement<'a> {
     /// Mirror the structure along the x and/or z axis. Mirroring along both is a rotation by 2.
     pub mirror: Option<BVec2>,
-    /// Rotation in quarter turns (taken modulo 4).
-    pub rotate: Option<i32>,
+    /// Rotation.
+    pub rotate: Option<Rotation>,
     /// The pivot point for the rotation.
     pub pivot: Option<IVec3>,
     /// Whether to place the entities stored in the structure.
@@ -658,10 +658,10 @@ impl Client {
         position: IVec3,
         options: &StructurePlacement<'_>,
     ) -> Result<Value, InterfaceError> {
-        let mut rotate = options.rotate.map_or(0, |rotate| rotate.rem_euclid(4));
+        let mut rotate = options.rotate.unwrap_or_default();
         let mirror = match options.mirror {
             Some(BVec2 { x: true, y: true }) => {
-                rotate = mod_4(i64::from(rotate).saturating_add(2));
+                rotate = rotate.then(Rotation::Half);
                 None
             }
             Some(BVec2 { x: true, y: false }) => Some("x"),
@@ -670,7 +670,9 @@ impl Client {
         };
         let mut query = Query::default();
         query.push_vec3(["x", "y", "z"], Some(position));
-        query.push_opt("mirror", mirror).push("rotate", rotate);
+        query
+            .push_opt("mirror", mirror)
+            .push("rotate", rotate.quarter_turns());
         query.push_vec3(["pivotx", "pivoty", "pivotz"], options.pivot);
         query.push_opt("dimension", options.dimension);
         query.push_opt_bool("entities", options.include_entities);

@@ -7,8 +7,9 @@ use std::thread;
 
 /// A minimal GDMC HTTP interface on `127.0.0.1`.
 ///
-/// `GET /chunks` serves the given chunk data; every other request gets `[]` (an empty result
-/// list, which the editor accepts for `PUT /blocks` and commands). Keep-alive, one thread per
+/// `GET /chunks` serves the given chunk data and `GET /blocks` one stone block; every other
+/// request gets `[]` (an empty result list, which the editor accepts for `PUT /blocks` and
+/// commands). Keep-alive, one thread per
 /// connection. Runs until the process exits.
 #[derive(Debug)]
 pub struct StubServer {
@@ -52,6 +53,8 @@ fn serve(stream: TcpStream, chunks: &[u8]) {
     while let Some(request_line) = read_request(&mut reader) {
         let body: &[u8] = if request_line.starts_with("GET /chunks") {
             chunks
+        } else if request_line.starts_with("GET /blocks") {
+            br#"[{"x": 0, "y": 0, "z": 0, "id": "minecraft:stone", "state": {}, "data": "{}"}]"#
         } else {
             b"[]"
         };

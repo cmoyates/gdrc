@@ -1,5 +1,8 @@
 //! Rust port of [GDPC](https://github.com/avdstaaij/gdpc), a framework for procedural
 //! generation in Minecraft with the GDMC HTTP Interface mod.
+//!
+//! For performance advice (buffering, world slices, release builds), see `docs/PERFORMANCE.md`
+//! in the repository.
 
 pub mod block;
 pub mod block_state_tools;

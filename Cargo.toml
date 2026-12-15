@@ -102,3 +102,7 @@ harness = false
 [[bench]]
 name = "editor"
 harness = false
+
+[[bench]]
+name = "usage"
+harness = false

@@ -26,7 +26,7 @@ cargo test --doc   # nextest skips doctests
 
 ## Benchmarks
 
-divan benches in `benches/` (`shapes`, `blocks`, `world`, `editor`; the editor bench drives a real `Editor` against an in-process HTTP stub). Every bench unwraps its result, so it times only the success path. `scripts/bench.py` runs each benchmark function in its own process (in one process, results depend on what ran before, through allocator state).
+divan benches in `benches/` (`shapes`, `blocks`, `world`, `editor`, `usage`; `editor` and `usage` drive a real `Editor` against an in-process HTTP stub). `usage` compares ways of calling the library and backs `docs/PERFORMANCE.md`: update the guide's numbers when they change. Every bench unwraps its result, so it times only the success path. `scripts/bench.py` runs each benchmark function in its own process (in one process, results depend on what ran before, through allocator state).
 
 ```bash
 scripts/bench.py run before --repeat 3                 # all; saves target/bench/before.json

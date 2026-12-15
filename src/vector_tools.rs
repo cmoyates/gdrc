@@ -2661,16 +2661,18 @@ pub fn fitting_cylinder(
     let mut points = base_points.clone();
     if hn != h0 {
         let height = hn.try_sub(h0)?;
-        let along_axis = |distance: i32| add_dimension(IVec2::ZERO, axis, distance);
-        let top = along_axis(height);
-        for &p in &base_points {
-            points.push(p.try_add(top)?);
-        }
+        // Every base and body point lies at `h0` along the axis, so shifting it by `i` sets that
+        // component to `h0 + i` (at most `hn`): one checked add per layer, not per point.
+        let push_layer = |points: &mut Vec<IVec3>, layer_points: &[IVec3], layer: i32| {
+            points.extend(
+                layer_points
+                    .iter()
+                    .map(|&p| add_dimension(drop_dimension(p, axis), axis, layer)),
+            );
+        };
+        push_layer(&mut points, &base_points, hn);
         for i in 1..height {
-            let shift = along_axis(i);
-            for &p in &body_points {
-                points.push(p.try_add(shift)?);
-            }
+            push_layer(&mut points, &body_points, h0.try_add(i)?);
         }
     }
     Ok(points)

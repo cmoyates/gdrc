@@ -136,12 +136,16 @@ fn rotated_value(values: &[&'static str], index: usize, rotation: Rotation) -> &
 /// unchanged.
 #[must_use]
 pub fn rotate_axis(axis: &str, rotation: Rotation) -> String {
-    let strings = ["x", "z"];
-    strings
+    rotated_axis(axis, rotation).unwrap_or(axis).to_owned()
+}
+
+/// [`rotate_axis`] without allocating: `None` means `axis` is returned unchanged.
+pub(crate) fn rotated_axis(axis: &str, rotation: Rotation) -> Option<&'static str> {
+    const STRINGS: [&str; 2] = ["x", "z"];
+    STRINGS
         .iter()
         .position(|&s| s == axis)
-        .map_or(axis, |index| rotated_value(&strings, index, rotation))
-        .to_owned()
+        .map(|index| rotated_value(&STRINGS, index, rotation))
 }
 
 /// Returns the transformed "axis" block state string (flipping does not affect axes).
@@ -154,34 +158,54 @@ pub fn transform_axis(axis: &str, rotation: Rotation) -> String {
 /// returned unchanged.
 #[must_use]
 pub fn rotate_facing(facing: &str, rotation: Rotation) -> String {
+    rotated_facing(facing, rotation)
+        .unwrap_or(facing)
+        .to_owned()
+}
+
+/// [`rotate_facing`] without allocating: `None` means `facing` is returned unchanged.
+fn rotated_facing(facing: &str, rotation: Rotation) -> Option<&'static str> {
     HORIZONTAL_FACINGS
         .iter()
         .position(|&s| s == facing)
-        .map_or(facing, |index| {
-            rotated_value(&HORIZONTAL_FACINGS, index, rotation)
-        })
-        .to_owned()
+        .map(|index| rotated_value(&HORIZONTAL_FACINGS, index, rotation))
 }
 
 /// Returns the flipped "facing" block state string.
 #[must_use]
 pub fn flip_facing(facing: &str, flip: BVec3) -> String {
-    let flipped = match facing {
-        "east" if flip.x => "west",
-        "west" if flip.x => "east",
-        "down" if flip.y => "up",
-        "up" if flip.y => "down",
-        "north" if flip.z => "south",
-        "south" if flip.z => "north",
-        other => other,
-    };
-    flipped.to_owned()
+    flipped_facing(facing, flip).unwrap_or(facing).to_owned()
+}
+
+/// [`flip_facing`] without allocating: `None` means `facing` is returned unchanged.
+const fn flipped_facing(facing: &str, flip: BVec3) -> Option<&'static str> {
+    match facing.as_bytes() {
+        b"east" if flip.x => Some("west"),
+        b"west" if flip.x => Some("east"),
+        b"down" if flip.y => Some("up"),
+        b"up" if flip.y => Some("down"),
+        b"north" if flip.z => Some("south"),
+        b"south" if flip.z => Some("north"),
+        _ => None,
+    }
 }
 
 /// Returns the transformed "facing" block state string. Flips first, rotates second.
 #[must_use]
 pub fn transform_facing(facing: &str, rotation: Rotation, flip: BVec3) -> String {
-    rotate_facing(&flip_facing(facing, flip), rotation)
+    transformed_facing(facing, rotation, flip)
+        .unwrap_or(facing)
+        .to_owned()
+}
+
+/// [`transform_facing`] without allocating: `None` means `facing` is returned unchanged.
+pub(crate) fn transformed_facing(
+    facing: &str,
+    rotation: Rotation,
+    flip: BVec3,
+) -> Option<&'static str> {
+    let flipped = flipped_facing(facing, flip);
+    rotated_facing(flipped.unwrap_or(facing), rotation).or(flipped)
 }
 
 /// Returns the inverted "facing" block state string.
@@ -258,19 +282,46 @@ pub fn transform_rotation(
     rotation: Rotation,
     flip: BVec3,
 ) -> Result<String, InvalidRotationStateError> {
-    rotate_rotation(&flip_rotation(block_state_rotation, flip)?, rotation)
+    transformed_rotation(block_state_rotation, rotation, flip).map(str::to_owned)
+}
+
+/// [`transform_rotation`] without the intermediate strings: [`flip_rotation`]'s text is parsed
+/// back to the same integer, and [`rotate_rotation`] always returns one of [`ROTATION_VALUES`].
+pub(crate) fn transformed_rotation(
+    block_state_rotation: &str,
+    rotation: Rotation,
+    flip: BVec3,
+) -> Result<&'static str, InvalidRotationStateError> {
+    let mut value = parse_rotation_state(block_state_rotation)?;
+    if flip.x {
+        value = 16_i64.saturating_sub(value.rem_euclid(16)).rem_euclid(16);
+    }
+    if flip.z {
+        value = 8_i64.saturating_sub(value.rem_euclid(16)).rem_euclid(16);
+    }
+    let shift = i64::from(rotation.quarter_turns()).saturating_mul(4);
+    let rotated = value.rem_euclid(16).saturating_add(shift).rem_euclid(16);
+    Ok(usize::try_from(rotated)
+        .ok()
+        .and_then(|index| ROTATION_VALUES.get(index))
+        .copied()
+        .unwrap_or_default())
 }
 
 /// Returns the inverted "half" block state string. Only `"bottom"`/`"top"` are inverted (doors
 /// use `"lower"`/`"upper"`, which are left unchanged).
 #[must_use]
 pub fn invert_half(half: &str) -> String {
-    match half {
-        "bottom" => "top",
-        "top" => "bottom",
-        other => other,
+    inverted_half(half).unwrap_or(half).to_owned()
+}
+
+/// [`invert_half`] without allocating: `None` means `half` is returned unchanged.
+const fn inverted_half(half: &str) -> Option<&'static str> {
+    match half.as_bytes() {
+        b"bottom" => Some("top"),
+        b"top" => Some("bottom"),
+        _ => None,
     }
-    .to_owned()
 }
 
 /// Returns the flipped "half" block state string.
@@ -287,4 +338,9 @@ pub fn flip_half(half: &str, flip: BVec3) -> String {
 #[must_use]
 pub fn transform_half(half: &str, flip: BVec3) -> String {
     flip_half(half, flip)
+}
+
+/// [`transform_half`] without allocating: `None` means `half` is returned unchanged.
+pub(crate) const fn transformed_half(half: &str, flip: BVec3) -> Option<&'static str> {
+    if flip.y { inverted_half(half) } else { None }
 }

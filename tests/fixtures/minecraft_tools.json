@@ -1,0 +1,671 @@
+{
+ "cases": {
+  "bookData": [
+   {
+    "args": {
+     "text": ""
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "Hello"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"Hello\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "Hello world"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"Hello world\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "Line one\nLine two\n\nLine four"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"Line one\\\\nLine two\\\\n\\\\nLine four\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "Page one\fPage two\f\fPage four"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"Page one\\\\n\"}','{\"text\": \"Page two\\\\n\"}','{\"text\": \"\\\\n\"}','{\"text\": \"Page four\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "\\cCentered title\nnormal text"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"      Centered titl      \\\\nnormal text\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "\\rRight aligned\nnormal"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"             Right aligne\\\\nnormal\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "\\c\n\\r"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"                            \\\\n                            \\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "\\\\sRaw page text   kept   as is\fnext page"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"Raw page text   kept   as is\"}','{\"text\": \"next page\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"xxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\"}','{\"text\": \"xxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxxxxxx\\\\nxxxxxxxxxxxxxxx\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"WWWWWWWWWWWWWWWWWWW\\\\nWWWWWWWWWWWWWWWWWWW\\\\nWW iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii\\\\niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii\\\\niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii\\\\niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "supercalifragilisticexpialidocious supercalifragilisticexpialidocious supercalifragilisticexpialidocious supercalifragilisticexpialidocious supercalifragilisticexpialidocious supercalifragilisticexpialidocious supercalifragilisticexpialidocious supercalifragilisticexpialidocious supercalifragilisticexpialidocious supercalifragilisticexpialidocious "
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"supercalifragilisticexp\\\\nialidocious supercalifr\\\\nagilisticexpialidocious s\\\\nupercalifragilisticexpi\\\\nalidocious supercalifr\\\\nagilisticexpialidocious s\\\\nupercalifragilisticexpi\\\\nalidocious supercalifr\\\\nagilisticexpialidocious s\\\\nupercalifragilisticexpi\\\\na\"}','{\"text\": \"lidocious supercalifra\\\\ngilisticexpialidocious su\\\\npercalifragilisticexpiali\\\\ndocious supercalifragi\\\\nlisticexpialidocious\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short short "
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"short short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short \"}','{\"text\": \"short short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short \"}','{\"text\": \"short short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short short \\\\nshort short \"}','{\"text\": \"short short short \\\\nshort short short\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nafter many newlines"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\"}','{\"text\": \"\\\\n\\\\n\\\\n\\\\n\\\\nafter many newlines\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "   leading and   multiple   spaces   "
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"leading and multiple \\\\nspaces\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "tabs\tand\u000bother\rwhitespace"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"tabs and other \\\\nwhitespace\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8 "
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \"}','{\"text\": \"\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8 \\\\n\\\\u65e5\\\\u672c\\\\u8a9e\\\\u306e\\\\u30c6\\\\u30ad\\\\u30b9\\\\u30c8\"}','{\"text\": \"\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "emoji \ud83d\ude00 and \u007f del"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"emoji \\\\ud83d\\\\ude00 and \\\\u007f del\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word \"}','{\"text\": \"word word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word word word \\\\nword word\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "\u00a7lbold\u00a7r iiiii forest \u00bd\n\u65e5\u672c \u65e5\u672c Minecraft castle tower bridge fox mmmm\ntower WWWWW supercalifragilisticexpialidocious I WWWWW \u00bd over \u65e5\u672c tower \u65e5\u672c over iiiii na\u00efve \u00bd caf\u00e9 \u00a7lbold\u00a7r river gate over fox lazy quick \u00a7cred\u00a7r gate mountain \u00a7cred\u00a7r gate WWWWW \u00a7cred\u00a7r the iiiii \u00bd bridge a back\\slash quick\ncastle\nna\u00efve "
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"\\\\u00a7lbold\\\\u00a7r iiiii forest \\\\u00bd\\\\n\\\\u65e5\\\\u672c \\\\u65e5\\\\u672c Minecraft \\\\ncastle tower bridge fox\\\\nmmmm\\\\ntower WWWWW supercalif\\\\nragilisticexpialidocious \\\\nI WWWWW \\\\u00bd over \\\\u65e5\\\\u672c \\\\ntower \\\\u65e5\\\\u672c over iiiii \\\\nna\\\\u00efve \\\\u00bd caf\\\\u00e9 \\\\n\\\\u00a7lbold\\\\u00a7r river gate \\\\nover fox lazy quick \\\\n\\\\u00a7cred\\\\u00a7r gate \\\\nmountain \"}','{\"text\": \"\\\\u00a7cred\\\\u00a7r gate WWWWW \\\\n\\\\u00a7cred\\\\u00a7r the iiiii \\\\u00bd \\\\nbridge a back\\\\\\\\slash \\\\nquick\\\\ncastle\\\\nna\\\\u00efve\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "bridge village gate quick forest WWWWW castle Minecraft jumps lllll quick castle wall tower back\\slash caf\u00e9 \u65e5\u672c dog mountain fox iiiii \u00a7cred\u00a7r mountain quick \u00bd\nna\u00efve tower village \u00a7cred\u00a7r bridge WWWWW a river gate I\fcastle over Minecraft jumps Minecraft river the \u00bd\nsupercalifragilisticexpialidocious back\\slash mountain caf\u00e9 na\u00efve brown na\u00efve mountain \u00a7cred\u00a7r \"quoted\"\nforest dog caf\u00e9\nthe forest caf\u00e9 ill \u00bd Minecraft over forest I quick jumps iiiii forest Minecraft tower dog it's the over \u65e5\u672c lazy back\\slash\nbridge na\u00efve forest jumps back\\slash river wall WWWWW mmmm mountain caf\u00e9 castle ill bridge caf\u00e9 dog the \u00a7cred\u00a7r quick mmmm mountain \u00a7cred\u00a7r na\u00efve dog Minecraft \u65e5\u672c ill \u00a7cred\u00a7r a over tower \u00bd \"quoted\" mountain fox lazy lllll bridge caf\u00e9 \u00a7lbold\u00a7r lazy mountain\nback\\slash \u00a7lbold\u00a7r forest I it's wall caf\u00e9 lazy fox the brown gate bridge \u00a7cred\u00a7r jumps brown \u00a7lbold\u00a7r it's \"quoted\" \u65e5\u672c \u00a7lbold\u00a7r\flazy WWWWW forest dog\ncastle \u00a7lbold\u00a7r quick \u00a7lbold\u00a7r gate na\u00efve \u65e5\u672c fox jumps \u00bd brown \u00a7lbold\u00a7r\fsupercalifragilisticexpialidocious quick back\\slash forest tower mmmm supercalifragilisticexpialidocious na\u00efve \"quoted\" the lazy\nbrown mountain bridge na\u00efve lazy iiiii the wall a mmmm it's bridge a lazy village tower a village fox Minecraft \u65e5\u672c dog castle na\u00efve forest I \u00a7cred\u00a7r lllll \u65e5\u672c fox tower \"quoted\"\f"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"bridge village gate \\\\nquick forest WWWWW \\\\ncastle Minecraft jumps \\\\nlllll quick castle wall \\\\ntower back\\\\\\\\slash caf\\\\u00e9\\\\n\\\\u65e5\\\\u672c dog mountain fox iiiii\\\\n\\\\u00a7cred\\\\u00a7r mountain \\\\nquick \\\\u00bd\\\\nna\\\\u00efve tower village \\\\n\\\\u00a7cred\\\\u00a7r bridge \\\\nWWWWW a river gate I\\\\n\"}','{\"text\": \"castle over Minecraft \\\\njumps Minecraft river \\\\nthe \\\\u00bd\\\\nsupercalifragilisticexp\\\\nialidocious back\\\\\\\\slash \\\\nmountain caf\\\\u00e9 na\\\\u00efve \\\\nbrown na\\\\u00efve mountain \\\\n\\\\u00a7cred\\\\u00a7r \\\\\"quoted\\\\\"\\\\nforest dog caf\\\\u00e9\\\\nthe forest caf\\\\u00e9 ill \\\\u00bd \\\\nMinecraft over forest I\\\\nquick jumps iiiii \"}','{\"text\": \"forest Minecraft tower \\\\ndog it\\'s the over \\\\u65e5\\\\u672c \\\\nlazy back\\\\\\\\slash\\\\nbridge na\\\\u00efve forest \\\\njumps back\\\\\\\\slash \\\\nriver wall WWWWW mmmm \\\\nmountain caf\\\\u00e9 castle ill\\\\nbridge caf\\\\u00e9 dog the \\\\n\\\\u00a7cred\\\\u00a7r quick mmmm \\\\nmountain \\\\u00a7cred\\\\u00a7r \\\\nna\\\\u00efve dog Minecraft \\\\n\\\\u65e5\\\\u672c ill \\\\u00a7cred\\\\u00a7r \"}','{\"text\": \"a over tower \\\\u00bd \\\\n\\\\\"quoted\\\\\" mountain fox \\\\nlazy lllll bridge caf\\\\u00e9 \\\\n\\\\u00a7lbold\\\\u00a7r lazy \\\\nmountain\\\\nback\\\\\\\\slash \\\\u00a7lbold\\\\u00a7r \\\\nforest I it\\'s wall caf\\\\u00e9 \\\\nlazy fox the brown gate\\\\nbridge \\\\u00a7cred\\\\u00a7r \\\\njumps brown \\\\u00a7lbold\\\\u00a7r\\\\nit\\'s \\\\\"quoted\\\\\" \\\\u65e5\\\\u672c \\\\n\\\\u00a7lbold\\\\u00a7r\\\\n\"}','{\"text\": \"lazy WWWWW forest dog\\\\ncastle \\\\u00a7lbold\\\\u00a7r quick \\\\n\\\\u00a7lbold\\\\u00a7r gate na\\\\u00efve \\\\n\\\\u65e5\\\\u672c fox jumps \\\\u00bd brown\\\\n\\\\u00a7lbold\\\\u00a7r\\\\n\"}','{\"text\": \"supercalifragilisticexp\\\\nialidocious quick \\\\nback\\\\\\\\slash forest \\\\ntower mmmm supercalifr\\\\nagilisticexpialidocious \\\\nna\\\\u00efve \\\\\"quoted\\\\\" the \\\\nlazy\\\\nbrown mountain bridge \\\\nna\\\\u00efve lazy iiiii the wall a\\\\nmmmm it\\'s bridge a lazy \\\\nvillage tower a village \\\\nfox \"}','{\"text\": \"Minecraft \\\\u65e5\\\\u672c dog \\\\ncastle na\\\\u00efve forest I \\\\n\\\\u00a7cred\\\\u00a7r lllll \\\\u65e5\\\\u672c fox \\\\ntower \\\\\"quoted\\\\\"\\\\n\"}','{\"text\": \"\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "text": "mmmm\nfox castle over gate \u00a7lbold\u00a7r lazy brown\nill tower mountain fox ill bridge mmmm a na\u00efve forest na\u00efve \u00a7cred\u00a7r WWWWW forest jumps dog bridge it's\flazy\nthe village\nvillage gate \u00bd\niiiii \u00a7lbold\u00a7r \u00a7cred\u00a7r \u65e5\u672c a ill back\\slash river brown river \u65e5\u672c\n\u65e5\u672c river fox ill back\\slash \"quoted\" ill a river over castle\f\u00bd lllll over mmmm\nbrown \u00a7lbold\u00a7r over fox I jumps bridge dog quick tower supercalifragilisticexpialidocious forest Minecraft tower mmmm a bridge WWWWW a supercalifragilisticexpialidocious lazy na\u00efve\fna\u00efve \"quoted\" it's \u65e5\u672c wall fox \"quoted\" Minecraft\ftower supercalifragilisticexpialidocious \u65e5\u672c river gate \u00a7lbold\u00a7r quick ill \"quoted\" lazy it's tower wall supercalifragilisticexpialidocious river mmmm lllll mmmm\nforest forest river mmmm over mmmm WWWWW \u65e5\u672c fox it's lazy WWWWW village mountain it's dog a village back\\slash\ndog brown jumps mountain ill caf\u00e9 over over na\u00efve supercalifragilisticexpialidocious mmmm lllll\nlazy jumps \u00a7cred\u00a7r \u00bd mountain it's wall mmmm mountain castle\nmountain dog back\\slash \u00a7cred\u00a7r jumps\n\u00a7cred\u00a7r river supercalifragilisticexpialidocious \u65e5\u672c it's jumps dog iiiii\fcastle \u65e5\u672c Minecraft quick castle supercalifragilisticexpialidocious fox river it's\fvillage back\\slash back\\slash bridge lazy WWWWW over back\\slash caf\u00e9 I bridge over village I bridge fox wall caf\u00e9 supercalifragilisticexpialidocious castle \u00bd I wall back\\slash supercalifragilisticexpialidocious quick forest ill the iiiii bridge castle quick lazy dog I jumps caf\u00e9\nlazy gate \"quoted\"\ncastle lllll \u65e5\u672c \u00a7lbold\u00a7r \u00a7lbold\u00a7r Minecraft na\u00efve lazy village \u65e5\u672c \u00bd the ill Minecraft brown wall mmmm iiiii\nriver supercalifragilisticexpialidocious it's mmmm brown \u00bd tower tower dog a I brown\ncastle over \u00a7cred\u00a7r\fwall river village mmmm gate quick gate caf\u00e9 na\u00efve Minecraft ill ill over \"quoted\" wall mmmm dog \u00bd tower bridge it's I wall dog quick WWWWW\n\u00a7cred\u00a7r quick I river \u00bd I caf\u00e9 ill mountain the \u00a7lbold\u00a7r village the \"quoted\" WWWWW \u00a7lbold\u00a7r a tower village \u00bd na\u00efve village dog mountain quick wall lllll supercalifragilisticexpialidocious \u00bd river mmmm it's \u00a7cred\u00a7r quick lllll quick supercalifragilisticexpialidocious\nI village bridge mmmm back\\slash lllll forest caf\u00e9 quick bridge over fox ill forest fox back\\slash\n\u00a7cred\u00a7r \"quoted\" a over iiiii caf\u00e9 the quick caf\u00e9 fox I \u00a7lbold\u00a7r \u65e5\u672c Minecraft na\u00efve river castle river \u00bd back\\slash \u65e5\u672c it's WWWWW iiiii\ntower \u65e5\u672c fox I mmmm caf\u00e9 \u00a7cred\u00a7r \"quoted\" mountain lazy gate forest the ill Minecraft\n\u65e5\u672c iiiii mmmm river brown\nfox mountain Minecraft forest ill iiiii lllll back\\slash brown castle ill village \"quoted\" iiiii river iiiii lllll lllll Minecraft river mountain lllll caf\u00e9 tower dog castle supercalifragilisticexpialidocious \"quoted\" Minecraft ill I a\ftower caf\u00e9 iiiii na\u00efve jumps supercalifragilisticexpialidocious\fmmmm\na a the tower bridge mmmm wall\nill lazy back\\slash forest dog mmmm jumps \u00a7lbold\u00a7r lllll back\\slash a Minecraft the a\nmmmm fox \u00bd forest tower \u00a7lbold\u00a7r a \u00bd it's back\\slash village it's a the na\u00efve supercalifragilisticexpialidocious \u65e5\u672c quick mountain \"quoted\" \"quoted\" WWWWW I \"quoted\" bridge lazy quick forest river Minecraft gate it's \u00a7lbold\u00a7r mmmm dog mountain na\u00efve bridge mountain I \u00a7cred\u00a7r jumps na\u00efve castle the river na\u00efve I \"quoted\" tower bridge I\nover gate the Minecraft I village fox iiiii \u00a7lbold\u00a7r\n\"quoted\" ill the ill lazy \u00bd brown jumps fox I fox dog caf\u00e9 the\n\u00a7cred\u00a7r village\niiiii \u65e5\u672c the na\u00efve river castle wall supercalifragilisticexpialidocious lazy caf\u00e9\ngate \u00a7cred\u00a7r fox back\\slash quick tower quick village \u00bd caf\u00e9 I wall over fox \u00a7lbold\u00a7r \u65e5\u672c castle forest gate iiiii\nfox fox \u65e5\u672c lllll quick dog \u00a7lbold\u00a7r iiiii \u65e5\u672c castle\n\u65e5\u672c over \u00a7lbold\u00a7r castle mmmm \u00a7cred\u00a7r tower \u00a7lbold\u00a7r mountain \u65e5\u672c Minecraft the Minecraft\fback\\slash I mountain back\\slash mountain wall tower bridge fox forest \u00a7lbold\u00a7r over the tower \u65e5\u672c bridge jumps over over lazy mountain Minecraft forest tower supercalifragilisticexpialidocious WWWWW quick fox iiiii \u00a7cred\u00a7r na\u00efve tower dog gate \u00a7lbold\u00a7r supercalifragilisticexpialidocious back\\slash \u00a7cred\u00a7r Minecraft quick \u00a7cred\u00a7r over bridge bridge \u00a7lbold\u00a7r village na\u00efve\fquick lazy mmmm river back\\slash castle supercalifragilisticexpialidocious gate na\u00efve fox\nover village village quick I bridge gate river the lllll gate wall\nill dog\nfox na\u00efve forest forest \u00a7cred\u00a7r bridge lazy castle gate caf\u00e9 dog caf\u00e9 village quick ill na\u00efve over \u65e5\u672c iiiii forest \u00a7lbold\u00a7r lllll\na over\nlazy iiiii fox dog over supercalifragilisticexpialidocious over wall forest river castle\nback\\slash iiiii Minecraft \u00a7cred\u00a7r\niiiii mmmm over gate supercalifragilisticexpialidocious \u00a7cred\u00a7r\nit's \u00bd supercalifragilisticexpialidocious lazy ill bridge brown jumps jumps wall fox mmmm brown \u65e5\u672c \u65e5\u672c river mmmm na\u00efve tower na\u00efve the\na lazy Minecraft supercalifragilisticexpialidocious\nvillage ill forest iiiii lllll mmmm \"quoted\" \u00a7cred\u00a7r\nI river over lazy forest\fMinecraft fox castle \u00bd \u00a7cred\u00a7r \u00a7cred\u00a7r forest jumps \u65e5\u672c mountain Minecraft mmmm iiiii \u00a7lbold\u00a7r castle gate I I fox brown ill brown gate Minecraft dog\ncaf\u00e9 ill \u00a7cred\u00a7r \"quoted\" dog ill back\\slash lllll fox a \u00bd na\u00efve \u00a7cred\u00a7r lazy gate supercalifragilisticexpialidocious Minecraft I caf\u00e9\nit's village mountain I village caf\u00e9 fox jumps village lazy fox\niiiii \u00a7cred\u00a7r na\u00efve back\\slash lllll \"quoted\" forest\njumps wall mmmm quick dog quick back\\slash brown forest river over quick \u00a7lbold\u00a7r \u00bd caf\u00e9 quick mountain jumps lazy \"quoted\" \u65e5\u672c jumps \"quoted\" dog\fthe lllll the \"quoted\" \u00bd quick \u00a7lbold\u00a7r wall mountain castle a\n\u00a7cred\u00a7r \u65e5\u672c \u00bd na\u00efve the castle\nlazy it's jumps castle \u00a7lbold\u00a7r Minecraft lllll I a \u00a7cred\u00a7r \u00bd dog WWWWW mountain jumps gate it's fox\na tower forest mountain jumps over \u00a7lbold\u00a7r \u65e5\u672c mmmm \u00a7lbold\u00a7r a river \u65e5\u672c over mountain bridge na\u00efve bridge quick iiiii supercalifragilisticexpialidocious \u00a7cred\u00a7r \"quoted\" caf\u00e9 bridge \"quoted\" forest tower gate\n\u00a7cred\u00a7r the wall\nback\\slash tower\ncastle mountain the iiiii fox jumps river back\\slash wall I caf\u00e9 village \"quoted\" I \u65e5\u672c lazy WWWWW forest quick back\\slash quick ill the na\u00efve ill castle \u00bd wall Minecraft lllll village \u00a7lbold\u00a7r village na\u00efve a the forest tower \u00a7cred\u00a7r it's \"quoted\" supercalifragilisticexpialidocious gate lllll over fox a river Minecraft \u00a7lbold\u00a7r fox Minecraft village river \u00a7lbold\u00a7r \u00a7cred\u00a7r ill lllll lllll back\\slash\n\u00bd brown \"quoted\" bridge iiiii \u00a7cred\u00a7r over tower \u00a7lbold\u00a7r caf\u00e9 castle \u00a7lbold\u00a7r dog\n\u00a7lbold\u00a7r the bridge wall dog I \u00a7cred\u00a7r brown caf\u00e9 forest ill \u65e5\u672c it's castle jumps gate supercalifragilisticexpialidocious river it's dog mmmm village na\u00efve fox \u65e5\u672c Minecraft WWWWW caf\u00e9 it's forest WWWWW river jumps river over lazy \u00bd over \u00a7lbold\u00a7r \"quoted\" dog castle bridge castle river\fWWWWW \u00bd supercalifragilisticexpialidocious wall over \u00a7lbold\u00a7r \u00bd forest back\\slash tower the river lllll caf\u00e9 over fox bridge "
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"mmmm\\\\nfox castle over gate \\\\n\\\\u00a7lbold\\\\u00a7r lazy brown\\\\nill tower mountain fox ill \\\\nbridge mmmm a na\\\\u00efve \\\\nforest na\\\\u00efve \\\\n\\\\u00a7cred\\\\u00a7r WWWWW \\\\nforest jumps dog \\\\nbridge it\\'s\\\\n\"}','{\"text\": \"lazy\\\\nthe village\\\\nvillage gate \\\\u00bd\\\\niiiii \\\\u00a7lbold\\\\u00a7r \\\\u00a7cred\\\\u00a7r\\\\n\\\\u65e5\\\\u672c a ill back\\\\\\\\slash \\\\nriver brown river \\\\u65e5\\\\u672c\\\\n\\\\u65e5\\\\u672c river fox ill \\\\nback\\\\\\\\slash \\\\\"quoted\\\\\" ill \\\\na river over castle\\\\n\"}','{\"text\": \"\\\\u00bd lllll over mmmm\\\\nbrown \\\\u00a7lbold\\\\u00a7r over \\\\nfox I jumps bridge dog \\\\nquick tower supercalif\\\\nragilisticexpialidocious \\\\nforest Minecraft tower \\\\nmmmm a bridge WWWWW a s\\\\nupercalifragilisticexpi\\\\nalidocious lazy na\\\\u00efve\\\\n\"}','{\"text\": \"na\\\\u00efve \\\\\"quoted\\\\\" it\\'s \\\\n\\\\u65e5\\\\u672c wall fox \\\\\"quoted\\\\\" \\\\nMinecraft\\\\n\"}','{\"text\": \"tower supercalifragilis\\\\nticexpialidocious \\\\u65e5\\\\u672c \\\\nriver gate \\\\u00a7lbold\\\\u00a7r \\\\nquick ill \\\\\"quoted\\\\\" lazy \\\\nit\\'s tower wall supercali\\\\nfragilisticexpialidociou\\\\ns river mmmm lllll mmmm\\\\nforest forest river \\\\nmmmm over mmmm WWWWW \\\\n\\\\u65e5\\\\u672c fox it\\'s lazy WWWWW \\\\nvillage \"}','{\"text\": \"mountain it\\'s dog a \\\\nvillage back\\\\\\\\slash\\\\ndog brown jumps \\\\nmountain ill caf\\\\u00e9 over \\\\nover na\\\\u00efve supercalif\\\\nragilisticexpialidocious \\\\nmmmm lllll\\\\nlazy jumps \\\\u00a7cred\\\\u00a7r \\\\n\\\\u00bd mountain it\\'s wall \\\\nmmmm mountain castle\\\\nmountain dog \\\\nback\\\\\\\\slash \\\\u00a7cred\\\\u00a7r \\\\njumps\"}','{\"text\": \"\\\\u00a7cred\\\\u00a7r river super\\\\ncalifragilisticexpialidoc\\\\nious \\\\u65e5\\\\u672c it\\'s jumps dog \\\\niiiii\\\\n\"}','{\"text\": \"castle \\\\u65e5\\\\u672c Minecraft \\\\nquick castle supercalif\\\\nragilisticexpialidocious \\\\nfox river it\\'s\\\\n\"}','{\"text\": \"village back\\\\\\\\slash \\\\nback\\\\\\\\slash bridge lazy\\\\nWWWWW over back\\\\\\\\slash\\\\ncaf\\\\u00e9 I bridge over \\\\nvillage I bridge fox wall \\\\ncaf\\\\u00e9 supercalifragilis\\\\nticexpialidocious castle\\\\n\\\\u00bd I wall back\\\\\\\\slash sup\\\\nercalifragilisticexpialid\\\\nocious quick forest ill \\\\nthe iiiii \"}','{\"text\": \"bridge castle quick lazy\\\\ndog I jumps caf\\\\u00e9\\\\nlazy gate \\\\\"quoted\\\\\"\\\\ncastle lllll \\\\u65e5\\\\u672c \\\\n\\\\u00a7lbold\\\\u00a7r \\\\u00a7lbold\\\\u00a7r \\\\nMinecraft na\\\\u00efve lazy \\\\nvillage \\\\u65e5\\\\u672c \\\\u00bd the ill \\\\nMinecraft brown wall \\\\nmmmm iiiii\\\\nriver supercalifragilis\\\\nticexpialidocious it\\'s \\\\nmmmm brown \\\\u00bd tower \\\\n\"}','{\"text\": \"tower dog a I brown\\\\ncastle over \\\\u00a7cred\\\\u00a7r\\\\n\"}','{\"text\": \"wall river village mmmm \\\\ngate quick gate caf\\\\u00e9 \\\\nna\\\\u00efve Minecraft ill ill \\\\nover \\\\\"quoted\\\\\" wall mmmm\\\\ndog \\\\u00bd tower bridge it\\'s \\\\nI wall dog quick WWWWW\\\\n\\\\u00a7cred\\\\u00a7r quick I river \\\\n\\\\u00bd I caf\\\\u00e9 ill mountain \\\\nthe \\\\u00a7lbold\\\\u00a7r village \\\\nthe \\\\\"quoted\\\\\" WWWWW \\\\n\\\\u00a7lbold\\\\u00a7r a \"}','{\"text\": \"tower village \\\\u00bd na\\\\u00efve \\\\nvillage dog mountain \\\\nquick wall lllll supercali\\\\nfragilisticexpialidociou\\\\ns \\\\u00bd river mmmm it\\'s \\\\n\\\\u00a7cred\\\\u00a7r quick lllll \\\\nquick supercalifragilist\\\\nicexpialidocious\\\\nI village bridge mmmm \\\\nback\\\\\\\\slash lllll forest \\\\ncaf\\\\u00e9 quick \"}','{\"text\": \"bridge over fox ill \\\\nforest fox back\\\\\\\\slash\\\\n\\\\u00a7cred\\\\u00a7r \\\\\"quoted\\\\\" a \\\\nover iiiii caf\\\\u00e9 the quick \\\\ncaf\\\\u00e9 fox I \\\\u00a7lbold\\\\u00a7r \\\\n\\\\u65e5\\\\u672c Minecraft na\\\\u00efve \\\\nriver castle river \\\\u00bd \\\\nback\\\\\\\\slash \\\\u65e5\\\\u672c it\\'s \\\\nWWWWW iiiii\\\\ntower \\\\u65e5\\\\u672c fox I mmmm \\\\ncaf\\\\u00e9 \\\\u00a7cred\\\\u00a7r \\\\n\\\\\"quoted\\\\\" mountain lazy \"}','{\"text\": \"gate forest the ill \\\\nMinecraft\\\\n\\\\u65e5\\\\u672c iiiii mmmm river \\\\nbrown\\\\nfox mountain Minecraft \\\\nforest ill iiiii lllll \\\\nback\\\\\\\\slash brown \\\\ncastle ill village \\\\n\\\\\"quoted\\\\\" iiiii river iiiii lllll \\\\nlllll Minecraft river \\\\nmountain lllll caf\\\\u00e9 \\\\ntower dog castle super\"}','{\"text\": \"califragilisticexpialidoc\\\\nious \\\\\"quoted\\\\\" Minecraft\\\\nill I a\\\\n\"}','{\"text\": \"tower caf\\\\u00e9 iiiii na\\\\u00efve \\\\njumps supercalifragili\\\\nsticexpialidocious\\\\n\"}','{\"text\": \"mmmm\\\\na a the tower bridge \\\\nmmmm wall\\\\nill lazy back\\\\\\\\slash \\\\nforest dog mmmm jumps \\\\n\\\\u00a7lbold\\\\u00a7r lllll \\\\nback\\\\\\\\slash a Minecraft\\\\nthe a\\\\nmmmm fox \\\\u00bd forest \\\\ntower \\\\u00a7lbold\\\\u00a7r a \\\\u00bd \\\\nit\\'s back\\\\\\\\slash village \\\\nit\\'s a the na\\\\u00efve superc\\\\nalifragilisticexpialidoci\\\\no\"}','{\"text\": \"us \\\\u65e5\\\\u672c quick mountain \\\\n\\\\\"quoted\\\\\" \\\\\"quoted\\\\\" \\\\nWWWWW I \\\\\"quoted\\\\\" bridge\\\\nlazy quick forest river \\\\nMinecraft gate it\\'s \\\\n\\\\u00a7lbold\\\\u00a7r mmmm dog \\\\nmountain na\\\\u00efve bridge \\\\nmountain I \\\\u00a7cred\\\\u00a7r \\\\njumps na\\\\u00efve castle \\\\nthe river na\\\\u00efve I \\\\n\\\\\"quoted\\\\\" tower bridge I\\\\nover \"}','{\"text\": \"gate the Minecraft I \\\\nvillage fox iiiii \\\\u00a7lbold\\\\u00a7r\\\\n\\\\\"quoted\\\\\" ill the ill lazy \\\\u00bd\\\\nbrown jumps fox I fox \\\\ndog caf\\\\u00e9 the\\\\n\\\\u00a7cred\\\\u00a7r village\\\\niiiii \\\\u65e5\\\\u672c the na\\\\u00efve river\\\\ncastle wall supercalifr\\\\nagilisticexpialidocious \\\\nlazy caf\\\\u00e9\\\\ngate \\\\u00a7cred\\\\u00a7r fox \\\\nback\\\\\\\\slash \"}','{\"text\": \"quick tower quick \\\\nvillage \\\\u00bd caf\\\\u00e9 I wall \\\\nover fox \\\\u00a7lbold\\\\u00a7r \\\\n\\\\u65e5\\\\u672c castle forest gate \\\\niiiii\\\\nfox fox \\\\u65e5\\\\u672c lllll quick \\\\ndog \\\\u00a7lbold\\\\u00a7r iiiii \\\\u65e5\\\\u672c \\\\ncastle\\\\n\\\\u65e5\\\\u672c over \\\\u00a7lbold\\\\u00a7r \\\\ncastle mmmm \\\\u00a7cred\\\\u00a7r \\\\ntower \\\\u00a7lbold\\\\u00a7r \\\\nmountain \\\\u65e5\\\\u672c Minecraft\\\\nthe Minecraft\\\\n\"}','{\"text\": \"back\\\\\\\\slash I mountain \\\\nback\\\\\\\\slash mountain \\\\nwall tower bridge fox \\\\nforest \\\\u00a7lbold\\\\u00a7r over \\\\nthe tower \\\\u65e5\\\\u672c bridge \\\\njumps over over lazy \\\\nmountain Minecraft \\\\nforest tower supercali\\\\nfragilisticexpialidociou\\\\ns WWWWW quick fox iiiii \\\\n\\\\u00a7cred\\\\u00a7r na\\\\u00efve \\\\n\"}','{\"text\": \"tower dog gate \\\\n\\\\u00a7lbold\\\\u00a7r supercalifr\\\\nagilisticexpialidocious \\\\nback\\\\\\\\slash \\\\u00a7cred\\\\u00a7r \\\\nMinecraft quick \\\\n\\\\u00a7cred\\\\u00a7r over bridge \\\\nbridge \\\\u00a7lbold\\\\u00a7r \\\\nvillage na\\\\u00efve\\\\n\"}','{\"text\": \"quick lazy mmmm river \\\\nback\\\\\\\\slash castle sup\\\\nercalifragilisticexpialid\\\\nocious gate na\\\\u00efve fox\\\\nover village village \\\\nquick I bridge gate \\\\nriver the lllll gate wall\\\\nill dog\\\\nfox na\\\\u00efve forest \\\\nforest \\\\u00a7cred\\\\u00a7r \\\\nbridge lazy castle gate \\\\ncaf\\\\u00e9 dog caf\\\\u00e9 \"}','{\"text\": \"village quick ill na\\\\u00efve \\\\nover \\\\u65e5\\\\u672c iiiii forest \\\\n\\\\u00a7lbold\\\\u00a7r lllll\\\\na over\\\\nlazy iiiii fox dog over su\\\\npercalifragilisticexpiali\\\\ndocious over wall \\\\nforest river castle\\\\nback\\\\\\\\slash iiiii \\\\nMinecraft \\\\u00a7cred\\\\u00a7r\\\\niiiii mmmm over gate supe\\\\nrcalifragilisticexpialido\"}','{\"text\": \"cious \\\\u00a7cred\\\\u00a7r\\\\nit\\'s \\\\u00bd supercalifragilis\\\\nticexpialidocious lazy ill\\\\nbridge brown jumps \\\\njumps wall fox mmmm \\\\nbrown \\\\u65e5\\\\u672c \\\\u65e5\\\\u672c river \\\\nmmmm na\\\\u00efve tower \\\\nna\\\\u00efve the\\\\na lazy Minecraft super\\\\ncalifragilisticexpialidoc\\\\nious\\\\nvillage ill forest iiiii lllll \\\\n\"}','{\"text\": \"mmmm \\\\\"quoted\\\\\" \\\\n\\\\u00a7cred\\\\u00a7r\\\\nI river over lazy \\\\nforest\\\\n\"}','{\"text\": \"Minecraft fox castle \\\\u00bd \\\\n\\\\u00a7cred\\\\u00a7r \\\\u00a7cred\\\\u00a7r \\\\nforest jumps \\\\u65e5\\\\u672c \\\\nmountain Minecraft \\\\nmmmm iiiii \\\\u00a7lbold\\\\u00a7r \\\\ncastle gate I I fox \\\\nbrown ill brown gate \\\\nMinecraft dog\\\\ncaf\\\\u00e9 ill \\\\u00a7cred\\\\u00a7r \\\\n\\\\\"quoted\\\\\" dog ill \\\\nback\\\\\\\\slash lllll fox a \\\\u00bd \\\\nna\\\\u00efve \\\\u00a7cred\\\\u00a7r lazy \\\\ngate supercalifragilisti\"}','{\"text\": \"cexpialidocious \\\\nMinecraft I caf\\\\u00e9\\\\nit\\'s village mountain I \\\\nvillage caf\\\\u00e9 fox jumps \\\\nvillage lazy fox\\\\niiiii \\\\u00a7cred\\\\u00a7r na\\\\u00efve \\\\nback\\\\\\\\slash lllll \\\\n\\\\\"quoted\\\\\" forest\\\\njumps wall mmmm quick \\\\ndog quick back\\\\\\\\slash \\\\nbrown forest river \\\\nover quick \\\\u00a7lbold\\\\u00a7r \\\\u00bd\\\\n\"}','{\"text\": \"caf\\\\u00e9 quick mountain \\\\njumps lazy \\\\\"quoted\\\\\" \\\\n\\\\u65e5\\\\u672c jumps \\\\\"quoted\\\\\" \\\\ndog\\\\n\"}','{\"text\": \"the lllll the \\\\\"quoted\\\\\" \\\\u00bd \\\\nquick \\\\u00a7lbold\\\\u00a7r wall \\\\nmountain castle a\\\\n\\\\u00a7cred\\\\u00a7r \\\\u65e5\\\\u672c \\\\u00bd \\\\nna\\\\u00efve the castle\\\\nlazy it\\'s jumps castle \\\\n\\\\u00a7lbold\\\\u00a7r Minecraft \\\\nlllll I a \\\\u00a7cred\\\\u00a7r \\\\u00bd dog\\\\nWWWWW mountain jumps \\\\ngate it\\'s fox\\\\na tower forest mountain\\\\njumps over \\\\u00a7lbold\\\\u00a7r \"}','{\"text\": \"\\\\u65e5\\\\u672c mmmm \\\\u00a7lbold\\\\u00a7r a \\\\nriver \\\\u65e5\\\\u672c over \\\\nmountain bridge na\\\\u00efve \\\\nbridge quick iiiii superc\\\\nalifragilisticexpialidoci\\\\nous \\\\u00a7cred\\\\u00a7r \\\\\"quoted\\\\\"\\\\ncaf\\\\u00e9 bridge \\\\\"quoted\\\\\" \\\\nforest tower gate\\\\n\\\\u00a7cred\\\\u00a7r the wall\\\\nback\\\\\\\\slash tower\\\\ncastle mountain the iiiii \\\\nfox jumps \"}','{\"text\": \"river back\\\\\\\\slash wall I \\\\ncaf\\\\u00e9 village \\\\\"quoted\\\\\" I \\\\n\\\\u65e5\\\\u672c lazy WWWWW forest \\\\nquick back\\\\\\\\slash quick \\\\nill the na\\\\u00efve ill castle \\\\n\\\\u00bd wall Minecraft lllll \\\\nvillage \\\\u00a7lbold\\\\u00a7r \\\\nvillage na\\\\u00efve a the \\\\nforest tower \\\\u00a7cred\\\\u00a7r\\\\nit\\'s \\\\\"quoted\\\\\" supercalif\\\\nr\"}','{\"text\": \"agilisticexpialidocious \\\\ngate lllll over fox a \\\\nriver Minecraft \\\\n\\\\u00a7lbold\\\\u00a7r fox \\\\nMinecraft village river \\\\n\\\\u00a7lbold\\\\u00a7r \\\\u00a7cred\\\\u00a7r ill \\\\nlllll lllll back\\\\\\\\slash\\\\n\\\\u00bd brown \\\\\"quoted\\\\\" \\\\nbridge iiiii \\\\u00a7cred\\\\u00a7r \\\\nover tower \\\\u00a7lbold\\\\u00a7r \\\\ncaf\\\\u00e9 castle \\\\u00a7lbold\\\\u00a7r \\\\ndog\\\\n\"}','{\"text\": \"\\\\u00a7lbold\\\\u00a7r the bridge \\\\nwall dog I \\\\u00a7cred\\\\u00a7r \\\\nbrown caf\\\\u00e9 forest ill \\\\n\\\\u65e5\\\\u672c it\\'s castle jumps \\\\ngate supercalifragilisti\\\\ncexpialidocious river \\\\nit\\'s dog mmmm village \\\\nna\\\\u00efve fox \\\\u65e5\\\\u672c \\\\nMinecraft WWWWW caf\\\\u00e9 \\\\nit\\'s forest WWWWW river \\\\njumps river over lazy \\\\n\\\\u00bd \"}','{\"text\": \"over \\\\u00a7lbold\\\\u00a7r \\\\n\\\\\"quoted\\\\\" dog castle \\\\nbridge castle river\\\\n\"}','{\"text\": \"WWWWW \\\\u00bd supercalifrag\\\\nilisticexpialidocious wall\\\\nover \\\\u00a7lbold\\\\u00a7r \\\\u00bd \\\\nforest back\\\\\\\\slash \\\\ntower the river lllll \\\\ncaf\\\\u00e9 over fox bridge\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}"
+   },
+   {
+    "args": {
+     "author": "\"Me\"",
+     "descIsItalic": false,
+     "desccolor": "red",
+     "description": "d\u00e9",
+     "text": "Hi",
+     "title": "it's"
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: \"it's\", author: '\"Me\"', pages: ['{\"text\": \"Hi\\\\n\"}']},\"lore\": ['{\"text\": \"d\\\\u00e9\", \"color\": \"red\", \"italic\": false}']}"
+   },
+   {
+    "args": {
+     "author": "",
+     "descIsItalic": true,
+     "desccolor": "",
+     "description": "",
+     "text": "Hi",
+     "title": ""
+    },
+    "order": "ordered",
+    "result": "{\"minecraft:written_book_content\": {title: '', author: '', pages: ['{\"text\": \"Hi\\\\n\"}']},\"lore\": ['{\"text\": \"\", \"color\": \"\", \"italic\": true}']}"
+   }
+  ],
+  "getObtrusiveness": [
+   {
+    "args": {
+     "id": null
+    },
+    "order": "ordered",
+    "result": 0
+   },
+   {
+    "args": {
+     "id": ""
+    },
+    "order": "ordered",
+    "result": 0
+   },
+   {
+    "args": {
+     "id": "minecraft:air"
+    },
+    "order": "ordered",
+    "result": 0
+   },
+   {
+    "args": {
+     "id": "minecraft:glass"
+    },
+    "order": "ordered",
+    "result": 2
+   },
+   {
+    "args": {
+     "id": "minecraft:water"
+    },
+    "order": "ordered",
+    "result": 1
+   },
+   {
+    "args": {
+     "id": "minecraft:oak_leaves"
+    },
+    "order": "ordered",
+    "result": 1
+   },
+   {
+    "args": {
+     "id": "minecraft:torch"
+    },
+    "order": "ordered",
+    "result": 2
+   },
+   {
+    "args": {
+     "id": "minecraft:grass"
+    },
+    "order": "ordered",
+    "result": 3
+   },
+   {
+    "args": {
+     "id": "minecraft:oak_fence"
+    },
+    "order": "ordered",
+    "result": 3
+   },
+   {
+    "args": {
+     "id": "minecraft:stone"
+    },
+    "order": "ordered",
+    "result": 4
+   },
+   {
+    "args": {
+     "id": "minecraft:dirt"
+    },
+    "order": "ordered",
+    "result": 4
+   },
+   {
+    "args": {
+     "id": "minecraft:not_a_block"
+    },
+    "order": "ordered",
+    "result": 4
+   },
+   {
+    "args": {
+     "id": "stone"
+    },
+    "order": "ordered",
+    "result": 4
+   },
+   {
+    "args": {
+     "id": "minecraft:red_carpet"
+    },
+    "order": "ordered",
+    "result": 4
+   },
+   {
+    "args": {
+     "id": "minecraft:light"
+    },
+    "order": "ordered",
+    "result": 4
+   }
+  ],
+  "lecternBlock": [
+   {
+    "args": {},
+    "order": "ordered",
+    "result": {
+     "data": "",
+     "id": "minecraft:lectern",
+     "states": [
+      [
+       "facing",
+       "north"
+      ],
+      [
+       "has_book",
+       "false"
+      ]
+     ]
+    }
+   },
+   {
+    "args": {
+     "bookData": "{\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"Story time\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}",
+     "facing": "west",
+     "page": 2
+    },
+    "order": "ordered",
+    "result": {
+     "data": "{Book: {id: \"minecraft:written_book\", Count: 1b, components: {\"minecraft:written_book_content\": {title: 'Chronicle', author: 'Anonymous', pages: ['{\"text\": \"Story time\\\\n\"}']},\"lore\": ['{\"text\": \"I wonder what\\'s inside?\", \"color\": \"gold\", \"italic\": true}']}, Page: 2}}",
+     "id": "minecraft:lectern",
+     "states": [
+      [
+       "facing",
+       "west"
+      ],
+      [
+       "has_book",
+       "true"
+      ]
+     ]
+    }
+   },
+   {
+    "args": {
+     "bookData": "",
+     "facing": "south"
+    },
+    "order": "ordered",
+    "result": {
+     "data": "{Book: {id: \"minecraft:written_book\", Count: 1b, components: , Page: 0}}",
+     "id": "minecraft:lectern",
+     "states": [
+      [
+       "facing",
+       "south"
+      ],
+      [
+       "has_book",
+       "true"
+      ]
+     ]
+    }
+   }
+  ],
+  "lecternData": [
+   {
+    "args": {
+     "bookData": null,
+     "page": 0
+    },
+    "order": "ordered",
+    "result": ""
+   },
+   {
+    "args": {
+     "bookData": null,
+     "page": 3
+    },
+    "order": "ordered",
+    "result": ""
+   },
+   {
+    "args": {
+     "bookData": "",
+     "page": 0
+    },
+    "order": "ordered",
+    "result": "{Book: {id: \"minecraft:written_book\", Count: 1b, components: , Page: 0}}"
+   },
+   {
+    "args": {
+     "bookData": "",
+     "page": 3
+    },
+    "order": "ordered",
+    "result": "{Book: {id: \"minecraft:written_book\", Count: 1b, components: , Page: 3}}"
+   },
+   {
+    "args": {
+     "bookData": "{x: 1}",
+     "page": 0
+    },
+    "order": "ordered",
+    "result": "{Book: {id: \"minecraft:written_book\", Count: 1b, components: {x: 1}, Page: 0}}"
+   },
+   {
+    "args": {
+     "bookData": "{x: 1}",
+     "page": 3
+    },
+    "order": "ordered",
+    "result": "{Book: {id: \"minecraft:written_book\", Count: 1b, components: {x: 1}, Page: 3}}"
+   }
+  ],
+  "positionToInventoryIndex": [
+   {
+    "args": {
+     "inventorySize": [
+      9,
+      3
+     ],
+     "position": [
+      0,
+      0
+     ]
+    },
+    "order": "ordered",
+    "result": 0
+   },
+   {
+    "args": {
+     "inventorySize": [
+      9,
+      3
+     ],
+     "position": [
+      8,
+      2
+     ]
+    },
+    "order": "ordered",
+    "result": 26
+   },
+   {
+    "args": {
+     "inventorySize": [
+      9,
+      3
+     ],
+     "position": [
+      4,
+      1
+     ]
+    },
+    "order": "ordered",
+    "result": 13
+   },
+   {
+    "args": {
+     "inventorySize": [
+      1,
+      1
+     ],
+     "position": [
+      0,
+      0
+     ]
+    },
+    "order": "ordered",
+    "result": 0
+   },
+   {
+    "args": {
+     "inventorySize": [
+      9,
+      3
+     ],
+     "position": [
+      9,
+      0
+     ]
+    },
+    "error": "ValueError"
+   },
+   {
+    "args": {
+     "inventorySize": [
+      9,
+      3
+     ],
+     "position": [
+      0,
+      3
+     ]
+    },
+    "error": "ValueError"
+   },
+   {
+    "args": {
+     "inventorySize": [
+      9,
+      3
+     ],
+     "position": [
+      -1,
+      0
+     ]
+    },
+    "error": "ValueError"
+   },
+   {
+    "args": {
+     "inventorySize": [
+      0,
+      3
+     ],
+     "position": [
+      0,
+      0
+     ]
+    },
+    "error": "ValueError"
+   },
+   {
+    "args": {
+     "inventorySize": [
+      5,
+      1
+     ],
+     "position": [
+      2,
+      1
+     ]
+    },
+    "error": "ValueError"
+   }
+  ],
+  "signBlock": [
+   {
+    "args": {},
+    "order": "ordered",
+    "result": {
+     "data": "{front_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']},back_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']}}",
+     "id": "minecraft:oak_sign",
+     "states": [
+      [
+       "rotation",
+       "0"
+      ]
+     ]
+    }
+   },
+   {
+    "args": {
+     "facing": "east",
+     "frontLine1": "Shop",
+     "wall": true,
+     "wood": "spruce"
+    },
+    "order": "ordered",
+    "result": {
+     "data": "{front_text: {messages: ['{\"text\": \"Shop\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']},back_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']}}",
+     "id": "minecraft:spruce_wall_sign",
+     "states": [
+      [
+       "facing",
+       "east"
+      ]
+     ]
+    }
+   },
+   {
+    "args": {
+     "backLine2": "x",
+     "isWaxed": true,
+     "rotation": "7",
+     "wall": false,
+     "wood": "dark_oak"
+    },
+    "order": "ordered",
+    "result": {
+     "data": "{front_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']},back_text: {messages: ['{\"text\": \"\"}','{\"text\": \"x\"}','{\"text\": \"\"}','{\"text\": \"\"}']},is_waxed: 1b}",
+     "id": "minecraft:dark_oak_sign",
+     "states": [
+      [
+       "rotation",
+       "7"
+      ]
+     ]
+    }
+   },
+   {
+    "args": {
+     "frontColor": "red",
+     "rotation": 12,
+     "wall": false,
+     "wood": "birch"
+    },
+    "order": "ordered",
+    "result": {
+     "data": "{front_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}'],Color: 'red'},back_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']}}",
+     "id": "minecraft:birch_sign",
+     "states": [
+      [
+       "rotation",
+       "12"
+      ]
+     ]
+    }
+   }
+  ],
+  "signData": [
+   {
+    "args": {},
+    "order": "ordered",
+    "result": "{front_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']},back_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']}}"
+   },
+   {
+    "args": {
+     "frontLine1": "Hello",
+     "frontLine2": "World"
+    },
+    "order": "ordered",
+    "result": "{front_text: {messages: ['{\"text\": \"Hello\"}','{\"text\": \"World\"}','{\"text\": \"\"}','{\"text\": \"\"}']},back_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']}}"
+   },
+   {
+    "args": {
+     "frontLine1": "it's",
+     "frontLine2": "say \"hi\"",
+     "frontLine3": "both ' \"",
+     "frontLine4": "back\\slash"
+    },
+    "order": "ordered",
+    "result": "{front_text: {messages: ['{\"text\": \"it\\'s\"}','{\"text\": \"say \\\\\"hi\\\\\"\"}','{\"text\": \"both \\' \\\\\"\"}','{\"text\": \"back\\\\\\\\slash\"}']},back_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']}}"
+   },
+   {
+    "args": {
+     "backLine4": "\n\t\u0000",
+     "frontLine1": "caf\u00e9 \u65e5\u672c \ud83d\ude00"
+    },
+    "order": "ordered",
+    "result": "{front_text: {messages: ['{\"text\": \"caf\\\\u00e9 \\\\u65e5\\\\u672c \\\\ud83d\\\\ude00\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']},back_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\\\\n\\\\t\\\\u0000\"}']}}"
+   },
+   {
+    "args": {
+     "frontColor": "red",
+     "frontIsGlowing": true
+    },
+    "order": "ordered",
+    "result": "{front_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}'],Color: 'red',GlowingText: 1b},back_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']}}"
+   },
+   {
+    "args": {
+     "backColor": "it's blue",
+     "backIsGlowing": true,
+     "backLine1": "Back",
+     "isWaxed": true
+    },
+    "order": "ordered",
+    "result": "{front_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']},back_text: {messages: ['{\"text\": \"Back\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}'],Color: \"it's blue\",GlowingText: 1b},is_waxed: 1b}"
+   },
+   {
+    "args": {
+     "backColor": "black",
+     "backIsGlowing": false,
+     "backLine1": "e",
+     "backLine2": "f",
+     "backLine3": "g",
+     "backLine4": "h",
+     "frontColor": "green",
+     "frontIsGlowing": true,
+     "frontLine1": "a",
+     "frontLine2": "b",
+     "frontLine3": "c",
+     "frontLine4": "d",
+     "isWaxed": true
+    },
+    "order": "ordered",
+    "result": "{front_text: {messages: ['{\"text\": \"a\"}','{\"text\": \"b\"}','{\"text\": \"c\"}','{\"text\": \"d\"}'],Color: 'green',GlowingText: 1b},back_text: {messages: ['{\"text\": \"e\"}','{\"text\": \"f\"}','{\"text\": \"g\"}','{\"text\": \"h\"}'],Color: 'black'},is_waxed: 1b}"
+   }
+  ]
+ }
+}

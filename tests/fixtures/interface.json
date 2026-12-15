@@ -1,0 +1,1470 @@
+{
+ "cases": {
+  "getBiomes": [
+   {
+    "args": {
+     "position": [
+      3,
+      4,
+      5
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/biomes?x=3&y=4&z=5"
+     }
+    ],
+    "response": {
+     "body": "[{\"x\":3,\"y\":4,\"z\":5,\"id\":\"minecraft:plains\"},{\"x\":3,\"y\":400,\"z\":5,\"id\":\"\"}]",
+     "status": 200
+    },
+    "result": [
+     [
+      [
+       3,
+       4,
+       5
+      ],
+      "minecraft:plains"
+     ],
+     [
+      [
+       3,
+       400,
+       5
+      ],
+      ""
+     ]
+    ]
+   },
+   {
+    "args": {
+     "dimension": "the_end",
+     "position": [
+      3,
+      4,
+      5
+     ],
+     "size": [
+      1,
+      1,
+      1
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/biomes?x=3&y=4&z=5&dx=1&dy=1&dz=1&dimension=the_end"
+     }
+    ],
+    "response": {
+     "body": "[]",
+     "status": 200
+    },
+    "result": []
+   }
+  ],
+  "getBlocks": [
+   {
+    "args": {
+     "position": [
+      1,
+      2,
+      3
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=2&z=3&includeState=True&includeData=True"
+     }
+    ],
+    "response": {
+     "body": "[{\"x\":1,\"y\":2,\"z\":3,\"id\":\"minecraft:stone\"},{\"x\":-4,\"y\":64,\"z\":9,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"north\",\"type\":\"single\",\"waterlogged\":\"false\"},\"data\":\"{Items:[]}\"},{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:oak_sign\",\"state\":{},\"data\":\"{}\"}]",
+     "status": 200
+    },
+    "result": [
+     [
+      [
+       1,
+       2,
+       3
+      ],
+      {
+       "data": null,
+       "id": "minecraft:stone",
+       "states": []
+      }
+     ],
+     [
+      [
+       -4,
+       64,
+       9
+      ],
+      {
+       "data": "{Items:[]}",
+       "id": "minecraft:chest",
+       "states": [
+        [
+         "facing",
+         "north"
+        ],
+        [
+         "type",
+         "single"
+        ],
+        [
+         "waterlogged",
+         "false"
+        ]
+       ]
+      }
+     ],
+     [
+      [
+       0,
+       0,
+       0
+      ],
+      {
+       "data": null,
+       "id": "minecraft:oak_sign",
+       "states": []
+      }
+     ]
+    ]
+   },
+   {
+    "args": {
+     "dimension": "the_nether",
+     "includeData": false,
+     "includeState": false,
+     "position": [
+      -5,
+      0,
+      7
+     ],
+     "size": [
+      2,
+      -3,
+      4
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-5&y=0&z=7&dx=2&dy=-3&dz=4&dimension=the_nether"
+     }
+    ],
+    "response": {
+     "body": "[]",
+     "status": 200
+    },
+    "result": []
+   },
+   {
+    "args": {
+     "position": [
+      0,
+      0,
+      0
+     ]
+    },
+    "error": "InterfaceInternalError",
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     }
+    ],
+    "response": {
+     "body": "Internal error",
+     "status": 500
+    }
+   },
+   {
+    "args": {
+     "position": [
+      0,
+      0,
+      0
+     ]
+    },
+    "error": "JSONDecodeError",
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     }
+    ],
+    "response": {
+     "body": "not json",
+     "status": 200
+    }
+   },
+   {
+    "args": {
+     "position": [
+      0,
+      0,
+      0
+     ]
+    },
+    "error": "TypeError",
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     }
+    ],
+    "response": {
+     "body": "{\"message\": \"Bad request\"}",
+     "status": 400
+    }
+   },
+   {
+    "args": {
+     "position": [
+      0,
+      0,
+      0
+     ]
+    },
+    "error": "KeyError",
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     }
+    ],
+    "response": {
+     "body": "[{\"x\":1,\"y\":2,\"id\":\"minecraft:stone\"}]",
+     "status": 200
+    }
+   },
+   {
+    "args": {
+     "position": [
+      0,
+      0,
+      0
+     ]
+    },
+    "error": "InterfaceConnectionError",
+    "requests": [],
+    "response": null
+   }
+  ],
+  "getBuildArea": [
+   {
+    "args": {},
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     }
+    ],
+    "response": {
+     "body": "{\"xFrom\":-10,\"yFrom\":0,\"zFrom\":5,\"xTo\":20,\"yTo\":255,\"zTo\":-5}",
+     "status": 200
+    },
+    "result": {
+     "offset": [
+      -10,
+      0,
+      -5
+     ],
+     "size": [
+      31,
+      256,
+      11
+     ]
+    }
+   },
+   {
+    "args": {},
+    "error": "BuildAreaNotSetError",
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     }
+    ],
+    "response": {
+     "body": "-1",
+     "status": 200
+    }
+   },
+   {
+    "args": {},
+    "error": "BuildAreaNotSetError",
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     }
+    ],
+    "response": {
+     "body": "{\"message\":\"No build area set\"}",
+     "status": 404
+    }
+   },
+   {
+    "args": {},
+    "error": "KeyError",
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     }
+    ],
+    "response": {
+     "body": "{\"xFrom\":0}",
+     "status": 200
+    }
+   }
+  ],
+  "getChunks": [
+   {
+    "args": {
+     "position": [
+      1,
+      -2
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "text/plain",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/chunks?x=1&z=-2"
+     }
+    ],
+    "response": {
+     "body": "{Chunk data}",
+     "status": 200
+    },
+    "result": "{Chunk data}"
+   },
+   {
+    "args": {
+     "asBytes": true,
+     "dimension": "the_end",
+     "position": [
+      1,
+      -2
+     ],
+     "size": [
+      3,
+      4
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "application/octet-stream",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/chunks?x=1&z=-2&dx=3&dz=4&dimension=the_end"
+     }
+    ],
+    "response": {
+     "bodyHex": "0a0000ff00",
+     "status": 200
+    },
+    "result": {
+     "hex": "0a0000ff00"
+    }
+   },
+   {
+    "args": {
+     "position": [
+      0,
+      0
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "text/plain",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/chunks?x=0&z=0"
+     }
+    ],
+    "response": {
+     "body": "Chunk not found",
+     "status": 404
+    },
+    "result": "Chunk not found"
+   }
+  ],
+  "getEntities": [
+   {
+    "args": {},
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/entities?includeData=True"
+     }
+    ],
+    "response": {
+     "body": "[{\"uuid\":\"475fb218\",\"data\":\"{Health:20f}\"}]",
+     "status": 200
+    },
+    "result": [
+     {
+      "data": "{Health:20f}",
+      "uuid": "475fb218"
+     }
+    ]
+   },
+   {
+    "args": {
+     "dimension": "the_end",
+     "includeData": false,
+     "selector": "@e[type=minecraft:cat,distance=..5]"
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/entities?selector=%40e%5Btype%3Dminecraft%3Acat%2Cdistance%3D..5%5D&dimension=the_end&includeData=False"
+     }
+    ],
+    "response": {
+     "body": "[]",
+     "status": 200
+    },
+    "result": []
+   }
+  ],
+  "getHeightmap": [
+   {
+    "args": {},
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/heightmap?type=WORLD_SURFACE&blocks=&yBounds="
+     }
+    ],
+    "response": {
+     "body": "[[1,2,3],[4,5,6]]",
+     "status": 200
+    },
+    "result": [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6
+     ]
+    ]
+   },
+   {
+    "args": {
+     "dimension": "the_nether",
+     "heightmapType": "OCEAN_FLOOR",
+     "position": [
+      1,
+      2,
+      3
+     ],
+     "size": [
+      2,
+      1,
+      2
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/heightmap?type=OCEAN_FLOOR&dimension=the_nether&blocks=&yBounds=&x=1&y=2&z=3&dx=2&dy=1&dz=2"
+     }
+    ],
+    "response": {
+     "body": "[[64,65],[-3,0]]",
+     "status": 200
+    },
+    "result": [
+     [
+      64,
+      65
+     ],
+     [
+      -3,
+      0
+     ]
+    ]
+   },
+   {
+    "args": {
+     "blocks": [
+      "minecraft:air",
+      "minecraft:oak_leaves"
+     ],
+     "yMax": 100,
+     "yMin": -10
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/heightmap?blocks=minecraft%3Aair%2Cminecraft%3Aoak_leaves&yBounds=-10..100"
+     }
+    ],
+    "response": {
+     "body": "[[7]]",
+     "status": 200
+    },
+    "result": [
+     [
+      7
+     ]
+    ]
+   },
+   {
+    "args": {
+     "blocks": [
+      "#minecraft:logs"
+     ],
+     "heightmapType": "WORLD_SURFACE",
+     "yMax": 100
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/heightmap?type=WORLD_SURFACE&blocks=%23minecraft%3Alogs&yBounds=..100"
+     }
+    ],
+    "response": {
+     "body": "[]",
+     "status": 200
+    },
+    "result": []
+   },
+   {
+    "args": {
+     "blocks": [],
+     "yMin": 5
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/heightmap?blocks=&yBounds=5.."
+     }
+    ],
+    "response": {
+     "body": "[[1],[2]]",
+     "status": 200
+    },
+    "result": [
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ]
+   }
+  ],
+  "getPlayers": [
+   {
+    "args": {},
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/players?includeData=True"
+     }
+    ],
+    "response": {
+     "body": "[{\"name\":\"Steve\",\"uuid\":\"abc\"}]",
+     "status": 200
+    },
+    "result": [
+     {
+      "name": "Steve",
+      "uuid": "abc"
+     }
+    ]
+   },
+   {
+    "args": {
+     "includeData": false,
+     "selector": "@a[name=Alex Smith]"
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/players?selector=%40a%5Bname%3DAlex+Smith%5D&includeData=False"
+     }
+    ],
+    "response": {
+     "body": "[]",
+     "status": 200
+    },
+    "result": []
+   }
+  ],
+  "getStructure": [
+   {
+    "args": {
+     "position": [
+      1,
+      2,
+      3
+     ],
+     "size": [
+      4,
+      5,
+      6
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip"
+      },
+      "method": "GET",
+      "path": "/structure?x=1&y=2&z=3&dx=4&dy=5&dz=6"
+     }
+    ],
+    "response": {
+     "bodyHex": "1f8b0800000000000213e36260606660ac6060606065000096621e940c000000",
+     "status": 200
+    },
+    "result": {
+     "hex": "1f8b0800000000000213e36260606660ac6060606065000096621e940c000000"
+    }
+   },
+   {
+    "args": {
+     "dimension": "the_end",
+     "includeEntities": true,
+     "position": [
+      1,
+      2,
+      3
+     ],
+     "returnCompressed": false,
+     "size": [
+      4,
+      5,
+      6
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/structure?x=1&y=2&z=3&dx=4&dy=5&dz=6&dimension=the_end&entities=True"
+     }
+    ],
+    "response": {
+     "bodyHex": "1f8b0800000000000213e36260606660ac6060606065000096621e940c000000",
+     "headers": {
+      "Content-Encoding": "gzip"
+     },
+     "status": 200
+    },
+    "result": {
+     "hex": "0a0000030001780000000500"
+    }
+   },
+   {
+    "args": {
+     "includeEntities": false,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "returnCompressed": null,
+     "size": [
+      1,
+      1,
+      1
+     ]
+    },
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/structure?x=0&y=0&z=0&dx=1&dy=1&dz=1&entities=False"
+     }
+    ],
+    "response": {
+     "bodyHex": "0a0000",
+     "status": 200
+    },
+    "result": {
+     "hex": "0a0000"
+    }
+   }
+  ],
+  "getVersion": [
+   {
+    "args": {},
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/version"
+     }
+    ],
+    "response": {
+     "body": "1.21.4",
+     "status": 200
+    },
+    "result": "1.21.4"
+   },
+   {
+    "args": {},
+    "error": "InterfaceInternalError",
+    "requests": [
+     {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/version"
+     }
+    ],
+    "response": {
+     "body": "boom",
+     "status": 500
+    }
+   }
+  ],
+  "placeBlocks": [
+   {
+    "args": {
+     "blocks": [
+      [
+       [
+        1,
+        2,
+        3
+       ],
+       {
+        "id": "minecraft:stone"
+       }
+      ],
+      [
+       [
+        4,
+        -5,
+        6
+       ],
+       {
+        "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+        "id": "minecraft:chest",
+        "states": [
+         [
+          "facing",
+          "north"
+         ],
+         [
+          "type",
+          "single"
+         ]
+        ]
+       }
+      ],
+      [
+       [
+        7,
+        8,
+        9
+       ],
+       {
+        "data": "{front_text:{messages:['\"it\\'s\"','\"\"','\"\"','\"\"']}}",
+        "id": "minecraft:oak_sign",
+        "states": [
+         [
+          "rotation",
+          "4"
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    "requests": [
+     {
+      "body": "[{\"x\":1,\"y\":2,\"z\":3,\"id\":\"minecraft:stone\"},{\"x\":4,\"y\":-5,\"z\":6,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"north\",\"type\":\"single\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'},{\"x\":7,\"y\":8,\"z\":9,\"id\":\"minecraft:oak_sign\",\"state\":{\"rotation\":\"4\"},\"data\":'{front_text:{messages:[\\'\"it\\\\\\'s\"\\',\\'\"\"\\',\\'\"\"\\',\\'\"\"\\']}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     }
+    ],
+    "response": {
+     "body": "[{\"status\":1},{\"status\":0},{\"status\":0,\"message\":\"Could not place block\"}]",
+     "status": 200
+    },
+    "result": [
+     [
+      true,
+      1
+     ],
+     [
+      true,
+      0
+     ],
+     [
+      false,
+      "Could not place block"
+     ]
+    ]
+   },
+   {
+    "args": {
+     "blocks": [
+      [
+       [
+        0,
+        0,
+        0
+       ],
+       {
+        "id": "minecraft:player_head",
+        "states": [
+         [
+          "custom",
+          "caf\u00e9 \u2603"
+         ]
+        ]
+       }
+      ]
+     ],
+     "dimension": "overworld",
+     "doBlockUpdates": false,
+     "spawnDrops": true
+    },
+    "requests": [
+     {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:player_head\",\"state\":{\"custom\":\"caf\\u00e9 \\u2603\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?dimension=overworld&doBlockUpdates=False&spawnDrops=True"
+     }
+    ],
+    "response": {
+     "body": "[{\"status\":1}]",
+     "status": 200
+    },
+    "result": [
+     [
+      true,
+      1
+     ]
+    ]
+   },
+   {
+    "args": {
+     "blocks": [
+      [
+       [
+        0,
+        0,
+        0
+       ],
+       {
+        "id": "minecraft:stone"
+       }
+      ]
+     ],
+     "customFlags": "0100011",
+     "doBlockUpdates": false
+    },
+    "requests": [
+     {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:stone\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?customFlags=0100011"
+     }
+    ],
+    "response": {
+     "body": "[{\"status\":1}]",
+     "status": 200
+    },
+    "result": [
+     [
+      true,
+      1
+     ]
+    ]
+   },
+   {
+    "args": {
+     "blocks": []
+    },
+    "requests": [
+     {
+      "body": "[]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     }
+    ],
+    "response": {
+     "body": "[]",
+     "status": 200
+    },
+    "result": []
+   },
+   {
+    "args": {
+     "blocks": [
+      [
+       [
+        0,
+        0,
+        0
+       ],
+       {
+        "id": "minecraft:stone"
+       }
+      ]
+     ]
+    },
+    "error": "InterfaceInternalError",
+    "requests": [
+     {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:stone\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     }
+    ],
+    "response": {
+     "body": "oops",
+     "status": 500
+    }
+   }
+  ],
+  "placeEntities": [
+   {
+    "args": {
+     "entities": [
+      {
+       "data": "{CustomName:'\"Tom\"'}",
+       "id": "minecraft:cat",
+       "x": 1,
+       "y": "~2",
+       "z": -3
+      },
+      {
+       "id": "minecraft:pig",
+       "x": "~",
+       "y": 0,
+       "z": "~ \u00e9"
+      }
+     ],
+     "position": [
+      10,
+      64,
+      -10
+     ]
+    },
+    "requests": [
+     {
+      "body": "[{\"id\": \"minecraft:cat\", \"x\": 1, \"y\": \"~2\", \"z\": -3, \"data\": \"{CustomName:'\\\"Tom\\\"'}\"}, {\"id\": \"minecraft:pig\", \"x\": \"~\", \"y\": 0, \"z\": \"~ \\u00e9\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/entities?x=10&y=64&z=-10"
+     }
+    ],
+    "response": {
+     "body": "[{\"status\":1},{\"status\":0,\"message\":\"Invalid entity\"}]",
+     "status": 200
+    },
+    "result": [
+     {
+      "status": 1
+     },
+     {
+      "message": "Invalid entity",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "args": {
+     "dimension": "the_end",
+     "entities": [],
+     "position": [
+      0,
+      0,
+      0
+     ]
+    },
+    "requests": [
+     {
+      "body": "[]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/entities?x=0&y=0&z=0&dimension=the_end"
+     }
+    ],
+    "response": {
+     "body": "[]",
+     "status": 200
+    },
+    "result": []
+   }
+  ],
+  "placeStructure": [
+   {
+    "args": {
+     "position": [
+      1,
+      2,
+      3
+     ],
+     "structureData": "1f8b0800000000000213e36260606660ac6060606065000096621e940c000000"
+    },
+    "requests": [
+     {
+      "bodyHex": "1f8b0800000000000213e36260606660ac6060606065000096621e940c000000",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/structure?x=1&y=2&z=3&rotate=0&doBlockUpdates=True&spawnDrops=False"
+     }
+    ],
+    "response": {
+     "body": "[{\"status\":1}]",
+     "status": 200
+    },
+    "result": [
+     {
+      "status": 1
+     }
+    ]
+   },
+   {
+    "args": {
+     "dimension": "the_nether",
+     "includeEntities": true,
+     "mirror": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      2,
+      3
+     ],
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotate": 3,
+     "structureData": "00ff"
+    },
+    "requests": [
+     {
+      "bodyHex": "00ff",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/structure?x=0&y=0&z=0&rotate=1&pivotx=1&pivoty=2&pivotz=3&dimension=the_nether&entities=True&doBlockUpdates=True&spawnDrops=False"
+     }
+    ],
+    "response": {
+     "body": "{\"status\":1}",
+     "status": 200
+    },
+    "result": {
+     "status": 1
+    }
+   },
+   {
+    "args": {
+     "customFlags": "0000010",
+     "includeEntities": false,
+     "mirror": [
+      1,
+      0
+     ],
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotate": 5,
+     "structureData": "00"
+    },
+    "requests": [
+     {
+      "body": "\u0000",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/structure?x=0&y=0&z=0&mirror=x&rotate=1&entities=False&customFlags=0000010"
+     }
+    ],
+    "response": {
+     "body": "{}",
+     "status": 200
+    },
+    "result": {}
+   },
+   {
+    "args": {
+     "doBlockUpdates": false,
+     "mirror": [
+      0,
+      1
+     ],
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotate": -1,
+     "spawnDrops": true,
+     "structureData": "00"
+    },
+    "requests": [
+     {
+      "body": "\u0000",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/structure?x=0&y=0&z=0&mirror=z&rotate=3&doBlockUpdates=False&spawnDrops=True"
+     }
+    ],
+    "response": {
+     "body": "{}",
+     "status": 200
+    },
+    "result": {}
+   },
+   {
+    "args": {
+     "mirror": [
+      0,
+      0
+     ],
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotate": 0,
+     "structureData": "00"
+    },
+    "requests": [
+     {
+      "body": "\u0000",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/structure?x=0&y=0&z=0&rotate=0&doBlockUpdates=True&spawnDrops=False"
+     }
+    ],
+    "response": {
+     "body": "{}",
+     "status": 200
+    },
+    "result": {}
+   }
+  ],
+  "removeEntities": [
+   {
+    "args": {
+     "entities": [
+      "475fb218-68f1-4464-8ac5-e559afd8e00d",
+      "e9e95c51-a1f1-4fee-a4a1-a37b4a1c3d8e"
+     ]
+    },
+    "requests": [
+     {
+      "body": "[\"475fb218-68f1-4464-8ac5-e559afd8e00d\", \"e9e95c51-a1f1-4fee-a4a1-a37b4a1c3d8e\"]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "DELETE",
+      "path": "/entities"
+     }
+    ],
+    "response": {
+     "body": "[{\"status\":1},{\"status\":0}]",
+     "status": 200
+    },
+    "result": [
+     {
+      "status": 1
+     },
+     {
+      "status": 0
+     }
+    ]
+   }
+  ],
+  "runCommand": [
+   {
+    "args": {
+     "command": "time set 1000\nsay h\u00e9llo w\u00f6rld\nbogus"
+    },
+    "requests": [
+     {
+      "body": "time set 1000\nsay h\u00e9llo w\u00f6rld\nbogus",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     }
+    ],
+    "response": {
+     "body": "[{\"status\":1,\"message\":\"Set the time to 1000\"},{\"status\":1},{\"status\":0,\"message\":\"Unknown command\"}]",
+     "status": 200
+    },
+    "result": [
+     [
+      true,
+      "Set the time to 1000"
+     ],
+     [
+      true,
+      null
+     ],
+     [
+      false,
+      "Unknown command"
+     ]
+    ]
+   },
+   {
+    "args": {
+     "command": "say hi",
+     "dimension": "the_nether"
+    },
+    "requests": [
+     {
+      "body": "say hi",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command?dimension=the_nether"
+     }
+    ],
+    "response": {
+     "body": "[{\"status\":0}]",
+     "status": 200
+    },
+    "result": [
+     [
+      false,
+      null
+     ]
+    ]
+   }
+  ],
+  "updateEntities": [
+   {
+    "args": {
+     "dimension": "overworld",
+     "entities": [
+      {
+       "data": "{Health:1f}",
+       "uuid": "475fb218-68f1-4464-8ac5-e559afd8e00d"
+      }
+     ]
+    },
+    "requests": [
+     {
+      "body": "[{\"uuid\": \"475fb218-68f1-4464-8ac5-e559afd8e00d\", \"data\": \"{Health:1f}\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PATCH",
+      "path": "/entities?dimension=overworld"
+     }
+    ],
+    "response": {
+     "body": "[{\"status\":1}]",
+     "status": 200
+    },
+    "result": [
+     {
+      "status": 1
+     }
+    ]
+   }
+  ]
+ }
+}

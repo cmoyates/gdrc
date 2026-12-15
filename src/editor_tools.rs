@@ -1,0 +1,305 @@
+//! Port of gdpc `editor_tools`: Minecraft utilities that need an [`Editor`].
+
+use std::collections::HashSet;
+
+use glam::{IVec2, IVec3};
+use thiserror::Error;
+
+use crate::block::Block;
+use crate::editor::Editor;
+use crate::interface::InterfaceError;
+use crate::minecraft_tools::{SignData, lectern_block, position_to_inventory_index, sign_block};
+use crate::vector_tools::{Box, neighbors_3d};
+
+/// An error from an editor tool that inspects the world.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum EditorToolsError {
+    /// A request to the GDMC HTTP interface failed.
+    #[error(transparent)]
+    Interface(#[from] InterfaceError),
+    /// The block at `position` is not a known container block (gdpc: `ValueError`).
+    #[error(
+        "The block at ({}, {}, {}) is \"{block_id}\", which is not a known container block.",
+        position.x,
+        position.y,
+        position.z
+    )]
+    NotAContainer {
+        /// The (local) position.
+        position: IVec3,
+        /// The ID of the block found there.
+        block_id: String,
+    },
+}
+
+/// Container block IDs and their inventory sizes (gdpc: `_CONTAINER_BLOCK_ID_TO_INVENTORY_SIZE`).
+const CONTAINER_INVENTORY_SIZES: [(&str, IVec2); 28] = [
+    ("minecraft:chest", IVec2::new(9, 3)),
+    ("minecraft:ender_chest", IVec2::new(9, 3)),
+    ("minecraft:trapped_chest", IVec2::new(9, 3)),
+    ("minecraft:barrel", IVec2::new(9, 3)),
+    ("minecraft:red_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:magenta_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:light_gray_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:yellow_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:green_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:white_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:light_blue_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:pink_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:black_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:lime_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:purple_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:gray_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:cyan_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:brown_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:blue_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:shulker_box", IVec2::new(9, 3)),
+    ("minecraft:orange_shulker_box", IVec2::new(9, 3)),
+    ("minecraft:dispenser", IVec2::new(3, 3)),
+    ("minecraft:dropper", IVec2::new(3, 3)),
+    ("minecraft:hopper", IVec2::new(5, 1)),
+    ("minecraft:brewing_stand", IVec2::new(5, 1)),
+    ("minecraft:blast_furnace", IVec2::new(3, 1)),
+    ("minecraft:smoker", IVec2::new(3, 1)),
+    ("minecraft:furnace", IVec2::new(3, 1)),
+];
+
+fn inventory_size(block_id: &str) -> Option<IVec2> {
+    CONTAINER_INVENTORY_SIZES
+        .iter()
+        .find(|(id, _)| *id == block_id)
+        .map(|&(_, size)| size)
+}
+
+/// Sets the build area to a box of `size` centered on the nearest player and returns it, in
+/// global coordinates (the transform is ignored). The radius is `(size - 1) / 2`, floored.
+///
+/// # Errors
+///
+/// Returns an error if a request fails.
+pub fn center_build_area_on_player(
+    editor: &mut Editor,
+    size: IVec3,
+) -> Result<Box, InterfaceError> {
+    let radius = (size - 1).div_euclid(IVec3::splat(2));
+    editor.run_command_global(
+        &format!(
+            "execute at @p run setbuildarea ~{} ~{} ~{} ~{} ~{} ~{}",
+            -radius.x, -radius.y, -radius.z, radius.x, radius.y, radius.z
+        ),
+        None,
+        false,
+    )?;
+    editor.get_build_area()
+}
+
+/// Returns the positions connected to `origin` (including it) inside `bounding_box` whose blocks
+/// have one of `search_block_ids`, in local coordinates. Turning on caching is recommended.
+///
+/// `depth` is ignored (gdpc quirk: it is decremented but never checked).
+///
+/// # Errors
+///
+/// Returns an error if a request fails.
+pub fn flood_search_3d(
+    editor: &mut Editor,
+    origin: IVec3,
+    bounding_box: Box,
+    search_block_ids: &[&str],
+    diagonal: bool,
+    _depth: i32,
+) -> Result<HashSet<IVec3>, InterfaceError> {
+    let mut result = HashSet::new();
+    let mut visited = HashSet::new();
+    let mut pending = vec![origin];
+    while let Some(point) = pending.pop() {
+        if !visited.insert(point) {
+            continue;
+        }
+        let block = editor.get_block(point)?;
+        if !block
+            .id
+            .as_deref()
+            .is_some_and(|id| search_block_ids.contains(&id))
+        {
+            continue;
+        }
+        result.insert(point);
+        pending.extend(neighbors_3d(point, bounding_box, diagonal, 1));
+    }
+    Ok(result)
+}
+
+/// Places a sign; see [`sign_block`]. A wall sign uses `facing`, a standing sign `rotation`.
+///
+/// # Errors
+///
+/// Returns an error if a request fails.
+///
+/// # Panics
+///
+/// See [`sign_block`] and [`Editor::place_block`].
+pub fn place_sign(
+    editor: &mut Editor,
+    position: IVec3,
+    wood: &str,
+    wall: bool,
+    facing: &str,
+    rotation: &str,
+    sign: &SignData<'_>,
+) -> Result<(), InterfaceError> {
+    let (facing, rotation) = if wall {
+        (facing, "0")
+    } else {
+        ("north", rotation)
+    };
+    let block = sign_block(wood, wall, facing, rotation, sign);
+    editor.place_block(position, &block, None).map(drop)
+}
+
+/// Places a lectern; see [`lectern_block`].
+///
+/// # Errors
+///
+/// Returns an error if a request fails.
+///
+/// # Panics
+///
+/// See [`Editor::place_block`].
+pub fn place_lectern(
+    editor: &mut Editor,
+    position: IVec3,
+    facing: &str,
+    book_data: Option<&str>,
+    page: i32,
+) -> Result<(), InterfaceError> {
+    editor
+        .place_block(position, &lectern_block(facing, book_data, page), None)
+        .map(drop)
+}
+
+/// The inventory size of container `block`.
+///
+/// # Panics
+///
+/// Panics if `block` has no ID or is not a known container block.
+fn container_inventory_size(block: &Block) -> IVec2 {
+    let id = block.id.as_deref().expect("block.id cannot be None");
+    inventory_size(id).unwrap_or_else(|| {
+        panic!(
+            "\"{id}\" is not a known container block. Make sure you are using its namespaced ID."
+        )
+    })
+}
+
+/// Places container `block` (default: `minecraft:chest`) with `items`, as
+/// `(inventory position, item ID, amount)` (gdpc's default amount is 1).
+///
+/// The items are set with commands that are deferred until the next buffer flush when buffering
+/// is on. If `replace` is false, only places where a block with the same ID already is (gdpc
+/// quirk).
+///
+/// # Errors
+///
+/// Returns an error if a request fails.
+///
+/// # Panics
+///
+/// Panics if `block` has no ID or is not a known container block, or (after placing the block and
+/// the earlier items) if an inventory position is out of range.
+pub fn place_container_block(
+    editor: &mut Editor,
+    position: IVec3,
+    block: Option<&Block>,
+    items: &[(IVec2, &str, i32)],
+    replace: bool,
+) -> Result<(), InterfaceError> {
+    let chest = Block::new("minecraft:chest");
+    let block = block.unwrap_or(&chest);
+    let size = container_inventory_size(block);
+    if !replace && editor.get_block(position)?.id != block.id {
+        return Ok(());
+    }
+    editor.place_block(position, block, None)?;
+    for &(item_position, item, amount) in items {
+        let index = position_to_inventory_index(item_position, size);
+        editor.run_command(
+            &format!("item replace block ~ ~ ~ container.{index} with {item} {amount}"),
+            Some(position),
+            true,
+        )?;
+    }
+    Ok(())
+}
+
+/// Sets the item at `item_position` of the container at `position` (deferred until the next
+/// buffer flush when buffering is on).
+///
+/// # Errors
+///
+/// Returns [`EditorToolsError::NotAContainer`] if the block there is not a known container
+/// block (gdpc: `ValueError`), or an error if a request fails.
+///
+/// # Panics
+///
+/// Panics if `item_position` is out of range for the container.
+pub fn set_container_item(
+    editor: &mut Editor,
+    position: IVec3,
+    item_position: IVec2,
+    item: &str,
+    amount: i32,
+) -> Result<(), EditorToolsError> {
+    let block_id = editor.get_block(position)?.id.unwrap_or_default();
+    let size =
+        inventory_size(&block_id).ok_or(EditorToolsError::NotAContainer { position, block_id })?;
+    let index = position_to_inventory_index(item_position, size);
+    editor.run_command(
+        &format!("item replace block ~ ~ ~ container.{index} with {item} {amount}"),
+        Some(position),
+        true,
+    )?;
+    Ok(())
+}
+
+/// Returns the least obstructed directions for something at `pos` to face (`"facing"` state
+/// values), ranked by the obtrusiveness of the neighbor in that direction, then of the opposite
+/// neighbor.
+///
+/// # Errors
+///
+/// Returns an error if a request fails.
+#[deprecated(note = "Deprecated along with lookup. See the lookup module documentation.")]
+pub fn get_optimal_facing_direction(
+    editor: &mut Editor,
+    pos: IVec3,
+) -> Result<Vec<&'static str>, InterfaceError> {
+    // `block_state_tools::facing_to_vector` of each direction.
+    const DIRECTIONS: [(&str, IVec3); 4] = [
+        ("north", IVec3::NEG_Z),
+        ("east", IVec3::X),
+        ("south", IVec3::Z),
+        ("west", IVec3::NEG_X),
+    ];
+    let mut obtrusiveness = [0_u8; 4];
+    for (value, (_, offset)) in obtrusiveness.iter_mut().zip(DIRECTIONS) {
+        #[expect(deprecated, reason = "deprecated along with get_obtrusiveness")]
+        let block_obtrusiveness =
+            crate::minecraft_tools::get_obtrusiveness(&editor.get_block(pos + offset)?);
+        *value = block_obtrusiveness;
+    }
+    let min = obtrusiveness.iter().copied().min().unwrap_or_default();
+    let candidates: Vec<usize> = (0..4).filter(|&i| obtrusiveness[i] == min).collect();
+    let opposite = |i: usize| obtrusiveness[(i + 2) % 4];
+    let max = candidates
+        .iter()
+        .map(|&i| opposite(i))
+        .max()
+        .unwrap_or_default();
+    Ok(candidates
+        .into_iter()
+        .filter(|&i| opposite(i) == max)
+        .map(|i| DIRECTIONS[i].0)
+        .collect())
+}

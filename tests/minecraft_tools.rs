@@ -1,0 +1,170 @@
+//! Port of gdpc `tests/test_minecraft_tools.py`.
+
+mod common;
+
+use std::sync::LazyLock;
+
+use common::{check_cases, int, iv2, load_fixture};
+use gdrc::block::Block;
+use gdrc::minecraft_tools::{
+    BookOptions, SignData, SignSide, book_data, lectern_block, lectern_data,
+    position_to_inventory_index, sign_block, sign_data,
+};
+use glam::IVec2;
+use serde_json::{Value, json};
+
+static FIXTURE: LazyLock<Value> = LazyLock::new(|| load_fixture("minecraft_tools"));
+
+fn string<'a>(a: &'a Value, key: &str, default: &'a str) -> &'a str {
+    a.get(key).and_then(Value::as_str).unwrap_or(default)
+}
+
+fn boolean(a: &Value, key: &str, default: bool) -> bool {
+    a.get(key).and_then(Value::as_bool).unwrap_or(default)
+}
+
+fn sign_from(a: &Value) -> SignData<'_> {
+    let side = |prefix: &str| SignSide {
+        lines: [1, 2, 3, 4].map(|n| string(a, &format!("{prefix}Line{n}"), "")),
+        color: string(a, &format!("{prefix}Color"), ""),
+        is_glowing: boolean(a, &format!("{prefix}IsGlowing"), false),
+    };
+    SignData {
+        front: side("front"),
+        back: side("back"),
+        is_waxed: boolean(a, "isWaxed", false),
+    }
+}
+
+fn block_json(block: &Block) -> Value {
+    let states: Vec<Value> = block.states.iter().map(|(k, v)| json!([k, v])).collect();
+    json!({"id": block.id, "states": states, "data": block.data})
+}
+
+fn run_case(name: &str, a: &Value) -> Value {
+    match name {
+        "signData" => json!(sign_data(&sign_from(a))),
+        "lecternData" => json!(lectern_data(a["bookData"].as_str(), int(&a["page"]))),
+        "bookData" => {
+            let defaults = BookOptions::default();
+            let options = BookOptions {
+                title: string(a, "title", defaults.title),
+                author: string(a, "author", defaults.author),
+                description: string(a, "description", defaults.description),
+                description_color: string(a, "desccolor", defaults.description_color),
+                description_is_italic: boolean(a, "descIsItalic", true),
+            };
+            json!(book_data(string(a, "text", ""), &options))
+        }
+        "signBlock" => {
+            let rotation = match a.get("rotation") {
+                Some(Value::Number(n)) => n.to_string(),
+                other => other.and_then(Value::as_str).unwrap_or("0").to_owned(),
+            };
+            block_json(&sign_block(
+                string(a, "wood", "oak"),
+                boolean(a, "wall", false),
+                string(a, "facing", "north"),
+                &rotation,
+                &sign_from(a),
+            ))
+        }
+        "lecternBlock" => block_json(&lectern_block(
+            string(a, "facing", "north"),
+            a.get("bookData").and_then(Value::as_str),
+            a.get("page").map_or(0, int),
+        )),
+        "positionToInventoryIndex" => {
+            json!(position_to_inventory_index(
+                iv2(&a["position"]),
+                iv2(&a["inventorySize"])
+            ))
+        }
+        "getObtrusiveness" => {
+            let block = Block {
+                id: a["id"].as_str().map(ToOwned::to_owned),
+                ..Block::default()
+            };
+            #[expect(deprecated, reason = "testing the deprecated function")]
+            let obtrusiveness = gdrc::minecraft_tools::get_obtrusiveness(&block);
+            json!(obtrusiveness)
+        }
+        _ => panic!("no Rust dispatch for fixture function {name}"),
+    }
+}
+
+macro_rules! fixture_tests {
+    ($($test:ident => $name:literal),* $(,)?) => {
+        const COVERED: &[&str] = &[$($name),*];
+        $(
+            #[test]
+            fn $test() {
+                check_cases(&FIXTURE["cases"], $name, run_case);
+            }
+        )*
+    };
+}
+
+fixture_tests! {
+    fixture_sign_data => "signData",
+    fixture_lectern_data => "lecternData",
+    fixture_book_data => "bookData",
+    fixture_sign_block => "signBlock",
+    fixture_lectern_block => "lecternBlock",
+    fixture_position_to_inventory_index => "positionToInventoryIndex",
+    fixture_get_obtrusiveness => "getObtrusiveness",
+}
+
+#[test]
+fn test_fixtures_up_to_date() {
+    let recorded: Vec<&String> = FIXTURE["cases"]
+        .as_object()
+        .expect("cases")
+        .keys()
+        .collect();
+    let missing: Vec<_> = recorded
+        .iter()
+        .filter(|name| !COVERED.contains(&name.as_str()))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "fixture functions without a Rust test: {missing:?}"
+    );
+}
+
+#[test]
+fn test_book_page_limit_is_never_enforced() {
+    let text = vec!["page"; 150].join("\u{c}");
+    let data = book_data(&text, &BookOptions::default());
+    assert_eq!(data.matches("{\"text\": \"page").count(), 150);
+}
+
+#[test]
+fn test_aligned_lines_drop_their_last_character() {
+    let data = book_data("\\cTitle", &BookOptions::default());
+    assert!(data.contains("Titl") && !data.contains("Title"));
+}
+
+#[test]
+fn test_sign_lines_are_repr_of_json() {
+    let sign = SignData {
+        front: SignSide {
+            lines: ["it's", "", "", ""],
+            ..SignSide::default()
+        },
+        ..SignData::default()
+    };
+    assert_eq!(
+        sign_data(&sign),
+        "{front_text: {messages: ['{\"text\": \"it\\'s\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']},\
+         back_text: {messages: ['{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}','{\"text\": \"\"}']}}"
+    );
+}
+
+#[test]
+fn test_position_outside_inventory_raises() {
+    let result = std::panic::catch_unwind(|| {
+        position_to_inventory_index(IVec2::new(9, 0), IVec2::new(9, 3))
+    });
+    assert!(result.is_err());
+}

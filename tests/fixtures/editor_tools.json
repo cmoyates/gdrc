@@ -1,0 +1,6415 @@
+{
+ "scenarios": {
+  "buffered": {
+   "ops": [
+    {
+     "args": {
+      "size": [
+       10,
+       10,
+       10
+      ]
+     },
+     "op": "centerBuildAreaOnPlayer",
+     "result": {
+      "offset": [
+       -8,
+       -16,
+       4
+      ],
+      "size": [
+       32,
+       57,
+       32
+      ]
+     }
+    },
+    {
+     "args": {
+      "size": [
+       11,
+       5,
+       3
+      ]
+     },
+     "op": "centerBuildAreaOnPlayer",
+     "result": {
+      "offset": [
+       -8,
+       -16,
+       4
+      ],
+      "size": [
+       32,
+       57,
+       32
+      ]
+     }
+    },
+    {
+     "args": {
+      "size": [
+       0,
+       1,
+       2
+      ]
+     },
+     "op": "centerBuildAreaOnPlayer",
+     "result": {
+      "offset": [
+       -8,
+       -16,
+       4
+      ],
+      "size": [
+       32,
+       57,
+       32
+      ]
+     }
+    },
+    {
+     "args": {
+      "boundingBox": {
+       "offset": [
+        -1,
+        0,
+        -1
+       ],
+       "size": [
+        4,
+        2,
+        4
+       ]
+      },
+      "origin": [
+       0,
+       0,
+       0
+      ],
+      "search_block_ids": [
+       "minecraft:stone",
+       "minecraft:air",
+       "minecraft:oak_log",
+       "minecraft:oak_stairs"
+      ],
+      "unordered": true
+     },
+     "op": "flood_search_3D",
+     "result": [
+      [
+       -1,
+       0,
+       -1
+      ],
+      [
+       -1,
+       0,
+       0
+      ],
+      [
+       -1,
+       0,
+       1
+      ],
+      [
+       -1,
+       1,
+       -1
+      ],
+      [
+       -1,
+       1,
+       0
+      ],
+      [
+       -1,
+       1,
+       1
+      ],
+      [
+       0,
+       0,
+       -1
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       -1
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       1,
+       0,
+       -1
+      ],
+      [
+       1,
+       1,
+       -1
+      ]
+     ]
+    },
+    {
+     "args": {
+      "boundingBox": {
+       "offset": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        3,
+        3,
+        3
+       ]
+      },
+      "depth": 1,
+      "diagonal": true,
+      "origin": [
+       1,
+       0,
+       0
+      ],
+      "search_block_ids": [
+       "minecraft:chest",
+       "minecraft:oak_stairs",
+       "minecraft:stone"
+      ],
+      "unordered": true
+     },
+     "op": "flood_search_3D",
+     "result": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       1,
+       1
+      ],
+      [
+       0,
+       2,
+       0
+      ],
+      [
+       0,
+       2,
+       1
+      ],
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       1,
+       1,
+       0
+      ],
+      [
+       1,
+       2,
+       0
+      ]
+     ]
+    },
+    {
+     "args": {
+      "boundingBox": {
+       "offset": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        2,
+        2,
+        2
+       ]
+      },
+      "origin": [
+       1,
+       0,
+       0
+      ],
+      "search_block_ids": [
+       "minecraft:glass"
+      ],
+      "unordered": true
+     },
+     "op": "flood_search_3D",
+     "result": []
+    },
+    {
+     "args": {
+      "position": [
+       1,
+       2,
+       3
+      ]
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "backColor": "blue",
+      "backLine2": "back",
+      "frontColor": "red",
+      "frontIsGlowing": true,
+      "frontLine1": "Hello",
+      "frontLine3": "it's \"me\"",
+      "isWaxed": true,
+      "position": [
+       1,
+       2,
+       3
+      ],
+      "rotation": "5",
+      "wood": "spruce"
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "backIsGlowing": true,
+      "facing": "east",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": "9",
+      "wall": true
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "facing": "west",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": 7,
+      "wood": "dark_oak"
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "position": [
+       4,
+       5,
+       6
+      ]
+     },
+     "op": "placeLectern",
+     "result": null
+    },
+    {
+     "args": {
+      "bookData": "{title: \"T\", pages: ['\"a\"']}",
+      "facing": "east",
+      "page": 2,
+      "position": [
+       4,
+       5,
+       6
+      ]
+     },
+     "op": "placeLectern",
+     "result": null
+    },
+    {
+     "args": {
+      "position": [
+       0,
+       1,
+       0
+      ]
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+       "id": "minecraft:chest",
+       "states": [
+        [
+         "facing",
+         "east"
+        ]
+       ]
+      },
+      "items": [
+       [
+        [
+         0,
+         0
+        ],
+        "minecraft:apple"
+       ],
+       [
+        [
+         8,
+         2
+        ],
+        "minecraft:stone",
+        64
+       ]
+      ],
+      "position": [
+       0,
+       1,
+       0
+      ]
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:hopper",
+       "states": [
+        [
+         "facing",
+         "down"
+        ]
+       ]
+      },
+      "items": [
+       [
+        [
+         4,
+         0
+        ],
+        "minecraft:iron_ingot",
+        3
+       ]
+      ],
+      "position": [
+       2,
+       0,
+       0
+      ]
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:chest"
+      },
+      "position": [
+       1,
+       0,
+       0
+      ],
+      "replace": false
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:chest"
+      },
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "replace": false
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": null
+      },
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:stone"
+      },
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "block": {
+       "id": "chest"
+      },
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:furnace"
+      },
+      "items": [
+       [
+        [
+         2,
+         0
+        ],
+        "minecraft:coal"
+       ],
+       [
+        [
+         3,
+         0
+        ],
+        "minecraft:coal"
+       ]
+      ],
+      "position": [
+       3,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       3,
+       1
+      ],
+      "position": [
+       1,
+       0,
+       0
+      ]
+     },
+     "op": "setContainerItem",
+     "result": null
+    },
+    {
+     "args": {
+      "amount": 5,
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       0,
+       0
+      ],
+      "position": [
+       1,
+       0,
+       0
+      ]
+     },
+     "op": "setContainerItem",
+     "result": null
+    },
+    {
+     "args": {
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       0,
+       0
+      ],
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "setContainerItem"
+    },
+    {
+     "args": {
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       9,
+       0
+      ],
+      "position": [
+       1,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "setContainerItem"
+    },
+    {
+     "args": {
+      "pos": [
+       0,
+       0,
+       0
+      ]
+     },
+     "op": "getOptimalFacingDirection",
+     "result": [
+      "north",
+      "east",
+      "south",
+      "west"
+     ]
+    },
+    {
+     "args": {
+      "pos": [
+       2,
+       3,
+       1
+      ]
+     },
+     "op": "getOptimalFacingDirection",
+     "result": [
+      "north",
+      "west"
+     ]
+    },
+    {
+     "args": {
+      "pos": [
+       5,
+       1,
+       7
+      ]
+     },
+     "op": "getOptimalFacingDirection",
+     "result": [
+      "east",
+      "south"
+     ]
+    }
+   ],
+   "settings": {
+    "buffering": true,
+    "transform": {
+     "rotation": 3
+    }
+   },
+   "transcript": [
+    {
+     "request": {
+      "body": "execute at @p run setbuildarea ~-4 ~-4 ~-4 ~4 ~4 ~4",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     },
+     "response": {
+      "body": "{\"xFrom\": -8, \"yFrom\": -16, \"zFrom\": 4, \"xTo\": 23, \"yTo\": 40, \"zTo\": 35}",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute at @p run setbuildarea ~-5 ~-2 ~-1 ~5 ~2 ~1",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     },
+     "response": {
+      "body": "{\"xFrom\": -8, \"yFrom\": -16, \"zFrom\": 4, \"xTo\": 23, \"yTo\": 40, \"zTo\": 35}",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute at @p run setbuildarea ~1 ~0 ~0 ~-1 ~0 ~0",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     },
+     "response": {
+      "body": "{\"xFrom\": -8, \"yFrom\": -16, \"zFrom\": 4, \"xTo\": 23, \"yTo\": 40, \"zTo\": 35}",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 1, \"z\": 0, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 1, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 1, \"z\": 1, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 0, \"z\": 1, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 1, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 0, \"z\": 1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": 1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 1, \"z\": 1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=1&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 1, \"z\": -1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 0, \"z\": -1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=0&z=-2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 0, \"z\": -2, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=1&z=-2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 1, \"z\": -2, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=2&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 2, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": -1, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=2&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 2, \"z\": -1, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=2&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 2, \"z\": -1, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=1&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 1, \"z\": -1, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=2&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 2, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=-2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": -2, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=2&z=-2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 2, \"z\": -2, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=2&z=-2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 2, \"z\": -2, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=-2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": -2, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=2&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 2, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=2&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 2, \"z\": 0, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": -1, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 0, \"z\": -1, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 0, \"z\": 0, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 1, \"z\": 0, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -2, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=-2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": -2, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "[{\"x\":3,\"y\":2,\"z\":-1,\"id\":\"minecraft:oak_sign\",\"state\":{\"rotation\":\"12\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":3,\"y\":2,\"z\":-1,\"id\":\"minecraft:spruce_sign\",\"state\":{\"rotation\":\"1\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"Hello\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"it\\\\\\'s \\\\\\\\\"me\\\\\\\\\"\"}\\',\\'{\"text\": \"\"}\\'],Color: \\'red\\',GlowingText: 1b},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"back\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\'],Color: \\'blue\\'},is_waxed: 1b}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:oak_wall_sign\",\"state\":{\"facing\":\"north\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\'],GlowingText: 1b}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:dark_oak_sign\",\"state\":{\"rotation\":\"3\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":6,\"y\":5,\"z\":-4,\"id\":\"minecraft:lectern\",\"state\":{\"facing\":\"west\",\"has_book\":\"false\"},\"data\":''}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":6,\"y\":5,\"z\":-4,\"id\":\"minecraft:lectern\",\"state\":{\"facing\":\"north\",\"has_book\":\"true\"},\"data\":'{Book: {id: \"minecraft:written_book\", Count: 1b, components: {title: \"T\", pages: [\\'\"a\"\\']}, Page: 2}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":1,\"z\":0,\"id\":\"minecraft:chest\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":1,\"z\":0,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"north\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 0 1 0 run item replace block ~ ~ ~ container.0 with minecraft:apple 1\nexecute positioned 0 1 0 run item replace block ~ ~ ~ container.26 with minecraft:stone 64",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}, {\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":-2,\"id\":\"minecraft:hopper\",\"state\":{\"facing\":\"down\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 0 0 -2 run item replace block ~ ~ ~ container.4 with minecraft:iron_ingot 3",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":-1,\"id\":\"minecraft:chest\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":-3,\"id\":\"minecraft:furnace\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 0 0 -3 run item replace block ~ ~ ~ container.2 with minecraft:coal 1\nexecute positioned 0 0 -1 run item replace block ~ ~ ~ container.12 with minecraft:diamond 1",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}, {\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 0 0 -1 run item replace block ~ ~ ~ container.0 with minecraft:diamond 5",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 1, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=3&z=-2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 3, \"z\": -2, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=3&z=-3&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 3, \"z\": -3, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=3&z=-2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 3, \"z\": -2, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=3&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 3, \"z\": -1, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=6&y=1&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 6, \"y\": 1, \"z\": -5, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=7&y=1&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 7, \"y\": 1, \"z\": -6, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=1&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 1, \"z\": -5, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=7&y=1&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 7, \"y\": 1, \"z\": -4, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    }
+   ]
+  },
+  "identity": {
+   "ops": [
+    {
+     "args": {
+      "size": [
+       10,
+       10,
+       10
+      ]
+     },
+     "op": "centerBuildAreaOnPlayer",
+     "result": {
+      "offset": [
+       -8,
+       -16,
+       4
+      ],
+      "size": [
+       32,
+       57,
+       32
+      ]
+     }
+    },
+    {
+     "args": {
+      "size": [
+       11,
+       5,
+       3
+      ]
+     },
+     "op": "centerBuildAreaOnPlayer",
+     "result": {
+      "offset": [
+       -8,
+       -16,
+       4
+      ],
+      "size": [
+       32,
+       57,
+       32
+      ]
+     }
+    },
+    {
+     "args": {
+      "size": [
+       0,
+       1,
+       2
+      ]
+     },
+     "op": "centerBuildAreaOnPlayer",
+     "result": {
+      "offset": [
+       -8,
+       -16,
+       4
+      ],
+      "size": [
+       32,
+       57,
+       32
+      ]
+     }
+    },
+    {
+     "args": {
+      "boundingBox": {
+       "offset": [
+        -1,
+        0,
+        -1
+       ],
+       "size": [
+        4,
+        2,
+        4
+       ]
+      },
+      "origin": [
+       0,
+       0,
+       0
+      ],
+      "search_block_ids": [
+       "minecraft:stone",
+       "minecraft:air",
+       "minecraft:oak_log",
+       "minecraft:oak_stairs"
+      ],
+      "unordered": true
+     },
+     "op": "flood_search_3D",
+     "result": [
+      [
+       -1,
+       0,
+       -1
+      ],
+      [
+       -1,
+       0,
+       0
+      ],
+      [
+       -1,
+       0,
+       1
+      ],
+      [
+       -1,
+       0,
+       2
+      ],
+      [
+       -1,
+       1,
+       -1
+      ],
+      [
+       -1,
+       1,
+       0
+      ],
+      [
+       -1,
+       1,
+       1
+      ],
+      [
+       -1,
+       1,
+       2
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ],
+      [
+       0,
+       0,
+       2
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       1,
+       1
+      ],
+      [
+       0,
+       1,
+       2
+      ],
+      [
+       1,
+       0,
+       1
+      ],
+      [
+       1,
+       0,
+       2
+      ],
+      [
+       1,
+       1,
+       1
+      ],
+      [
+       1,
+       1,
+       2
+      ],
+      [
+       2,
+       0,
+       2
+      ],
+      [
+       2,
+       1,
+       2
+      ]
+     ]
+    },
+    {
+     "args": {
+      "boundingBox": {
+       "offset": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        3,
+        3,
+        3
+       ]
+      },
+      "depth": 1,
+      "diagonal": true,
+      "origin": [
+       1,
+       0,
+       0
+      ],
+      "search_block_ids": [
+       "minecraft:chest",
+       "minecraft:oak_stairs",
+       "minecraft:stone"
+      ],
+      "unordered": true
+     },
+     "op": "flood_search_3D",
+     "result": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       1,
+       1
+      ],
+      [
+       0,
+       2,
+       0
+      ],
+      [
+       0,
+       2,
+       1
+      ],
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       1,
+       0,
+       1
+      ],
+      [
+       1,
+       0,
+       2
+      ],
+      [
+       1,
+       1,
+       0
+      ],
+      [
+       1,
+       1,
+       1
+      ],
+      [
+       1,
+       1,
+       2
+      ],
+      [
+       1,
+       2,
+       0
+      ],
+      [
+       1,
+       2,
+       1
+      ],
+      [
+       1,
+       2,
+       2
+      ],
+      [
+       2,
+       0,
+       1
+      ],
+      [
+       2,
+       0,
+       2
+      ],
+      [
+       2,
+       1,
+       1
+      ],
+      [
+       2,
+       1,
+       2
+      ],
+      [
+       2,
+       2,
+       1
+      ],
+      [
+       2,
+       2,
+       2
+      ]
+     ]
+    },
+    {
+     "args": {
+      "boundingBox": {
+       "offset": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        2,
+        2,
+        2
+       ]
+      },
+      "origin": [
+       1,
+       0,
+       0
+      ],
+      "search_block_ids": [
+       "minecraft:glass"
+      ],
+      "unordered": true
+     },
+     "op": "flood_search_3D",
+     "result": []
+    },
+    {
+     "args": {
+      "position": [
+       1,
+       2,
+       3
+      ]
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "backColor": "blue",
+      "backLine2": "back",
+      "frontColor": "red",
+      "frontIsGlowing": true,
+      "frontLine1": "Hello",
+      "frontLine3": "it's \"me\"",
+      "isWaxed": true,
+      "position": [
+       1,
+       2,
+       3
+      ],
+      "rotation": "5",
+      "wood": "spruce"
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "backIsGlowing": true,
+      "facing": "east",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": "9",
+      "wall": true
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "facing": "west",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": 7,
+      "wood": "dark_oak"
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "position": [
+       4,
+       5,
+       6
+      ]
+     },
+     "op": "placeLectern",
+     "result": null
+    },
+    {
+     "args": {
+      "bookData": "{title: \"T\", pages: ['\"a\"']}",
+      "facing": "east",
+      "page": 2,
+      "position": [
+       4,
+       5,
+       6
+      ]
+     },
+     "op": "placeLectern",
+     "result": null
+    },
+    {
+     "args": {
+      "position": [
+       0,
+       1,
+       0
+      ]
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+       "id": "minecraft:chest",
+       "states": [
+        [
+         "facing",
+         "east"
+        ]
+       ]
+      },
+      "items": [
+       [
+        [
+         0,
+         0
+        ],
+        "minecraft:apple"
+       ],
+       [
+        [
+         8,
+         2
+        ],
+        "minecraft:stone",
+        64
+       ]
+      ],
+      "position": [
+       0,
+       1,
+       0
+      ]
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:hopper",
+       "states": [
+        [
+         "facing",
+         "down"
+        ]
+       ]
+      },
+      "items": [
+       [
+        [
+         4,
+         0
+        ],
+        "minecraft:iron_ingot",
+        3
+       ]
+      ],
+      "position": [
+       2,
+       0,
+       0
+      ]
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:chest"
+      },
+      "position": [
+       1,
+       0,
+       0
+      ],
+      "replace": false
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:chest"
+      },
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "replace": false
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": null
+      },
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:stone"
+      },
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "block": {
+       "id": "chest"
+      },
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:furnace"
+      },
+      "items": [
+       [
+        [
+         2,
+         0
+        ],
+        "minecraft:coal"
+       ],
+       [
+        [
+         3,
+         0
+        ],
+        "minecraft:coal"
+       ]
+      ],
+      "position": [
+       3,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       3,
+       1
+      ],
+      "position": [
+       1,
+       0,
+       0
+      ]
+     },
+     "op": "setContainerItem",
+     "result": null
+    },
+    {
+     "args": {
+      "amount": 5,
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       0,
+       0
+      ],
+      "position": [
+       1,
+       0,
+       0
+      ]
+     },
+     "op": "setContainerItem",
+     "result": null
+    },
+    {
+     "args": {
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       0,
+       0
+      ],
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "setContainerItem"
+    },
+    {
+     "args": {
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       9,
+       0
+      ],
+      "position": [
+       1,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "setContainerItem"
+    },
+    {
+     "args": {
+      "pos": [
+       0,
+       0,
+       0
+      ]
+     },
+     "op": "getOptimalFacingDirection",
+     "result": [
+      "north",
+      "east",
+      "south",
+      "west"
+     ]
+    },
+    {
+     "args": {
+      "pos": [
+       2,
+       3,
+       1
+      ]
+     },
+     "op": "getOptimalFacingDirection",
+     "result": [
+      "north",
+      "east"
+     ]
+    },
+    {
+     "args": {
+      "pos": [
+       5,
+       1,
+       7
+      ]
+     },
+     "op": "getOptimalFacingDirection",
+     "result": [
+      "south",
+      "west"
+     ]
+    }
+   ],
+   "settings": {},
+   "transcript": [
+    {
+     "request": {
+      "body": "execute at @p run setbuildarea ~-4 ~-4 ~-4 ~4 ~4 ~4",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     },
+     "response": {
+      "body": "{\"xFrom\": -8, \"yFrom\": -16, \"zFrom\": 4, \"xTo\": 23, \"yTo\": 40, \"zTo\": 35}",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute at @p run setbuildarea ~-5 ~-2 ~-1 ~5 ~2 ~1",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     },
+     "response": {
+      "body": "{\"xFrom\": -8, \"yFrom\": -16, \"zFrom\": 4, \"xTo\": 23, \"yTo\": 40, \"zTo\": 35}",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute at @p run setbuildarea ~1 ~0 ~0 ~-1 ~0 ~0",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     },
+     "response": {
+      "body": "{\"xFrom\": -8, \"yFrom\": -16, \"zFrom\": 4, \"xTo\": 23, \"yTo\": 40, \"zTo\": 35}",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 1, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 2, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 2, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 1, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 1, \"z\": 0, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=1&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 1, \"z\": -1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 0, \"z\": -1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 0, \"z\": 1, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=0&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 0, \"z\": 2, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=1&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 1, \"z\": 2, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 1, \"z\": 1, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": 1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 2, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": 2, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=1&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 1, \"z\": 2, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 1, \"z\": 1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=0&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 0, \"z\": 2, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 0, \"z\": 1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=2&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 2, \"z\": 1, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": 1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 1, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=2&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 2, \"z\": 2, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": 2, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 1, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=1&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 1, \"z\": 2, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 2, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=0&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 0, \"z\": 2, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 0, \"z\": 1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 1, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=2&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 2, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=2&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 2, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=1&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 1, \"z\": 0, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=2&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 2, \"z\": 0, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=2&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 2, \"z\": 1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=1&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 1, \"z\": 2, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=2&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 2, \"z\": 1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=1&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 1, \"z\": 1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=2&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 2, \"z\": 2, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=2&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 2, \"z\": 2, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 0, \"z\": 0, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 2, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "[{\"x\":1,\"y\":2,\"z\":3,\"id\":\"minecraft:oak_sign\",\"state\":{\"rotation\":\"0\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":1,\"y\":2,\"z\":3,\"id\":\"minecraft:spruce_sign\",\"state\":{\"rotation\":\"5\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"Hello\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"it\\\\\\'s \\\\\\\\\"me\\\\\\\\\"\"}\\',\\'{\"text\": \"\"}\\'],Color: \\'red\\',GlowingText: 1b},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"back\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\'],Color: \\'blue\\'},is_waxed: 1b}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:oak_wall_sign\",\"state\":{\"facing\":\"east\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\'],GlowingText: 1b}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":0,\"z\":0,\"id\":\"minecraft:dark_oak_sign\",\"state\":{\"rotation\":\"7\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":4,\"y\":5,\"z\":6,\"id\":\"minecraft:lectern\",\"state\":{\"facing\":\"north\",\"has_book\":\"false\"},\"data\":''}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":4,\"y\":5,\"z\":6,\"id\":\"minecraft:lectern\",\"state\":{\"facing\":\"east\",\"has_book\":\"true\"},\"data\":'{Book: {id: \"minecraft:written_book\", Count: 1b, components: {title: \"T\", pages: [\\'\"a\"\\']}, Page: 2}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":1,\"z\":0,\"id\":\"minecraft:chest\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":0,\"y\":1,\"z\":0,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"east\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 0 1 0 run item replace block ~ ~ ~ container.0 with minecraft:apple 1",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 0 1 0 run item replace block ~ ~ ~ container.26 with minecraft:stone 64",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":2,\"y\":0,\"z\":0,\"id\":\"minecraft:hopper\",\"state\":{\"facing\":\"down\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 2 0 0 run item replace block ~ ~ ~ container.4 with minecraft:iron_ingot 3",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":1,\"y\":0,\"z\":0,\"id\":\"minecraft:chest\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":3,\"y\":0,\"z\":0,\"id\":\"minecraft:furnace\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 3 0 0 run item replace block ~ ~ ~ container.2 with minecraft:coal 1",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 1 0 0 run item replace block ~ ~ ~ container.12 with minecraft:diamond 1",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 1 0 0 run item replace block ~ ~ ~ container.0 with minecraft:diamond 5",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 0, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=-1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": -1, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=0&y=0&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 0, \"y\": 0, \"z\": 1, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=-1&y=0&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": -1, \"y\": 0, \"z\": 0, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=3&z=0&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 3, \"z\": 0, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=3&y=3&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 3, \"y\": 3, \"z\": 1, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=3&z=2&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 3, \"z\": 2, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=1&y=3&z=1&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 1, \"y\": 3, \"z\": 1, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=5&y=1&z=6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 5, \"y\": 1, \"z\": 6, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=6&y=1&z=7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 6, \"y\": 1, \"z\": 7, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=5&y=1&z=8&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 5, \"y\": 1, \"z\": 8, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=4&y=1&z=7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 4, \"y\": 1, \"z\": 7, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    }
+   ]
+  },
+  "transformed": {
+   "ops": [
+    {
+     "args": {
+      "size": [
+       10,
+       10,
+       10
+      ]
+     },
+     "op": "centerBuildAreaOnPlayer",
+     "result": {
+      "offset": [
+       -8,
+       -16,
+       4
+      ],
+      "size": [
+       32,
+       57,
+       32
+      ]
+     }
+    },
+    {
+     "args": {
+      "size": [
+       11,
+       5,
+       3
+      ]
+     },
+     "op": "centerBuildAreaOnPlayer",
+     "result": {
+      "offset": [
+       -8,
+       -16,
+       4
+      ],
+      "size": [
+       32,
+       57,
+       32
+      ]
+     }
+    },
+    {
+     "args": {
+      "size": [
+       0,
+       1,
+       2
+      ]
+     },
+     "op": "centerBuildAreaOnPlayer",
+     "result": {
+      "offset": [
+       -8,
+       -16,
+       4
+      ],
+      "size": [
+       32,
+       57,
+       32
+      ]
+     }
+    },
+    {
+     "args": {
+      "boundingBox": {
+       "offset": [
+        -1,
+        0,
+        -1
+       ],
+       "size": [
+        4,
+        2,
+        4
+       ]
+      },
+      "origin": [
+       0,
+       0,
+       0
+      ],
+      "search_block_ids": [
+       "minecraft:stone",
+       "minecraft:air",
+       "minecraft:oak_log",
+       "minecraft:oak_stairs"
+      ],
+      "unordered": true
+     },
+     "op": "flood_search_3D",
+     "result": [
+      [
+       -1,
+       0,
+       -1
+      ],
+      [
+       -1,
+       0,
+       0
+      ],
+      [
+       -1,
+       0,
+       1
+      ],
+      [
+       -1,
+       0,
+       2
+      ],
+      [
+       -1,
+       1,
+       -1
+      ],
+      [
+       -1,
+       1,
+       0
+      ],
+      [
+       -1,
+       1,
+       1
+      ],
+      [
+       -1,
+       1,
+       2
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ],
+      [
+       0,
+       0,
+       2
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       1,
+       1
+      ],
+      [
+       0,
+       1,
+       2
+      ],
+      [
+       1,
+       0,
+       1
+      ],
+      [
+       1,
+       0,
+       2
+      ],
+      [
+       1,
+       1,
+       1
+      ],
+      [
+       1,
+       1,
+       2
+      ],
+      [
+       2,
+       0,
+       2
+      ],
+      [
+       2,
+       1,
+       2
+      ]
+     ]
+    },
+    {
+     "args": {
+      "boundingBox": {
+       "offset": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        3,
+        3,
+        3
+       ]
+      },
+      "depth": 1,
+      "diagonal": true,
+      "origin": [
+       1,
+       0,
+       0
+      ],
+      "search_block_ids": [
+       "minecraft:chest",
+       "minecraft:oak_stairs",
+       "minecraft:stone"
+      ],
+      "unordered": true
+     },
+     "op": "flood_search_3D",
+     "result": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       1,
+       1
+      ],
+      [
+       0,
+       2,
+       0
+      ],
+      [
+       0,
+       2,
+       1
+      ],
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       1,
+       0,
+       1
+      ],
+      [
+       1,
+       0,
+       2
+      ],
+      [
+       1,
+       1,
+       0
+      ],
+      [
+       1,
+       1,
+       1
+      ],
+      [
+       1,
+       1,
+       2
+      ],
+      [
+       1,
+       2,
+       0
+      ],
+      [
+       1,
+       2,
+       1
+      ],
+      [
+       1,
+       2,
+       2
+      ],
+      [
+       2,
+       0,
+       1
+      ],
+      [
+       2,
+       0,
+       2
+      ],
+      [
+       2,
+       1,
+       1
+      ],
+      [
+       2,
+       1,
+       2
+      ],
+      [
+       2,
+       2,
+       1
+      ],
+      [
+       2,
+       2,
+       2
+      ]
+     ]
+    },
+    {
+     "args": {
+      "boundingBox": {
+       "offset": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        2,
+        2,
+        2
+       ]
+      },
+      "origin": [
+       1,
+       0,
+       0
+      ],
+      "search_block_ids": [
+       "minecraft:glass"
+      ],
+      "unordered": true
+     },
+     "op": "flood_search_3D",
+     "result": []
+    },
+    {
+     "args": {
+      "position": [
+       1,
+       2,
+       3
+      ]
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "backColor": "blue",
+      "backLine2": "back",
+      "frontColor": "red",
+      "frontIsGlowing": true,
+      "frontLine1": "Hello",
+      "frontLine3": "it's \"me\"",
+      "isWaxed": true,
+      "position": [
+       1,
+       2,
+       3
+      ],
+      "rotation": "5",
+      "wood": "spruce"
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "backIsGlowing": true,
+      "facing": "east",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": "9",
+      "wall": true
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "facing": "west",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": 7,
+      "wood": "dark_oak"
+     },
+     "op": "placeSign",
+     "result": null
+    },
+    {
+     "args": {
+      "position": [
+       4,
+       5,
+       6
+      ]
+     },
+     "op": "placeLectern",
+     "result": null
+    },
+    {
+     "args": {
+      "bookData": "{title: \"T\", pages: ['\"a\"']}",
+      "facing": "east",
+      "page": 2,
+      "position": [
+       4,
+       5,
+       6
+      ]
+     },
+     "op": "placeLectern",
+     "result": null
+    },
+    {
+     "args": {
+      "position": [
+       0,
+       1,
+       0
+      ]
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "data": "{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}",
+       "id": "minecraft:chest",
+       "states": [
+        [
+         "facing",
+         "east"
+        ]
+       ]
+      },
+      "items": [
+       [
+        [
+         0,
+         0
+        ],
+        "minecraft:apple"
+       ],
+       [
+        [
+         8,
+         2
+        ],
+        "minecraft:stone",
+        64
+       ]
+      ],
+      "position": [
+       0,
+       1,
+       0
+      ]
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:hopper",
+       "states": [
+        [
+         "facing",
+         "down"
+        ]
+       ]
+      },
+      "items": [
+       [
+        [
+         4,
+         0
+        ],
+        "minecraft:iron_ingot",
+        3
+       ]
+      ],
+      "position": [
+       2,
+       0,
+       0
+      ]
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:chest"
+      },
+      "position": [
+       1,
+       0,
+       0
+      ],
+      "replace": false
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:chest"
+      },
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "replace": false
+     },
+     "op": "placeContainerBlock",
+     "result": null
+    },
+    {
+     "args": {
+      "block": {
+       "id": null
+      },
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:stone"
+      },
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "block": {
+       "id": "chest"
+      },
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "block": {
+       "id": "minecraft:furnace"
+      },
+      "items": [
+       [
+        [
+         2,
+         0
+        ],
+        "minecraft:coal"
+       ],
+       [
+        [
+         3,
+         0
+        ],
+        "minecraft:coal"
+       ]
+      ],
+      "position": [
+       3,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "placeContainerBlock"
+    },
+    {
+     "args": {
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       3,
+       1
+      ],
+      "position": [
+       1,
+       0,
+       0
+      ]
+     },
+     "op": "setContainerItem",
+     "result": null
+    },
+    {
+     "args": {
+      "amount": 5,
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       0,
+       0
+      ],
+      "position": [
+       1,
+       0,
+       0
+      ]
+     },
+     "op": "setContainerItem",
+     "result": null
+    },
+    {
+     "args": {
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       0,
+       0
+      ],
+      "position": [
+       0,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "setContainerItem"
+    },
+    {
+     "args": {
+      "item": "minecraft:diamond",
+      "itemPosition": [
+       9,
+       0
+      ],
+      "position": [
+       1,
+       0,
+       0
+      ]
+     },
+     "error": "ValueError",
+     "op": "setContainerItem"
+    },
+    {
+     "args": {
+      "pos": [
+       0,
+       0,
+       0
+      ]
+     },
+     "op": "getOptimalFacingDirection",
+     "result": [
+      "north",
+      "east",
+      "south",
+      "west"
+     ]
+    },
+    {
+     "args": {
+      "pos": [
+       2,
+       3,
+       1
+      ]
+     },
+     "op": "getOptimalFacingDirection",
+     "result": [
+      "north",
+      "east"
+     ]
+    },
+    {
+     "args": {
+      "pos": [
+       5,
+       1,
+       7
+      ]
+     },
+     "op": "getOptimalFacingDirection",
+     "result": [
+      "south",
+      "west"
+     ]
+    }
+   ],
+   "settings": {
+    "transform": {
+     "flip": [
+      true,
+      false,
+      false
+     ],
+     "rotation": 1,
+     "translation": [
+      10,
+      0,
+      -5
+     ]
+    }
+   },
+   "transcript": [
+    {
+     "request": {
+      "body": "execute at @p run setbuildarea ~-4 ~-4 ~-4 ~4 ~4 ~4",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     },
+     "response": {
+      "body": "{\"xFrom\": -8, \"yFrom\": -16, \"zFrom\": 4, \"xTo\": 23, \"yTo\": 40, \"zTo\": 35}",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute at @p run setbuildarea ~-5 ~-2 ~-1 ~5 ~2 ~1",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     },
+     "response": {
+      "body": "{\"xFrom\": -8, \"yFrom\": -16, \"zFrom\": 4, \"xTo\": 23, \"yTo\": 40, \"zTo\": 35}",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute at @p run setbuildarea ~1 ~0 ~0 ~-1 ~0 ~0",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/buildarea"
+     },
+     "response": {
+      "body": "{\"xFrom\": -8, \"yFrom\": -16, \"zFrom\": 4, \"xTo\": 23, \"yTo\": 40, \"zTo\": 35}",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -5, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=11&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 11, \"y\": 0, \"z\": -5, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 0, \"z\": -5, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 0, \"z\": -5, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=1&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 1, \"z\": -5, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=1&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 1, \"z\": -5, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=1&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 1, \"z\": -5, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=11&y=1&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 11, \"y\": 1, \"z\": -5, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=1&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 1, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=1&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 1, \"z\": -4, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=11&y=1&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 11, \"y\": 1, \"z\": -4, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=11&y=0&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 11, \"y\": 0, \"z\": -4, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -4, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=0&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 0, \"z\": -4, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=0&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 0, \"z\": -4, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=1&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 1, \"z\": -4, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=1&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 1, \"z\": -4, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=1&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 1, \"z\": -6, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 0, \"z\": -6, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 0, \"z\": -6, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=1&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 1, \"z\": -6, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=1&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 1, \"z\": -7, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=1&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 1, \"z\": -7, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=0&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 0, \"z\": -7, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=0&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 0, \"z\": -7, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=1&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 1, \"z\": -5, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=2&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 2, \"z\": -5, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=1&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 1, \"z\": -6, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -5, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=1&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 1, \"z\": -5, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=2&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 2, \"z\": -5, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 0, \"z\": -6, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=1&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 1, \"z\": -6, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 0, \"z\": -5, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=1&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 1, \"z\": -5, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 0, \"z\": -6, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=0&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 0, \"z\": -7, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=0&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 0, \"z\": -7, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=1&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 1, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=2&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 2, \"z\": -5, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=2&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 2, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=1&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 1, \"z\": -7, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=2&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 2, \"z\": -7, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=2&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 2, \"z\": -7, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=1&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 1, \"z\": -7, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=2&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 2, \"z\": -6, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=1&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 1, \"z\": -7, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=2&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 2, \"z\": -7, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=2&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 2, \"z\": -6, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -7, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 0, \"z\": -5, \"id\": \"minecraft:air\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     },
+     "unordered": true
+    },
+    {
+     "request": {
+      "body": "[{\"x\":7,\"y\":2,\"z\":-6,\"id\":\"minecraft:oak_sign\",\"state\":{\"rotation\":\"4\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":7,\"y\":2,\"z\":-6,\"id\":\"minecraft:spruce_sign\",\"state\":{\"rotation\":\"15\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"Hello\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"it\\\\\\'s \\\\\\\\\"me\\\\\\\\\"\"}\\',\\'{\"text\": \"\"}\\'],Color: \\'red\\',GlowingText: 1b},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"back\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\'],Color: \\'blue\\'},is_waxed: 1b}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-5,\"id\":\"minecraft:oak_wall_sign\",\"state\":{\"facing\":\"north\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\'],GlowingText: 1b}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-5,\"id\":\"minecraft:dark_oak_sign\",\"state\":{\"rotation\":\"13\"},\"data\":'{front_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']},back_text: {messages: [\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\',\\'{\"text\": \"\"}\\']}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":4,\"y\":5,\"z\":-9,\"id\":\"minecraft:lectern\",\"state\":{\"facing\":\"east\",\"has_book\":\"false\"},\"data\":''}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":4,\"y\":5,\"z\":-9,\"id\":\"minecraft:lectern\",\"state\":{\"facing\":\"north\",\"has_book\":\"true\"},\"data\":'{Book: {id: \"minecraft:written_book\", Count: 1b, components: {title: \"T\", pages: [\\'\"a\"\\']}, Page: 2}}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":1,\"z\":-5,\"id\":\"minecraft:chest\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":1,\"z\":-5,\"id\":\"minecraft:chest\",\"state\":{\"facing\":\"north\"},\"data\":'{Items:[{Slot:0b,id:\"minecraft:apple\",Count:1b}]}'}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 10 1 -5 run item replace block ~ ~ ~ container.0 with minecraft:apple 1",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 10 1 -5 run item replace block ~ ~ ~ container.26 with minecraft:stone 64",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-7,\"id\":\"minecraft:hopper\",\"state\":{\"facing\":\"down\"}}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 10 0 -7 run item replace block ~ ~ ~ container.4 with minecraft:iron_ingot 3",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-6,\"id\":\"minecraft:chest\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -5, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "[{\"x\":10,\"y\":0,\"z\":-8,\"id\":\"minecraft:furnace\"}]",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "PUT",
+      "path": "/blocks?doBlockUpdates=True&spawnDrops=False"
+     },
+     "response": {
+      "body": "[{\"status\": 1}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 10 0 -8 run item replace block ~ ~ ~ container.2 with minecraft:coal 1",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 10 0 -6 run item replace block ~ ~ ~ container.12 with minecraft:diamond 1",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "execute positioned 10 0 -6 run item replace block ~ ~ ~ container.0 with minecraft:diamond 5",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "POST",
+      "path": "/command"
+     },
+     "response": {
+      "body": "[{\"status\": 1, \"message\": \"ok\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -5, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=11&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 11, \"y\": 0, \"z\": -5, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -6, \"id\": \"minecraft:chest\", \"state\": {\"facing\": \"east\"}, \"data\": \"{Items:[]}\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=0&z=-5&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 0, \"z\": -5, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=0&z=-4&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 0, \"z\": -4, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=10&y=3&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 10, \"y\": 3, \"z\": -7, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=3&z=-8&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 3, \"z\": -8, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=8&y=3&z=-7&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 8, \"y\": 3, \"z\": -7, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=9&y=3&z=-6&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 9, \"y\": 3, \"z\": -6, \"id\": \"minecraft:stone\"}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=4&y=1&z=-10&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 4, \"y\": 1, \"z\": -10, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=3&y=1&z=-11&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 3, \"y\": 1, \"z\": -11, \"id\": \"minecraft:oak_stairs\", \"state\": {\"facing\": \"north\", \"half\": \"top\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=2&y=1&z=-10&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 2, \"y\": 1, \"z\": -10, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    },
+    {
+     "request": {
+      "body": "",
+      "headers": {
+       "Accept": "*/*",
+       "Accept-Encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "path": "/blocks?x=3&y=1&z=-9&includeState=True&includeData=True"
+     },
+     "response": {
+      "body": "[{\"x\": 3, \"y\": 1, \"z\": -9, \"id\": \"minecraft:oak_log\", \"state\": {\"axis\": \"x\"}}]",
+      "status": 200
+     }
+    }
+   ]
+  }
+ }
+}

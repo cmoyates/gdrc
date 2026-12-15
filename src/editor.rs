@@ -1,0 +1,1206 @@
+//! Port of gdpc `editor`: [`Editor`], high-level interaction with the Minecraft world through the
+//! GDMC HTTP interface, with a local coordinate system, block buffering and caching,
+//! multithreaded buffer flushing and a cached [`WorldSlice`].
+
+use std::collections::{BTreeMap, HashMap};
+use std::fmt;
+use std::panic::{self, AssertUnwindSafe};
+use std::sync::mpsc;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+use glam::IVec3;
+use ndarray::Array3;
+use thiserror::Error;
+
+use crate::block::Block;
+use crate::interface::{BlockUpdates, Client, DEFAULT_HOST, InterfaceError};
+use crate::transform::Transform;
+use crate::vector_tools::{self, Rect, drop_y};
+use crate::world_slice::{WorldSlice, WorldSliceError, numpy_index};
+
+/// An error from an [`Editor`] operation that loads a world slice.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum EditorError {
+    /// A request to the GDMC HTTP interface failed.
+    #[error(transparent)]
+    Interface(#[from] InterfaceError),
+    /// Loading the world slice failed.
+    #[error(transparent)]
+    WorldSlice(#[from] WorldSliceError),
+    /// [`Editor::update_world_slice`] was called without a cached world slice
+    /// (gdpc: `RuntimeError`).
+    #[error("no world slice is cached; call cache_world_slice first")]
+    NoWorldSliceCached,
+}
+
+/// A block, or a palette of blocks to sample from (gdpc: `Block | Sequence[Block]`).
+///
+/// A one-block palette still draws from the palette picker; a single block does not.
+#[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
+pub enum BlockOrPalette<'a> {
+    /// Always this block.
+    Block(&'a Block),
+    /// A block picked by the editor's palette picker (see [`Editor::set_palette_picker`]).
+    Palette(&'a [Block]),
+}
+
+impl<'a> From<&'a Block> for BlockOrPalette<'a> {
+    fn from(block: &'a Block) -> Self {
+        Self::Block(block)
+    }
+}
+
+impl<'a> From<&'a [Block]> for BlockOrPalette<'a> {
+    fn from(palette: &'a [Block]) -> Self {
+        Self::Palette(palette)
+    }
+}
+
+impl<'a, const N: usize> From<&'a [Block; N]> for BlockOrPalette<'a> {
+    fn from(palette: &'a [Block; N]) -> Self {
+        Self::Palette(palette)
+    }
+}
+
+impl<'a> From<&'a Vec<Block>> for BlockOrPalette<'a> {
+    fn from(palette: &'a Vec<Block>) -> Self {
+        Self::Palette(palette)
+    }
+}
+
+impl BlockOrPalette<'_> {
+    /// gdpc: `transformedBlockOrPalette`.
+    pub(crate) fn transformed(self, transform: &Transform) -> OwnedBlockOrPalette {
+        let (rotation, flip) = (transform.rotation(), transform.flip());
+        match self {
+            Self::Block(block) => OwnedBlockOrPalette::Block(block.transformed(rotation, flip)),
+            Self::Palette(palette) => OwnedBlockOrPalette::Palette(
+                palette
+                    .iter()
+                    .map(|b| b.transformed(rotation, flip))
+                    .collect(),
+            ),
+        }
+    }
+}
+
+pub(crate) enum OwnedBlockOrPalette {
+    Block(Block),
+    Palette(Vec<Block>),
+}
+
+impl OwnedBlockOrPalette {
+    pub(crate) fn borrowed(&self) -> BlockOrPalette<'_> {
+        match self {
+            Self::Block(block) => BlockOrPalette::Block(block),
+            Self::Palette(palette) => BlockOrPalette::Palette(palette),
+        }
+    }
+}
+
+/// Blocks by position, in insertion order; re-inserting a position moves it to the end.
+#[derive(Debug, Default)]
+struct OrderedBlocks {
+    entries: HashMap<IVec3, (u64, Block)>,
+    order: BTreeMap<u64, IVec3>,
+    next_sequence: u64,
+}
+
+impl OrderedBlocks {
+    fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    fn get(&self, position: IVec3) -> Option<&Block> {
+        self.entries.get(&position).map(|(_, block)| block)
+    }
+
+    fn insert_last(&mut self, position: IVec3, block: Block) {
+        let sequence = self.next_sequence;
+        self.next_sequence += 1;
+        if let Some((old_sequence, _)) = self.entries.insert(position, (sequence, block)) {
+            self.order.remove(&old_sequence);
+        }
+        self.order.insert(sequence, position);
+    }
+
+    fn pop_first(&mut self) {
+        if let Some((_, position)) = self.order.pop_first() {
+            self.entries.remove(&position);
+        }
+    }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+        self.order.clear();
+    }
+
+    fn iter(&self) -> impl Iterator<Item = (IVec3, &Block)> {
+        self.order
+            .values()
+            .filter_map(|&position| self.get(position).map(|block| (position, block)))
+    }
+
+    fn take(&mut self) -> Vec<(IVec3, Block)> {
+        let mut entries = std::mem::take(&mut self.entries);
+        std::mem::take(&mut self.order)
+            .into_values()
+            .filter_map(|position| {
+                entries
+                    .remove(&position)
+                    .map(|(_, block)| (position, block))
+            })
+            .collect()
+    }
+}
+
+type FlushJob = Box<dyn FnOnce() + Send>;
+
+/// Worker threads for multithreaded buffer flushing (gdpc: a `ThreadPoolExecutor`).
+struct FlushPool {
+    sender: Option<mpsc::Sender<FlushJob>>,
+    workers: Vec<JoinHandle<()>>,
+    pending: Arc<(Mutex<usize>, Condvar)>,
+}
+
+impl FlushPool {
+    fn new(worker_count: usize) -> Self {
+        assert!(worker_count > 0, "max_workers must be greater than 0");
+        let (sender, receiver) = mpsc::channel::<FlushJob>();
+        let receiver = Arc::new(Mutex::new(receiver));
+        let pending = Arc::new((Mutex::new(0_usize), Condvar::new()));
+        let workers = (0..worker_count)
+            .map(|_| {
+                let receiver = Arc::clone(&receiver);
+                let pending = Arc::clone(&pending);
+                thread::spawn(move || {
+                    loop {
+                        let job = receiver
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .recv();
+                        let Ok(job) = job else { break };
+                        if panic::catch_unwind(AssertUnwindSafe(job)).is_err() {
+                            log::error!("A buffer flush thread panicked");
+                        }
+                        let (count, done) = &*pending;
+                        *count.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+                        done.notify_all();
+                    }
+                })
+            })
+            .collect();
+        Self {
+            sender: Some(sender),
+            workers,
+            pending,
+        }
+    }
+
+    fn submit(&self, job: FlushJob) {
+        let (count, _) = &*self.pending;
+        *count.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        if let Some(sender) = &self.sender {
+            if sender.send(job).is_err() {
+                // Every worker has exited; nothing will run the job.
+                *count.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+            }
+        }
+    }
+
+    fn wait(&self, timeout: Option<Duration>) {
+        let (count, done) = &*self.pending;
+        let guard = count.lock().unwrap_or_else(PoisonError::into_inner);
+        match timeout {
+            None => drop(
+                done.wait_while(guard, |pending| *pending > 0)
+                    .unwrap_or_else(PoisonError::into_inner),
+            ),
+            Some(timeout) => drop(
+                done.wait_timeout_while(guard, timeout, |pending| *pending > 0)
+                    .unwrap_or_else(PoisonError::into_inner),
+            ),
+        }
+    }
+}
+
+impl Drop for FlushPool {
+    /// Runs the queued flushes, then stops the workers (gdpc: `shutdown(wait=True)`).
+    fn drop(&mut self) {
+        self.sender = None;
+        for worker in self.workers.drain(..) {
+            if worker.join().is_err() {
+                log::error!("A buffer flush thread panicked");
+            }
+        }
+    }
+}
+
+/// Places `blocks` and logs the ones the server rejected.
+fn flush_blocks<'b>(
+    client: &Client,
+    dimension: Option<&str>,
+    updates: &BlockUpdates,
+    blocks: impl IntoIterator<Item = (IVec3, &'b Block)>,
+) -> Result<(), InterfaceError> {
+    for result in client.place_blocks(blocks, dimension, updates)? {
+        if let Err(message) = result {
+            log::error!("Server returned error upon placing buffered block:\n  {message}");
+        }
+    }
+    Ok(())
+}
+
+/// Runs `commands` as one request and logs the ones that failed.
+fn flush_commands(
+    client: &Client,
+    dimension: Option<&str>,
+    commands: &[String],
+) -> Result<(), InterfaceError> {
+    for result in client.run_command(&commands.join("\n"), dimension)? {
+        if !result.success {
+            log::error!(
+                "Server returned error upon running buffered command:\n  {}",
+                result.message.as_deref().unwrap_or("None")
+            );
+        }
+    }
+    Ok(())
+}
+
+/// [`Editor`] settings (gdpc: the `Editor` constructor's keyword arguments).
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditorOptions {
+    /// The local coordinate system; see [`Editor::transform`].
+    pub transform: Transform,
+    /// See [`Editor::dimension`].
+    pub dimension: Option<String>,
+    /// See [`Editor::buffering`].
+    pub buffering: bool,
+    /// See [`Editor::buffer_limit`].
+    pub buffer_limit: usize,
+    /// See [`Editor::caching`].
+    pub caching: bool,
+    /// See [`Editor::cache_limit`].
+    pub cache_limit: usize,
+    /// See [`Editor::multithreading`].
+    pub multithreading: bool,
+    /// See [`Editor::multithreading_workers`].
+    pub multithreading_workers: usize,
+    /// See [`Editor::retries`].
+    pub retries: u32,
+    /// See [`Editor::timeout`].
+    pub timeout: Option<Duration>,
+    /// See [`Editor::host`].
+    pub host: String,
+}
+
+impl Default for EditorOptions {
+    /// gdpc's defaults: identity transform, no dimension, no buffering (limit 1024), no caching
+    /// (limit 8192), no multithreading (1 worker), 4 retries, no timeout, [`DEFAULT_HOST`].
+    fn default() -> Self {
+        Self {
+            transform: Transform::default(),
+            dimension: None,
+            buffering: false,
+            buffer_limit: 1024,
+            caching: false,
+            cache_limit: 8192,
+            multithreading: false,
+            multithreading_workers: 1,
+            retries: 4,
+            timeout: None,
+            host: DEFAULT_HOST.to_owned(),
+        }
+    }
+}
+
+/// Whether placed blocks get block updates and whether overwritten blocks drop items.
+#[derive(Debug, Clone, Copy)]
+struct UpdateFlags {
+    do_block_updates: bool,
+    spawn_drops: bool,
+}
+
+type PalettePicker = Box<dyn FnMut(usize) -> usize + Send>;
+
+/// High-level interaction with the Minecraft world through the GDMC HTTP interface.
+///
+/// Holds settings, a block buffer, a block cache, a cached [`WorldSlice`], and a [`Transform`]
+/// that defines a local coordinate system. Dropping the editor flushes the buffer and waits for
+/// pending multithreaded flushes; errors are then logged, not returned.
+pub struct Editor {
+    client: Client,
+    transform: Transform,
+    dimension: Option<String>,
+    buffering: bool,
+    buffer_limit: usize,
+    buffer: OrderedBlocks,
+    command_buffer: Vec<String>,
+    caching: bool,
+    cache: OrderedBlocks,
+    cache_limit: usize,
+    multithreading_workers: usize,
+    flush_pool: Option<FlushPool>,
+    updates: UpdateFlags,
+    buffer_do_block_updates: bool,
+    world_slice: Option<WorldSlice>,
+    world_slice_decay: Option<Array3<bool>>,
+    palette_picker: PalettePicker,
+}
+
+impl fmt::Debug for Editor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Editor")
+            .field("client", &self.client)
+            .field("transform", &self.transform)
+            .field("dimension", &self.dimension)
+            .field("buffering", &self.buffering)
+            .field("buffered_blocks", &self.buffer.len())
+            .field("caching", &self.caching)
+            .field("cached_blocks", &self.cache.len())
+            .field("multithreading", &self.multithreading())
+            .field(
+                "world_slice",
+                &self.world_slice.as_ref().map(WorldSlice::rect),
+            )
+            .finish_non_exhaustive()
+    }
+}
+
+impl Default for Editor {
+    fn default() -> Self {
+        Self::new(EditorOptions::default())
+    }
+}
+
+impl Drop for Editor {
+    fn drop(&mut self) {
+        if let Err(error) = self.flush_buffer() {
+            log::error!("Failed to flush the block buffer of a dropped editor: {error}");
+        }
+        self.await_buffer_flushes(None);
+    }
+}
+
+impl Editor {
+    /// Creates an editor with the given settings. Palette blocks are sampled uniformly at random.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `options.multithreading` is set and `options.multithreading_workers` is 0.
+    pub fn new(options: EditorOptions) -> Self {
+        let client = Client::new(options.host)
+            .with_retries(options.retries)
+            .with_timeout(options.timeout);
+        let mut editor = Self {
+            client,
+            transform: options.transform,
+            dimension: options.dimension,
+            buffering: options.buffering,
+            buffer_limit: options.buffer_limit,
+            buffer: OrderedBlocks::default(),
+            command_buffer: Vec::new(),
+            caching: options.caching,
+            cache: OrderedBlocks::default(),
+            cache_limit: options.cache_limit,
+            multithreading_workers: options.multithreading_workers,
+            flush_pool: None,
+            updates: UpdateFlags {
+                do_block_updates: true,
+                spawn_drops: false,
+            },
+            buffer_do_block_updates: true,
+            world_slice: None,
+            world_slice_decay: None,
+            palette_picker: Box::new(|len| rand::random_range(0..len)),
+        };
+        editor.set_multithreading(options.multithreading);
+        editor
+    }
+
+    /// Replaces how blocks are picked from a palette: `picker(len)` returns an index below `len`.
+    /// gdrc addition (gdpc always uses `random.choice`), for deterministic placement.
+    pub fn set_palette_picker(&mut self, picker: impl FnMut(usize) -> usize + Send + 'static) {
+        self.palette_picker = Box::new(picker);
+    }
+
+    /// The local coordinate system: most methods without `_global` interpret positions relative
+    /// to it, and orient blocks from its point of view.
+    pub fn transform(&self) -> &Transform {
+        &self.transform
+    }
+
+    /// Mutable access to [`transform`](Self::transform).
+    pub fn transform_mut(&mut self) -> &mut Transform {
+        &mut self.transform
+    }
+
+    /// Sets [`transform`](Self::transform); a vector is taken as a translation.
+    pub fn set_transform(&mut self, transform: impl Into<Transform>) {
+        self.transform = transform.into();
+    }
+
+    /// Runs `f` with `transform` pushed onto [`transform`](Self::transform), then restores the
+    /// original transform (gdpc: the `pushTransform` context manager). Pass
+    /// `Transform::default()` to only restore. The transform is not restored if `f` panics.
+    pub fn push_transform<R>(
+        &mut self,
+        transform: impl Into<Transform>,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let original = self.transform;
+        self.transform.push(&transform.into());
+        let result = f(self);
+        self.transform = original;
+        result
+    }
+
+    /// The dimension this editor works in; `None` means the interface's default (the overworld).
+    pub fn dimension(&self) -> Option<&str> {
+        self.dimension.as_deref()
+    }
+
+    /// Sets [`dimension`](Self::dimension). A change flushes the buffer and clears the block cache
+    /// and the cached world slice; the transform is not adjusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if flushing fails; nothing is changed then.
+    pub fn set_dimension(&mut self, dimension: Option<&str>) -> Result<(), InterfaceError> {
+        if dimension != self.dimension.as_deref() {
+            self.flush_buffer()?;
+            self.cache.clear();
+            self.world_slice = None;
+            self.world_slice_decay = None;
+        }
+        self.dimension = dimension.map(str::to_owned);
+        Ok(())
+    }
+
+    /// Whether block placements are buffered and sent together once
+    /// [`buffer_limit`](Self::buffer_limit) blocks are buffered. Block lookups see buffered
+    /// blocks.
+    pub fn buffering(&self) -> bool {
+        self.buffering
+    }
+
+    /// Sets [`buffering`](Self::buffering); turning it off flushes the buffer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if flushing fails; nothing is changed then.
+    pub fn set_buffering(&mut self, buffering: bool) -> Result<(), InterfaceError> {
+        if self.buffering && !buffering {
+            self.flush_buffer()?;
+        }
+        self.buffering = buffering;
+        Ok(())
+    }
+
+    /// The block buffer size.
+    pub fn buffer_limit(&self) -> usize {
+        self.buffer_limit
+    }
+
+    /// Sets [`buffer_limit`](Self::buffer_limit), flushing if the buffer is that full already.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if flushing fails; the limit is changed anyway.
+    pub fn set_buffer_limit(&mut self, buffer_limit: usize) -> Result<(), InterfaceError> {
+        self.buffer_limit = buffer_limit;
+        if self.buffer.len() >= self.buffer_limit {
+            self.flush_buffer()?;
+        }
+        Ok(())
+    }
+
+    /// Whether the last [`cache_limit`](Self::cache_limit) placed and retrieved blocks are
+    /// cached, so lookups at those positions need no request. The buffer takes precedence.
+    pub fn caching(&self) -> bool {
+        self.caching
+    }
+
+    /// Sets [`caching`](Self::caching).
+    pub fn set_caching(&mut self, caching: bool) {
+        self.caching = caching;
+    }
+
+    /// The block cache size; 0 means unlimited. The cache evicts the least recently *written*
+    /// position (see `PORTING.md`).
+    pub fn cache_limit(&self) -> usize {
+        self.cache_limit
+    }
+
+    /// Sets [`cache_limit`](Self::cache_limit), evicting the oldest entries if needed.
+    pub fn set_cache_limit(&mut self, cache_limit: usize) {
+        self.cache_limit = cache_limit;
+        self.evict_cache();
+    }
+
+    /// Whether buffer flushes run on worker threads.
+    pub fn multithreading(&self) -> bool {
+        self.flush_pool.is_some()
+    }
+
+    /// Sets [`multithreading`](Self::multithreading). Turning it off waits for pending flushes.
+    ///
+    /// # Panics
+    ///
+    /// Panics when turning it on with [`multithreading_workers`](Self::multithreading_workers)
+    /// set to 0.
+    pub fn set_multithreading(&mut self, multithreading: bool) {
+        if multithreading && self.flush_pool.is_none() {
+            self.flush_pool = Some(FlushPool::new(self.multithreading_workers));
+            if self.multithreading_workers > 1 {
+                log::warn!(
+                    "Multithreading with more than one worker thread.\n\
+                     An editor has been set to use multithreaded buffer flushing with more than one\n\
+                     worker thread.\n\
+                     The editor can no longer guarantee that blocks will be placed in the same order\n\
+                     as they were sent. If buffering or caching is used, this can also cause the\n\
+                     caches to become inconsistent with the actual world.\n\
+                     Multithreading with more than one worker thread can speed up block placement on\n\
+                     some machines, which can be nice during development, but it is NOT RECOMMENDED\n\
+                     for production code."
+                );
+            }
+        } else if !multithreading {
+            self.flush_pool = None;
+        }
+    }
+
+    /// The number of buffer flush worker threads.
+    pub fn multithreading_workers(&self) -> usize {
+        self.multithreading_workers
+    }
+
+    /// Sets [`multithreading_workers`](Self::multithreading_workers), restarting the workers if
+    /// multithreading is on.
+    ///
+    /// # Panics
+    ///
+    /// Panics if multithreading is on and `workers` is 0.
+    pub fn set_multithreading_workers(&mut self, workers: usize) {
+        let restart = self.multithreading() && self.multithreading_workers != workers;
+        self.multithreading_workers = workers;
+        if restart {
+            self.set_multithreading(false);
+            self.set_multithreading(true);
+        }
+    }
+
+    /// Whether placed blocks get a block update, as when a player places them.
+    ///
+    /// Buffered placements always use the value the editor was created with (see `PORTING.md`).
+    pub fn do_block_updates(&self) -> bool {
+        self.updates.do_block_updates
+    }
+
+    /// Sets [`do_block_updates`](Self::do_block_updates); a change flushes the buffer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if flushing fails; nothing is changed then.
+    pub fn set_do_block_updates(&mut self, do_block_updates: bool) -> Result<(), InterfaceError> {
+        if self.buffering && do_block_updates != self.updates.do_block_updates {
+            self.flush_buffer()?;
+        }
+        self.updates.do_block_updates = do_block_updates;
+        Ok(())
+    }
+
+    /// Whether overwritten blocks drop as items (with their inventory).
+    pub fn spawn_drops(&self) -> bool {
+        self.updates.spawn_drops
+    }
+
+    /// Sets [`spawn_drops`](Self::spawn_drops); a change flushes the buffer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if flushing fails; nothing is changed then.
+    pub fn set_spawn_drops(&mut self, spawn_drops: bool) -> Result<(), InterfaceError> {
+        if self.buffering && spawn_drops != self.updates.spawn_drops {
+            self.flush_buffer()?;
+        }
+        self.updates.spawn_drops = spawn_drops;
+        Ok(())
+    }
+
+    /// How many times a request that fails to connect is retried.
+    pub fn retries(&self) -> u32 {
+        self.client.retries()
+    }
+
+    /// Sets [`retries`](Self::retries).
+    pub fn set_retries(&mut self, retries: u32) {
+        self.client = self.client.clone().with_retries(retries);
+    }
+
+    /// The timeout for each request.
+    pub fn timeout(&self) -> Option<Duration> {
+        self.client.timeout()
+    }
+
+    /// Sets [`timeout`](Self::timeout).
+    pub fn set_timeout(&mut self, timeout: Option<Duration>) {
+        self.client = self.client.clone().with_timeout(timeout);
+    }
+
+    /// The GDMC HTTP interface address.
+    pub fn host(&self) -> &str {
+        self.client.host()
+    }
+
+    /// Sets [`host`](Self::host). A change flushes the buffer, waits for pending flushes, and
+    /// clears the block cache and the cached world slice; the transform is not adjusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if flushing fails; nothing is changed then.
+    pub fn set_host(&mut self, host: impl Into<String>) -> Result<(), InterfaceError> {
+        let host = host.into();
+        if host != self.client.host() {
+            self.flush_buffer()?;
+            self.await_buffer_flushes(None);
+            self.cache.clear();
+            self.world_slice = None;
+            self.world_slice_decay = None;
+        }
+        self.client = Client::new(host)
+            .with_retries(self.client.retries())
+            .with_timeout(self.client.timeout());
+        Ok(())
+    }
+
+    /// The cached world slice (see [`cache_world_slice`](Self::cache_world_slice)).
+    pub fn world_slice(&self) -> Option<&WorldSlice> {
+        self.world_slice.as_ref()
+    }
+
+    /// Whether each block of the cached world slice is outdated, indexed `[x, y, z]` from the
+    /// slice's bounding box offset (so the lowest layer is `y = 0`). `None` without a cached
+    /// slice.
+    pub fn world_slice_decay(&self) -> Option<&Array3<bool>> {
+        self.world_slice_decay.as_ref()
+    }
+
+    /// Runs one or more commands (separated by newlines, without the leading `/`).
+    ///
+    /// With `position`, the command runs at `transform * position` ("~ ~ ~" is that position),
+    /// but the transform's rotation and flip do not apply to the command itself. With buffering
+    /// on and `sync_with_buffer`, the command is deferred until after the next buffer flush.
+    /// Failed commands are logged, not returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails.
+    pub fn run_command(
+        &mut self,
+        command: &str,
+        position: Option<IVec3>,
+        sync_with_buffer: bool,
+    ) -> Result<(), InterfaceError> {
+        let position = position.map(|position| self.transform.apply(position));
+        self.run_command_global(command, position, sync_with_buffer)
+    }
+
+    /// [`run_command`](Self::run_command), ignoring the transform.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails.
+    pub fn run_command_global(
+        &mut self,
+        command: &str,
+        position: Option<IVec3>,
+        sync_with_buffer: bool,
+    ) -> Result<(), InterfaceError> {
+        let command = match position {
+            Some(p) => format!("execute positioned {} {} {} run {command}", p.x, p.y, p.z),
+            None => command.to_owned(),
+        };
+        if self.buffering && sync_with_buffer {
+            self.command_buffer.push(command);
+            return Ok(());
+        }
+        let results = self
+            .client
+            .run_command(&command, self.dimension.as_deref())?;
+        if let Some(result) = results.first().filter(|result| !result.success) {
+            log::error!(
+                "Server returned error upon running command:\n  {}",
+                result.message.as_deref().unwrap_or("None")
+            );
+        }
+        Ok(())
+    }
+
+    /// Returns the build area set with `/setbuildarea`, in global coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InterfaceError::BuildAreaNotSet`] if no build area is set, or another error if
+    /// the request fails.
+    pub fn get_build_area(&self) -> Result<vector_tools::Box, InterfaceError> {
+        self.client.get_build_area()
+    }
+
+    /// Sets the build area (in global coordinates) and returns the new one.
+    ///
+    /// Sends the box's exclusive end as `/setbuildarea`'s inclusive end, so the build area grows
+    /// by one block along each axis (gdpc quirk).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request fails.
+    pub fn set_build_area(
+        &mut self,
+        build_area: &vector_tools::Box,
+    ) -> Result<vector_tools::Box, InterfaceError> {
+        let (begin, end) = (build_area.offset, build_area.end());
+        self.run_command_global(
+            &format!(
+                "setbuildarea {} {} {} {} {} {}",
+                begin.x, begin.y, begin.z, end.x, end.y, end.z
+            ),
+            None,
+            false,
+        )?;
+        self.get_build_area()
+    }
+
+    /// Returns the block at local `position`, oriented from the transform's point of view.
+    /// Invalid positions give `minecraft:void_air`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request is needed and fails.
+    pub fn get_block(&mut self, position: IVec3) -> Result<Block, InterfaceError> {
+        let mut block = self.get_block_global(self.transform.apply(position))?;
+        let inverse = self.transform.inverted();
+        block.transform(inverse.rotation(), inverse.flip());
+        Ok(block)
+    }
+
+    /// Returns the block at global `position`, from the cache, the buffer, the cached world slice
+    /// (if still valid there) or the interface, in that order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request is needed and fails.
+    pub fn get_block_global(&mut self, position: IVec3) -> Result<Block, InterfaceError> {
+        if self.caching {
+            if let Some(block) = self.cache.get(position) {
+                return Ok(block.clone());
+            }
+        }
+        if self.buffering {
+            if let Some(block) = self.buffer.get(position) {
+                return Ok(block.clone());
+            }
+        }
+        let block = match self.valid_world_slice(position) {
+            Some(slice) => slice.get_block_global(position),
+            None => self
+                .client
+                .get_blocks(position, None, self.dimension.as_deref(), true, true)?
+                .into_iter()
+                .next()
+                .map(|(_, block)| block)
+                .ok_or_else(|| InterfaceError::InvalidResponse("no block returned".to_owned()))?,
+        };
+        if self.caching {
+            self.cache_insert(position, block.clone());
+        }
+        Ok(block)
+    }
+
+    /// Returns the biome at local `position`; invalid positions give an empty string.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request is needed and fails.
+    pub fn get_biome(&self, position: IVec3) -> Result<String, InterfaceError> {
+        self.get_biome_global(self.transform.apply(position))
+    }
+
+    /// Returns the biome at global `position`, from the cached world slice (if still valid there)
+    /// or the interface.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request is needed and fails.
+    pub fn get_biome_global(&self, position: IVec3) -> Result<String, InterfaceError> {
+        if let Some(slice) = self.valid_world_slice(position) {
+            return Ok(slice.get_biome_global(position));
+        }
+        self.client
+            .get_biomes(position, None, self.dimension.as_deref())?
+            .into_iter()
+            .next()
+            .map(|(_, biome)| biome)
+            .ok_or_else(|| InterfaceError::InvalidResponse("no biome returned".to_owned()))
+    }
+
+    /// Places `block` (oriented from the transform's point of view) at local `position`.
+    ///
+    /// With `replace`, only replaces blocks with one of those IDs. "Nothing" blocks (no ID) are
+    /// skipped. Returns whether the placement succeeded; server-side failures are logged.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request fails.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `block` is an empty palette, or if `position` is in a cached world slice's
+    /// columns but above its height (gdpc quirk: `IndexError`, after the block was placed).
+    pub fn place_block<'b>(
+        &mut self,
+        position: IVec3,
+        block: impl Into<BlockOrPalette<'b>>,
+        replace: Option<&[&str]>,
+    ) -> Result<bool, InterfaceError> {
+        let blocks = block.into().transformed(&self.transform);
+        self.place_single_block_global(self.transform.apply(position), blocks.borrowed(), replace)
+    }
+
+    /// Places `block` at each local position, buffering while doing so. Palette blocks are
+    /// picked per position. Returns whether every placement succeeded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request fails; buffering then stays on (gdpc quirk).
+    ///
+    /// # Panics
+    ///
+    /// See [`place_block`](Self::place_block).
+    pub fn place_blocks<'b>(
+        &mut self,
+        positions: impl IntoIterator<Item = IVec3>,
+        block: impl Into<BlockOrPalette<'b>>,
+        replace: Option<&[&str]>,
+    ) -> Result<bool, InterfaceError> {
+        let transform = self.transform;
+        let blocks = block.into().transformed(&transform);
+        self.place_blocks_global(
+            positions
+                .into_iter()
+                .map(|position| transform.apply(position)),
+            blocks.borrowed(),
+            replace,
+        )
+    }
+
+    /// [`place_block`](Self::place_block), ignoring the transform.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request fails.
+    ///
+    /// # Panics
+    ///
+    /// See [`place_block`](Self::place_block).
+    pub fn place_block_global<'b>(
+        &mut self,
+        position: IVec3,
+        block: impl Into<BlockOrPalette<'b>>,
+        replace: Option<&[&str]>,
+    ) -> Result<bool, InterfaceError> {
+        self.place_single_block_global(position, block.into(), replace)
+    }
+
+    /// [`place_blocks`](Self::place_blocks), ignoring the transform.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request fails; buffering then stays on (gdpc quirk).
+    ///
+    /// # Panics
+    ///
+    /// See [`place_block`](Self::place_block).
+    pub fn place_blocks_global<'b>(
+        &mut self,
+        positions: impl IntoIterator<Item = IVec3>,
+        block: impl Into<BlockOrPalette<'b>>,
+        replace: Option<&[&str]>,
+    ) -> Result<bool, InterfaceError> {
+        let block = block.into();
+        let old_buffering = self.buffering;
+        self.set_buffering(true)?;
+        let mut success = true;
+        for position in positions {
+            success &= self.place_single_block_global(position, block, replace)?;
+        }
+        self.set_buffering(old_buffering)?;
+        Ok(success)
+    }
+
+    fn place_single_block_global(
+        &mut self,
+        position: IVec3,
+        block: BlockOrPalette<'_>,
+        replace: Option<&[&str]>,
+    ) -> Result<bool, InterfaceError> {
+        if let Some(replace) = replace {
+            let current = self.get_block_global(position)?;
+            if !current
+                .id
+                .as_deref()
+                .is_some_and(|id| replace.contains(&id))
+            {
+                return Ok(true);
+            }
+        }
+        let block = self.pick(block);
+        if block.is_nothing() {
+            return Ok(true);
+        }
+
+        if self.buffering {
+            if self.buffer.len() >= self.buffer_limit {
+                self.flush_buffer()?;
+            }
+            self.buffer.insert_last(position, block.clone());
+        } else {
+            let results = self.client.place_blocks(
+                [(position, block)],
+                self.dimension.as_deref(),
+                &BlockUpdates::Flags {
+                    do_block_updates: self.updates.do_block_updates,
+                    spawn_drops: self.updates.spawn_drops,
+                },
+            )?;
+            if let Some(Err(message)) = results.first() {
+                log::error!("Server returned error upon placing block:\n  {message}");
+                return Ok(false);
+            }
+        }
+
+        if self.caching {
+            self.cache_insert(position, block.clone());
+        }
+        self.mark_decayed(position);
+        Ok(true)
+    }
+
+    /// Sends the buffered blocks, then the buffered commands. With multithreading, this happens
+    /// on a worker thread (see [`await_buffer_flushes`](Self::await_buffer_flushes)), and errors
+    /// are logged instead of returned.
+    ///
+    /// Buffered blocks always get the block-update setting the editor was created with (gdpc
+    /// quirk).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request fails; the unsent part of the buffer is kept.
+    pub fn flush_buffer(&mut self) -> Result<(), InterfaceError> {
+        let updates = BlockUpdates::Flags {
+            do_block_updates: self.buffer_do_block_updates,
+            spawn_drops: self.updates.spawn_drops,
+        };
+        if let Some(pool) = &self.flush_pool {
+            let blocks = self.buffer.take();
+            let commands = std::mem::take(&mut self.command_buffer);
+            let client = self.client.clone();
+            let dimension = self.dimension.clone();
+            pool.submit(Box::new(move || {
+                let dimension = dimension.as_deref();
+                let result = (|| {
+                    if !blocks.is_empty() {
+                        flush_blocks(
+                            &client,
+                            dimension,
+                            &updates,
+                            blocks.iter().map(|(p, b)| (*p, b)),
+                        )?;
+                    }
+                    if !commands.is_empty() {
+                        flush_commands(&client, dimension, &commands)?;
+                    }
+                    Ok::<_, InterfaceError>(())
+                })();
+                if let Err(error) = result {
+                    log::error!("Multithreaded buffer flush failed: {error}");
+                }
+            }));
+            return Ok(());
+        }
+        let dimension = self.dimension.as_deref();
+        if !self.buffer.is_empty() {
+            flush_blocks(&self.client, dimension, &updates, self.buffer.iter())?;
+            self.buffer.clear();
+        }
+        if !self.command_buffer.is_empty() {
+            flush_commands(&self.client, dimension, &self.command_buffer)?;
+            self.command_buffer.clear();
+        }
+        Ok(())
+    }
+
+    /// Waits for pending multithreaded buffer flushes, for at most `timeout` if given.
+    pub fn await_buffer_flushes(&self, timeout: Option<Duration>) {
+        if let Some(pool) = &self.flush_pool {
+            pool.wait(timeout);
+        }
+    }
+
+    /// Loads the world slice of `rect` (global coordinates), or of the build area's rect if
+    /// `None`, with `heightmap_types` (default: all). The slice is not cached; see
+    /// [`cache_world_slice`](Self::cache_world_slice).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request fails or the chunk data is malformed.
+    pub fn load_world_slice(
+        &self,
+        rect: Option<Rect>,
+        heightmap_types: Option<&[&str]>,
+    ) -> Result<WorldSlice, EditorError> {
+        let rect = match rect {
+            Some(rect) => rect,
+            None => self.get_build_area()?.to_rect(),
+        };
+        Ok(WorldSlice::new(
+            &self.client,
+            rect,
+            self.dimension.as_deref(),
+            heightmap_types,
+        )?)
+    }
+
+    /// [`load_world_slice`](Self::load_world_slice), then caches the slice (replacing any cached
+    /// one) for faster block and biome lookups (gdpc: `loadWorldSlice(cache=True)`).
+    ///
+    /// The editor assumes only it changes that part of the world; call
+    /// [`update_world_slice`](Self::update_world_slice) after other changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request fails or the chunk data is malformed.
+    pub fn cache_world_slice(
+        &mut self,
+        rect: Option<Rect>,
+        heightmap_types: Option<&[&str]>,
+    ) -> Result<&WorldSlice, EditorError> {
+        let slice = self.load_world_slice(rect, heightmap_types)?;
+        let size = slice.bounding_box().size;
+        let extent = |n: i32| usize::try_from(n).unwrap_or(0);
+        self.world_slice_decay = Some(Array3::from_elem(
+            (extent(size.x), extent(size.y), extent(size.z)),
+            false,
+        ));
+        Ok(self.world_slice.insert(slice))
+    }
+
+    /// Reloads the cached world slice, for the same rect and heightmaps.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EditorError::NoWorldSliceCached`] if no slice is cached, or another error if
+    /// loading fails.
+    pub fn update_world_slice(&mut self) -> Result<&WorldSlice, EditorError> {
+        let slice = self
+            .world_slice
+            .as_ref()
+            .ok_or(EditorError::NoWorldSliceCached)?;
+        let rect = slice.rect();
+        let names: Vec<String> = slice
+            .heightmaps()
+            .iter()
+            .map(|(name, _)| name.clone())
+            .collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        self.cache_world_slice(Some(rect), Some(&names))
+    }
+
+    /// Returns the Minecraft version.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails.
+    pub fn get_minecraft_version(&self) -> Result<String, InterfaceError> {
+        self.client.get_version()
+    }
+
+    /// Checks that the interface can be reached, without retries.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails.
+    pub fn check_connection(&self) -> Result<(), InterfaceError> {
+        self.client.clone().with_retries(0).get_version().map(drop)
+    }
+
+    /// gdpc: `random.choice` for palettes.
+    fn pick<'b>(&mut self, block: BlockOrPalette<'b>) -> &'b Block {
+        match block {
+            BlockOrPalette::Block(block) => block,
+            BlockOrPalette::Palette(palette) => {
+                assert!(!palette.is_empty(), "cannot choose from an empty sequence");
+                &palette[(self.palette_picker)(palette.len())]
+            }
+        }
+    }
+
+    fn cache_insert(&mut self, position: IVec3, block: Block) {
+        self.cache.insert_last(position, block);
+        self.evict_cache();
+    }
+
+    fn evict_cache(&mut self) {
+        if self.cache_limit > 0 {
+            while self.cache.len() > self.cache_limit {
+                self.cache.pop_first();
+            }
+        }
+    }
+
+    /// The cached world slice, if it covers `position` and the block there is not outdated.
+    fn valid_world_slice(&self, position: IVec3) -> Option<&WorldSlice> {
+        let slice = self.world_slice.as_ref()?;
+        let decay = self.world_slice_decay.as_ref()?;
+        let bounds = slice.bounding_box();
+        if !bounds.contains(position) {
+            return None;
+        }
+        let local = position - bounds.offset;
+        let index = |n: i32| usize::try_from(n).ok();
+        let decayed = decay.get([index(local.x)?, index(local.y)?, index(local.z)?])?;
+        (!decayed).then_some(slice)
+    }
+
+    /// Marks `position` outdated in the cached world slice. Like gdpc, only checks the columns:
+    /// below the slice, y wraps around numpy-style; above it, this panics.
+    fn mark_decayed(&mut self, position: IVec3) {
+        let (Some(slice), Some(decay)) = (&self.world_slice, &mut self.world_slice_decay) else {
+            return;
+        };
+        if !slice.rect().contains(drop_y(position)) {
+            return;
+        }
+        let local = position - slice.bounding_box().offset;
+        let (size_x, size_y, size_z) = decay.dim();
+        let index = |n: i32, len: usize| {
+            numpy_index(n, len).unwrap_or_else(|| {
+                panic!("index {n} is out of bounds for the world slice decay axis with size {len}")
+            })
+        };
+        decay[[
+            index(local.x, size_x),
+            index(local.y, size_y),
+            index(local.z, size_z),
+        ]] = true;
+    }
+}

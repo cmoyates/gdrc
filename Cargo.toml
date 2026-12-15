@@ -5,15 +5,24 @@ edition = "2024"
 rust-version = "1.85"
 
 [dependencies]
+flate2 = "1.1.11"
+glam = "0.34.3"
+log = "0.4.35"
+ndarray = "0.17.2"
+rand = "0.10.5"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+# TLS off: the GDMC HTTP interface is plain HTTP on localhost.
+ureq = { version = "3.6.0", default-features = false }
 
-# Lints from BeautifulRust (lints/lints.toml), adapted for a binary crate: the
-# [lib]-only lints (missing_docs, missing_*_doc, exhaustive_enums, print_*) are
-# omitted. Restore them if this crate gains a library target.
+# Lints from BeautifulRust (lints/lints.toml).
 # CI enforces: cargo clippy --all-targets --all-features -- -D warnings
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "warn"
 missing_debug_implementations = "warn"
+missing_docs = "warn"
 unreachable_pub = "warn"
 rust_2018_idioms = { level = "warn", priority = -1 }
 
@@ -25,6 +34,8 @@ pedantic = { level = "warn", priority = -1 }
 unwrap_used = "warn"
 expect_used = "allow"
 panic_in_result_fn = "warn"
+missing_panics_doc = "warn"
+missing_errors_doc = "warn"
 missing_assert_message = "warn"
 
 # Suppressions must explain themselves and expire when no longer needed.
@@ -46,9 +57,14 @@ rc_buffer = "warn"
 string_add = "warn"
 wildcard_imports = "warn"
 
-# Debugging leftovers.
+# Evolution.
+exhaustive_enums = "warn"
+
+# Output and debugging leftovers.
 dbg_macro = "warn"
 todo = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
 
 # Casts that silently lose information.
 as_conversions = "warn"
@@ -60,3 +76,7 @@ module_name_repetitions = "allow"
 must_use_candidate = "allow"
 module_inception = "allow"
 enum_glob_use = "allow"
+
+[dev-dependencies]
+mockito = "1.7.2"
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }

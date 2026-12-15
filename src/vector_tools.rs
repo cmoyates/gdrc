@@ -2007,12 +2007,39 @@ impl<const N: usize> Grid<N> {
 
     /// numpy's `argwhere`: coordinates of the nonzero cells, in C order.
     fn argwhere(&self) -> Result<Vec<[i64; N]>, OverflowError> {
-        self.cells
-            .iter()
-            .enumerate()
-            .filter(|&(_, &cell)| cell != 0)
-            .map(|(flat, _)| self.unravel(flat))
-            .collect()
+        let mut found = Vec::new();
+        let Some(&row_len) = self.dims.last() else {
+            return Ok(found);
+        };
+        if row_len == 0 {
+            return Ok(found);
+        }
+        // Walk the rows along the last axis, advancing the outer coordinates like an odometer.
+        let mut coords = [0_i64; N];
+        let mut dims = [0_i64; N];
+        for (dim_i64, &dim) in dims.iter_mut().zip(&self.dims) {
+            *dim_i64 = i64::try_from(dim)?;
+        }
+        for row in self.cells.chunks_exact(row_len) {
+            // A cheap scan skips empty rows (most of a thickened line's grid).
+            if row.iter().any(|&cell| cell != 0) {
+                for (index, _) in row.iter().enumerate().filter(|&(_, &cell)| cell != 0) {
+                    let mut point = coords;
+                    if let Some(last) = point.last_mut() {
+                        *last = i64::try_from(index)?;
+                    }
+                    found.push(point);
+                }
+            }
+            for (coord, &dim) in coords.iter_mut().zip(&dims).rev().skip(1) {
+                *coord = coord.try_add(1)?;
+                if *coord < dim {
+                    break;
+                }
+                *coord = 0;
+            }
+        }
+        Ok(found)
     }
 
     /// skimage's `flood_fill(grid, seed, 1, connectivity=1)`.

@@ -3,6 +3,8 @@
 //! `test_fixtures_up_to_date` in Python becomes one Rust test per recorded function
 //! (`fixture_<name>`), each replaying every case in `tests/fixtures/vector_tools.json`.
 
+#![cfg(test)]
+
 pub mod common;
 
 use std::sync::LazyLock;
@@ -11,7 +13,7 @@ use common::{
     boolean, bv2, bv3, check_cases, int, iv2, iv2_list, iv3, iv3_list, j2, j2_list, j3, j3_list,
     load_fixture,
 };
-use gdrc::vector_tools::{self as vt, Box, IntVector, Rect};
+use gdrc::vector_tools::{self as vt, Box, IntVector, Rect, VectorToolsError};
 use glam::{IVec2, IVec3};
 use ndarray::Array;
 use serde_json::{Value, json};
@@ -71,20 +73,20 @@ fn run_case(name: &str, a: &Value) -> Value {
     let vec3 = |k: &str| iv3(&a[k]);
     let i = |k: &str| int(&a[k]);
     let b = |k: &str| boolean(&a[k]);
-    let dim = |k: &str| usize::try_from(int(&a[k])).expect("dimension");
+    let dim = |k: &str| usize::try_from(int(&a[k])).unwrap();
     match name {
-        "dropDimension" => j2(vt::drop_dimension(vec3("vec"), dim("dimension"))),
-        "addDimension" => j3(vt::add_dimension(vec2("vec"), dim("dimension"), i("value"))),
+        "dropDimension" => j2(vt::drop_dimension(vec3("vec"), dim("dimension")).unwrap()),
+        "addDimension" => j3(vt::add_dimension(vec2("vec"), dim("dimension"), i("value")).unwrap()),
         "dropY" => j2(vt::drop_y(vec3("vec"))),
         "addY" => j3(vt::add_y(vec2("vec"), i("y"))),
         "setY" => j3(vt::set_y(vec3("vec"), i("y"))),
-        "trueMod2D" => j2(vt::true_mod_2d(vec2("vec"), i("modulus"))),
-        "trueMod3D" => j3(vt::true_mod_3d(vec3("vec"), i("modulus"))),
-        "perpendicular" => j2(vt::perpendicular(vec2("vec"))),
-        "rotate2D" => j2(vt::rotate_2d(vec2("vec"), i("rotation"))),
-        "rotate3D" => j3(vt::rotate_3d(vec3("vec"), i("rotation"))),
-        "rotate2Ddeg" => j2(vt::rotate_2d_deg(vec2("vec"), i("degrees"))),
-        "rotate3Ddeg" => j3(vt::rotate_3d_deg(vec3("vec"), i("degrees"))),
+        "trueMod2D" => j2(vt::true_mod_2d(vec2("vec"), i("modulus")).unwrap()),
+        "trueMod3D" => j3(vt::true_mod_3d(vec3("vec"), i("modulus")).unwrap()),
+        "perpendicular" => j2(vt::perpendicular(vec2("vec")).unwrap()),
+        "rotate2D" => j2(vt::rotate_2d(vec2("vec"), i("rotation")).unwrap()),
+        "rotate3D" => j3(vt::rotate_3d(vec3("vec"), i("rotation")).unwrap()),
+        "rotate2Ddeg" => j2(vt::rotate_2d_deg(vec2("vec"), i("degrees")).unwrap()),
+        "rotate3Ddeg" => j3(vt::rotate_3d_deg(vec3("vec"), i("degrees")).unwrap()),
         "flipRotation2D" => json!(vt::flip_rotation_2d(i("rotation"), bv2(&a["flip"]))),
         "flipRotation3D" => json!(vt::flip_rotation_3d(i("rotation"), bv3(&a["flip"]))),
         "rotateSize2D" => j2(vt::rotate_size_2d(vec2("size"), i("rotation"))),
@@ -119,20 +121,20 @@ fn run_case(name: &str, a: &Value) -> Value {
         "distance" => either_pair(
             &a["vecA"],
             &a["vecB"],
-            |p, q| json!(vt::distance(p, q)),
-            |p, q| json!(vt::distance(p, q)),
+            |p, q| json!(vt::distance(p, q).unwrap()),
+            |p, q| json!(vt::distance(p, q).unwrap()),
         ),
         "distance2" => either_pair(
             &a["vecA"],
             &a["vecB"],
-            |p, q| json!(vt::distance2(p, q)),
-            |p, q| json!(vt::distance2(p, q)),
+            |p, q| json!(vt::distance2(p, q).unwrap()),
+            |p, q| json!(vt::distance2(p, q).unwrap()),
         ),
         "l1Distance" => either_pair(
             &a["vecA"],
             &a["vecB"],
-            |p, q| json!(vt::l1_distance(p, q)),
-            |p, q| json!(vt::l1_distance(p, q)),
+            |p, q| json!(vt::l1_distance(p, q).unwrap()),
+            |p, q| json!(vt::l1_distance(p, q).unwrap()),
         ),
         "orderedCorners2D" => {
             let (p, q) = vt::ordered_corners_2d(vec2("corner1"), vec2("corner2"));
@@ -147,80 +149,80 @@ fn run_case(name: &str, a: &Value) -> Value {
         }
 
         "Rect.begin" => j2(rect(a).begin()),
-        "Rect.end" => j2(rect(a).end()),
-        "Rect.last" => j2(rect(a).last()),
-        "Rect.middle" => j2(rect(a).middle()),
-        "Rect.center" => j2(rect(a).center()),
+        "Rect.end" => j2(rect(a).end().unwrap()),
+        "Rect.last" => j2(rect(a).last().unwrap()),
+        "Rect.middle" => j2(rect(a).middle().unwrap()),
+        "Rect.center" => j2(rect(a).center().unwrap()),
         "Rect.area" => json!(rect(a).area()),
-        "Rect.corners" => j2_list(rect(a).corners()),
-        "Rect.outline" => j2_list(rect(a).outline()),
-        "Rect.points" => j2_list(rect(a).points()),
+        "Rect.corners" => j2_list(rect(a).corners().unwrap()),
+        "Rect.outline" => j2_list(rect(a).outline().unwrap()),
+        "Rect.points" => j2_list(rect(a).points().unwrap()),
         "Rect.repr" => json!(rect(a).to_string()),
         "Rect.contains" => json!(rect(a).contains(vec2("vec"))),
-        "Rect.squaredDistanceToVec" => json!(rect(a).squared_distance_to_vec(vec2("vec"))),
-        "Rect.distanceToVec" => json!(rect(a).distance_to_vec(vec2("vec"))),
-        "Rect.translated" => rect_json(rect(a).translated(vec2("vec"))),
-        "Rect.centeredSubRectOffset" => j2(rect(a).centered_sub_rect_offset(vec2("vec"))),
-        "Rect.centeredSubRect" => rect_json(rect(a).centered_sub_rect(vec2("vec"))),
+        "Rect.squaredDistanceToVec" => json!(rect(a).squared_distance_to_vec(vec2("vec")).unwrap()),
+        "Rect.distanceToVec" => json!(rect(a).distance_to_vec(vec2("vec")).unwrap()),
+        "Rect.translated" => rect_json(rect(a).translated(vec2("vec")).unwrap()),
+        "Rect.centeredSubRectOffset" => j2(rect(a).centered_sub_rect_offset(vec2("vec")).unwrap()),
+        "Rect.centeredSubRect" => rect_json(rect(a).centered_sub_rect(vec2("vec")).unwrap()),
         "Rect.setEnd" => {
             let mut r = rect(a);
-            r.set_end(vec2("vec"));
+            r.set_end(vec2("vec")).unwrap();
             rect_json(r)
         }
         "Rect.setLast" => {
             let mut r = rect(a);
-            r.set_last(vec2("vec"));
+            r.set_last(vec2("vec")).unwrap();
             rect_json(r)
         }
         "Rect.collides" => {
             json!(rect(a).collides(&Rect::new(vec2("otherOffset"), vec2("otherSize"))))
         }
-        "Rect.dilated" => rect_json(rect(a).dilated(i("amount"))),
-        "Rect.eroded" => rect_json(rect(a).eroded(i("amount"))),
+        "Rect.dilated" => rect_json(rect(a).dilated(i("amount")).unwrap()),
+        "Rect.eroded" => rect_json(rect(a).eroded(i("amount")).unwrap()),
         "Rect.toBox" => box_json(rect(a).to_box(i("offsetY"), i("sizeY"))),
-        "Rect.between" => rect_json(Rect::between(vec2("cornerA"), vec2("cornerB"))),
-        "Rect.bounding" => rect_json(Rect::bounding(iv2_list(&a["points"])).expect("points")),
+        "Rect.between" => rect_json(Rect::between(vec2("cornerA"), vec2("cornerB")).unwrap()),
+        "Rect.bounding" => rect_json(Rect::bounding(iv2_list(&a["points"])).unwrap().unwrap()),
 
         "Box.begin" => j3(box_(a).begin()),
-        "Box.end" => j3(box_(a).end()),
-        "Box.last" => j3(box_(a).last()),
-        "Box.middle" => j3(box_(a).middle()),
-        "Box.center" => j3(box_(a).center()),
-        "Box.volume" => json!(box_(a).volume()),
-        "Box.corners" => j3_list(box_(a).corners()),
-        "Box.shell" => j3_list(box_(a).shell()),
-        "Box.wireframe" => j3_list(box_(a).wireframe()),
-        "Box.points" => j3_list(box_(a).points()),
+        "Box.end" => j3(box_(a).end().unwrap()),
+        "Box.last" => j3(box_(a).last().unwrap()),
+        "Box.middle" => j3(box_(a).middle().unwrap()),
+        "Box.center" => j3(box_(a).center().unwrap()),
+        "Box.volume" => json!(box_(a).volume().unwrap()),
+        "Box.corners" => j3_list(box_(a).corners().unwrap()),
+        "Box.shell" => j3_list(box_(a).shell().unwrap()),
+        "Box.wireframe" => j3_list(box_(a).wireframe().unwrap()),
+        "Box.points" => j3_list(box_(a).points().unwrap()),
         "Box.repr" => json!(box_(a).to_string()),
         "Box.toRect" => rect_json(box_(a).to_rect()),
         "Box.contains" => json!(box_(a).contains(vec3("vec"))),
-        "Box.squaredDistanceToVec" => json!(box_(a).squared_distance_to_vec(vec3("vec"))),
-        "Box.distanceToVec" => json!(box_(a).distance_to_vec(vec3("vec"))),
-        "Box.translated" => box_json(box_(a).translated(vec3("vec"))),
-        "Box.centeredSubBoxOffset" => j3(box_(a).centered_sub_box_offset(vec3("vec"))),
-        "Box.centeredSubBox" => box_json(box_(a).centered_sub_box(vec3("vec"))),
+        "Box.squaredDistanceToVec" => json!(box_(a).squared_distance_to_vec(vec3("vec")).unwrap()),
+        "Box.distanceToVec" => json!(box_(a).distance_to_vec(vec3("vec")).unwrap()),
+        "Box.translated" => box_json(box_(a).translated(vec3("vec")).unwrap()),
+        "Box.centeredSubBoxOffset" => j3(box_(a).centered_sub_box_offset(vec3("vec")).unwrap()),
+        "Box.centeredSubBox" => box_json(box_(a).centered_sub_box(vec3("vec")).unwrap()),
         "Box.setEnd" => {
             let mut x = box_(a);
-            x.set_end(vec3("vec"));
+            x.set_end(vec3("vec")).unwrap();
             box_json(x)
         }
         "Box.setLast" => {
             let mut x = box_(a);
-            x.set_last(vec3("vec"));
+            x.set_last(vec3("vec")).unwrap();
             box_json(x)
         }
         "Box.collides" => {
             json!(box_(a).collides(&Box::new(vec3("otherOffset"), vec3("otherSize"))))
         }
-        "Box.dilated" => box_json(box_(a).dilated(i("amount"))),
-        "Box.eroded" => box_json(box_(a).eroded(i("amount"))),
-        "Box.between" => box_json(Box::between(vec3("cornerA"), vec3("cornerB"))),
-        "Box.bounding" => box_json(Box::bounding(iv3_list(&a["points"])).expect("points")),
+        "Box.dilated" => box_json(box_(a).dilated(i("amount")).unwrap()),
+        "Box.eroded" => box_json(box_(a).eroded(i("amount")).unwrap()),
+        "Box.between" => box_json(Box::between(vec3("cornerA"), vec3("cornerB")).unwrap()),
+        "Box.bounding" => box_json(Box::bounding(iv3_list(&a["points"])).unwrap().unwrap()),
 
         "rectSlice" => {
             let array = Array::from_iter(0..30_i64)
                 .into_shape_with_order((6, 5))
-                .expect("shape");
+                .unwrap();
             let view = vt::rect_slice(&array, rect(a));
             Value::Array(
                 view.rows()
@@ -232,7 +234,7 @@ fn run_case(name: &str, a: &Value) -> Value {
         "boxSlice" => {
             let array = Array::from_iter(0..60_i64)
                 .into_shape_with_order((4, 3, 5))
-                .expect("shape");
+                .unwrap();
             let view = vt::box_slice(&array, box_(a));
             Value::Array(
                 view.outer_iter()
@@ -265,86 +267,103 @@ fn run_case(name: &str, a: &Value) -> Value {
             };
             j3_list(vt::loop_3d(begin, end))
         }
-        "cuboid2D" => j2_list(vt::cuboid_2d(vec2("corner1"), vec2("corner2"))),
-        "cuboid3D" => j3_list(vt::cuboid_3d(vec3("corner1"), vec3("corner2"))),
+        "cuboid2D" => j2_list(vt::cuboid_2d(vec2("corner1"), vec2("corner2")).unwrap()),
+        "cuboid3D" => j3_list(vt::cuboid_3d(vec3("corner1"), vec3("corner2")).unwrap()),
         "filled2D" => {
             let bounding = (!a["boundingRect"].is_null()).then(|| rect(&a["boundingRect"]));
-            j2_list(vt::filled_2d(
-                &iv2_list(&a["points"]),
-                vec2("seedPoint"),
-                bounding,
-                b("includeInputPoints"),
-            ))
+            j2_list(
+                vt::filled_2d(
+                    &iv2_list(&a["points"]),
+                    vec2("seedPoint"),
+                    bounding,
+                    b("includeInputPoints"),
+                )
+                .unwrap(),
+            )
         }
         "filled3D" => {
             let bounding = (!a["boundingBox"].is_null()).then(|| box_(&a["boundingBox"]));
-            j3_list(vt::filled_3d(
-                &iv3_list(&a["points"]),
-                vec3("seedPoint"),
-                bounding,
-                b("includeInputPoints"),
-            ))
+            j3_list(
+                vt::filled_3d(
+                    &iv3_list(&a["points"]),
+                    vec3("seedPoint"),
+                    bounding,
+                    b("includeInputPoints"),
+                )
+                .unwrap(),
+            )
         }
-        "line2D" => j2_list(vt::line_2d(vec2("begin"), vec2("end"), i("width"))),
-        "line3D" => j3_list(vt::line_3d(vec3("begin"), vec3("end"), i("width"))),
-        "lineSequence2D" => j2_list(vt::line_sequence_2d(&iv2_list(&a["points"]), b("closed"))),
-        "lineSequence3D" => j3_list(vt::line_sequence_3d(&iv3_list(&a["points"]), b("closed"))),
-        "circle" => j2_list(vt::circle(vec2("center"), i("diameter"), b("filled"))),
-        "fittingCircle" => j2_list(vt::fitting_circle(
-            vec2("corner1"),
-            vec2("corner2"),
-            b("filled"),
-        )),
-        "ellipse" => j2_list(vt::ellipse(vec2("center"), vec2("diameters"), b("filled"))),
-        "fittingEllipse" => j2_list(vt::fitting_ellipse(
-            vec2("corner1"),
-            vec2("corner2"),
-            b("filled"),
-        )),
-        "cylinder" => j3_list(vt::cylinder(
-            vec3("baseCenter"),
-            vec2("diameters"),
-            i("length"),
-            dim("axis"),
-            b("tube"),
-            b("hollow"),
-        )),
-        "fittingCylinder" => j3_list(vt::fitting_cylinder(
-            vec3("corner1"),
-            vec3("corner2"),
-            dim("axis"),
-            b("tube"),
-            b("hollow"),
-        )),
-        "ellipsoid" => j3_list(vt::ellipsoid(
-            vec3("center"),
-            vec3("diameters"),
-            b("hollow"),
-        )),
-        "fittingEllipsoid" => j3_list(vt::fitting_ellipsoid(
-            vec3("corner1"),
-            vec3("corner2"),
-            b("hollow"),
-        )),
-        "sphere" => j3_list(vt::sphere(vec3("center"), i("diameter"), b("hollow"))),
-        "fittingSphere" => j3_list(vt::fitting_sphere(
-            vec3("corner1"),
-            vec3("corner2"),
-            b("hollow"),
-        )),
-        "neighbors2D" => j2_list(vt::neighbors_2d(
-            vec2("point"),
-            Rect::new(IVec2::ZERO, IVec2::new(5, 4)),
-            b("diagonal"),
-            i("stride"),
-        )),
-        "neighbors3D" => j3_list(vt::neighbors_3d(
-            vec3("point"),
-            Box::new(IVec3::ZERO, IVec3::new(5, 4, 3)),
-            b("diagonal"),
-            i("stride"),
-        )),
-        _ => panic!("no Rust dispatch for fixture function {name}"),
+        "line2D" => j2_list(vt::line_2d(vec2("begin"), vec2("end"), i("width")).unwrap()),
+        "line3D" => j3_list(vt::line_3d(vec3("begin"), vec3("end"), i("width")).unwrap()),
+        "lineSequence2D" => {
+            j2_list(vt::line_sequence_2d(&iv2_list(&a["points"]), b("closed")).unwrap())
+        }
+        "lineSequence3D" => {
+            j3_list(vt::line_sequence_3d(&iv3_list(&a["points"]), b("closed")).unwrap())
+        }
+        "circle" => j2_list(vt::circle(vec2("center"), i("diameter"), b("filled")).unwrap()),
+        "fittingCircle" => {
+            j2_list(vt::fitting_circle(vec2("corner1"), vec2("corner2"), b("filled")).unwrap())
+        }
+        "ellipse" => j2_list(vt::ellipse(vec2("center"), vec2("diameters"), b("filled")).unwrap()),
+        "fittingEllipse" => {
+            j2_list(vt::fitting_ellipse(vec2("corner1"), vec2("corner2"), b("filled")).unwrap())
+        }
+        "cylinder" => j3_list(
+            vt::cylinder(
+                vec3("baseCenter"),
+                vec2("diameters"),
+                i("length"),
+                dim("axis"),
+                b("tube"),
+                b("hollow"),
+            )
+            .unwrap(),
+        ),
+        "fittingCylinder" => j3_list(
+            vt::fitting_cylinder(
+                vec3("corner1"),
+                vec3("corner2"),
+                dim("axis"),
+                b("tube"),
+                b("hollow"),
+            )
+            .unwrap(),
+        ),
+        "ellipsoid" => {
+            j3_list(vt::ellipsoid(vec3("center"), vec3("diameters"), b("hollow")).unwrap())
+        }
+        "fittingEllipsoid" => {
+            j3_list(vt::fitting_ellipsoid(vec3("corner1"), vec3("corner2"), b("hollow")).unwrap())
+        }
+        "sphere" => j3_list(vt::sphere(vec3("center"), i("diameter"), b("hollow")).unwrap()),
+        "fittingSphere" => {
+            j3_list(vt::fitting_sphere(vec3("corner1"), vec3("corner2"), b("hollow")).unwrap())
+        }
+        "neighbors2D" => j2_list(
+            vt::neighbors_2d(
+                vec2("point"),
+                Rect::new(IVec2::ZERO, IVec2::new(5, 4)),
+                b("diagonal"),
+                i("stride"),
+            )
+            .unwrap(),
+        ),
+        other => {
+            assert_eq!(
+                other, "neighbors3D",
+                "no Rust dispatch for fixture function {other}"
+            );
+            j3_list(
+                vt::neighbors_3d(
+                    vec3("point"),
+                    Box::new(IVec3::ZERO, IVec3::new(5, 4, 3)),
+                    b("diagonal"),
+                    i("stride"),
+                )
+                .unwrap(),
+            )
+        }
     }
 }
 
@@ -354,7 +373,7 @@ macro_rules! fixture_tests {
         $(
             #[test]
             fn $test() {
-                check_cases(&FIXTURE["cases"], $name, run_case);
+                check_cases(&FIXTURE.get("cases").unwrap(), $name, run_case);
             }
         )*
     };
@@ -470,9 +489,11 @@ fixture_tests! {
 #[test]
 fn test_fixtures_up_to_date() {
     // Every function recorded by gdpc has a Rust test above.
-    let recorded: Vec<&String> = FIXTURE["cases"]
+    let recorded: Vec<&String> = FIXTURE
+        .get("cases")
+        .unwrap()
         .as_object()
-        .expect("cases")
+        .unwrap()
         .keys()
         .collect();
     let missing: Vec<_> = recorded
@@ -487,12 +508,12 @@ fn test_fixtures_up_to_date() {
 
 #[test]
 fn test_constants() {
-    let constants = &FIXTURE["constants"];
+    let constants = FIXTURE.get("constants").unwrap();
     let sorted = |points: Value| -> Value {
-        let mut items = points.as_array().expect("list").clone();
+        let mut items = points.as_array().unwrap().clone();
         items.sort_by_key(|v| {
             v.as_array()
-                .expect("vec")
+                .unwrap()
                 .iter()
                 .filter_map(Value::as_i64)
                 .collect::<Vec<_>>()
@@ -571,77 +592,113 @@ fn test_constants() {
     ];
     for (name, actual, ordered) in cases {
         let actual = if ordered { actual } else { sorted(actual) };
-        assert_eq!(constants[name], actual, "{name}");
+        assert_eq!(constants.get(name).unwrap(), &actual, "{name}");
     }
 }
 
 #[test]
 fn test_middle_floors_but_centered_sub_rect_offset_truncates() {
     let r = Rect::new(IVec2::ZERO, IVec2::new(-3, -3));
-    assert_eq!(r.middle(), IVec2::new(-2, -2));
-    assert_eq!(r.centered_sub_rect_offset(IVec2::ZERO), IVec2::new(-1, -1));
+    assert_eq!(r.middle().unwrap(), IVec2::new(-2, -2), "middle floors");
+    assert_eq!(
+        r.centered_sub_rect_offset(IVec2::ZERO).unwrap(),
+        IVec2::new(-1, -1),
+        "centered_sub_rect_offset truncates"
+    );
 }
 
 #[test]
 fn test_get_dimensionality_sums_flat_indices() {
     let z = IVec3::ZERO;
-    assert_eq!(vt::get_dimensionality(z, IVec3::new(5, 0, 5)), (2, vec![1]));
-    assert_eq!(vt::get_dimensionality(z, IVec3::new(0, 5, 5)), (3, vec![0]));
+    assert_eq!(
+        vt::get_dimensionality(z, IVec3::new(5, 0, 5)),
+        (2, vec![1]),
+        "one flat side"
+    );
+    assert_eq!(
+        vt::get_dimensionality(z, IVec3::new(0, 5, 5)),
+        (3, vec![0]),
+        "flat index 0 sums to 0"
+    );
     assert_eq!(
         vt::get_dimensionality(z, IVec3::new(0, 0, 5)),
-        (2, vec![0, 1])
+        (2, vec![0, 1]),
+        "two flat sides"
     );
 }
 
 #[test]
 fn test_line_between_equal_points_is_empty() {
-    assert_eq!(vt::line_2d(IVec2::splat(2), IVec2::splat(2), 1), []);
-    assert_eq!(vt::line_3d(IVec3::ONE, IVec3::ONE, 1), []);
+    assert_eq!(
+        vt::line_2d(IVec2::splat(2), IVec2::splat(2), 1).unwrap(),
+        [],
+        "2D line between equal points"
+    );
+    assert_eq!(
+        vt::line_3d(IVec3::ONE, IVec3::ONE, 1).unwrap(),
+        [],
+        "3D line between equal points"
+    );
 }
 
 #[test]
 fn test_line_rounds_half_to_even() {
-    let points = vt::line_2d(IVec2::ZERO, IVec2::new(4, 1), 1);
+    let points = vt::line_2d(IVec2::ZERO, IVec2::new(4, 1), 1).unwrap();
     let expected = [(0, 0), (1, 0), (2, 0), (3, 1), (4, 1)].map(|(x, y)| IVec2::new(x, y));
-    assert_eq!(points, expected);
+    assert_eq!(points, expected, "half rounds to even");
 }
 
 #[test]
 fn test_true_mod_follows_python_modulo() {
-    assert_eq!(vt::true_mod_2d(IVec2::new(-7, 7), 3), IVec2::new(2, 1));
-    assert_eq!(vt::true_mod_2d(IVec2::new(-7, 7), -3), IVec2::new(-1, -2));
+    assert_eq!(
+        vt::true_mod_2d(IVec2::new(-7, 7), 3).unwrap(),
+        IVec2::new(2, 1),
+        "positive modulus"
+    );
+    assert_eq!(
+        vt::true_mod_2d(IVec2::new(-7, 7), -3).unwrap(),
+        IVec2::new(-1, -2),
+        "negative modulus"
+    );
 }
 
 #[test]
 fn test_box_wireframe_flat_box_has_duplicates() {
     let points: Vec<IVec3> = Box::new(IVec3::ZERO, IVec3::new(2, 1, 2))
         .wireframe()
+        .unwrap()
         .collect();
-    assert_eq!(points.len(), 8);
+    assert_eq!(points.len(), 8, "wireframe point count");
     let mut unique = points;
     unique.sort_by_key(IVec3::to_array);
     unique.dedup();
-    assert_eq!(unique.len(), 4);
+    assert_eq!(unique.len(), 4, "unique wireframe point count");
 }
 
 #[test]
 fn test_ellipsoid_yields_duplicate_octant_points() {
     assert_eq!(
-        vt::ellipsoid(IVec3::ZERO, IVec3::ONE, false),
-        vec![IVec3::ZERO; 8]
+        vt::ellipsoid(IVec3::ZERO, IVec3::ONE, false).unwrap(),
+        vec![IVec3::ZERO; 8],
+        "one point per octant"
     );
 }
 
 #[test]
 fn test_invalid_arguments_raise_value_error() {
-    let panics = |f: fn()| std::panic::catch_unwind(f).is_err();
-    assert!(panics(|| {
-        vt::drop_dimension(IVec3::new(1, 2, 3), 3);
-    }));
-    assert!(panics(|| {
-        vt::rotate_2d(IVec2::new(1, 2), 4);
-    }));
-    assert!(panics(|| {
-        vt::rotate_2d_deg(IVec2::new(1, 2), 45);
-    }));
+    assert_eq!(
+        vt::drop_dimension(IVec3::new(1, 2, 3), 3),
+        Err(VectorToolsError::InvalidDimension(3)),
+        "dimension 3"
+    );
+    assert_eq!(
+        vt::rotate_2d(IVec2::new(1, 2), 4),
+        Err(VectorToolsError::InvalidRotation(4)),
+        "rotation 4"
+    );
+    assert_eq!(
+        vt::rotate_2d_deg(IVec2::new(1, 2), 45),
+        Err(VectorToolsError::InvalidDegrees(45)),
+        "45 degrees"
+    );
 }

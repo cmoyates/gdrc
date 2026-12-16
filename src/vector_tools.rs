@@ -2343,7 +2343,15 @@ fn line_points<const N: usize>(
         *m = b.min(e);
     }
     let width = i64::from(width);
-    // GDPC uses a cube of side `max_delta + 2 * width`; each axis only needs its own extent (the
+    // GDPC's grid is a cube of side `max_delta + 2 * width` (`points` holds `max_delta + 1`
+    // points); its cell count overflowing is an error, as before.
+    let max_delta = i64::try_from(points.len())?.try_sub(1)?;
+    let cube_side = usize::try_from(max_delta.try_add(width.try_mul(2)?)?).unwrap_or(0);
+    let mut cube_cells = 1_usize;
+    for _ in 0..N {
+        cube_cells = cube_cells.try_mul(cube_side)?;
+    }
+    // Each axis only needs its own extent (the
     // thickened line spans local `1..delta + 2 * width` on it), which finds the same cells in the
     // same C order with far fewer empty cells to scan.
     let mut dims = [0_usize; N];
@@ -3022,5 +3030,15 @@ mod tests {
             let points = line_3d(begin, axis * (i32::MIN + 4), 3).unwrap();
             assert_eq!(points.iter().map(|p| p.min_element()).min(), Some(i32::MIN));
         }
+    }
+
+    /// GDPC sizes a thick line's grid as a `max_delta + 2 * width` cube: a line long enough for
+    /// that cube's cell count to overflow is an overflow error, even though GDRC's grid is
+    /// sized per axis and would fit.
+    #[test]
+    fn wide_line_cube_overflow_is_an_error() {
+        let result = line_3d(IVec3::ZERO, IVec3::new(3_000_000, 0, 0), 2);
+        assert!(result.is_err(), "expected an overflow error");
+        assert!(line_3d(IVec3::ZERO, IVec3::new(3_000_000, 0, 0), 1).is_ok());
     }
 }

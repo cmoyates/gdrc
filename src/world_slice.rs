@@ -274,7 +274,7 @@ impl ChunkSection {
             .ok_or_else(|| invalid(format!("block palette index {palette_index} out of range")))
     }
 
-    fn biome(&self, index: usize) -> Result<String, WorldSliceError> {
+    fn biome(&self, index: usize) -> Result<&str, WorldSliceError> {
         let palette_index = match &self.biomes {
             Some(bits) => bits.get(index)?,
             None => 0,
@@ -283,7 +283,21 @@ impl ChunkSection {
             .biome_palette
             .get(palette_index)
             .ok_or_else(|| invalid(format!("biome palette index {palette_index} out of range")))?;
-        Ok(biome.clone())
+        Ok(biome)
+    }
+
+    /// The biomes of this section's 4x4x4 groups with the number of groups of each, in the order
+    /// they are first found (groups in `loop_3d` order).
+    fn biome_counts(&self) -> Result<Vec<(&str, usize)>, WorldSliceError> {
+        let mut counts: Vec<(&str, usize)> = Vec::new();
+        for group in loop_3d(IVec3::ZERO, IVec3::splat(4)) {
+            let biome = self.biome(biome_group_index(group)?)?;
+            match counts.iter_mut().find(|(b, _)| *b == biome) {
+                Some((_, count)) => *count = count.try_add(1)?,
+                None => counts.push((biome, 1)),
+            }
+        }
+        Ok(counts)
     }
 }
 
@@ -799,7 +813,7 @@ impl WorldSlice {
             group(position.y),
             group(position.z),
         ))?;
-        section.biome(index)
+        Ok(section.biome(index)?.to_owned())
     }
 
     /// The biome ID at local `position`, or `""` if it is not loaded.
@@ -824,15 +838,13 @@ impl WorldSlice {
         let Some(section) = self.chunk_section_global(position)? else {
             return Ok(None);
         };
-        let mut counts: Vec<(String, usize)> = Vec::new();
-        for group in loop_3d(IVec3::ZERO, IVec3::splat(4)) {
-            let biome = section.biome(biome_group_index(group)?)?;
-            match counts.iter_mut().find(|(b, _)| *b == biome) {
-                Some((_, count)) => *count = count.try_add(1)?,
-                None => counts.push((biome, 1)),
-            }
-        }
-        Ok(Some(counts))
+        Ok(Some(
+            section
+                .biome_counts()?
+                .into_iter()
+                .map(|(biome, count)| (biome.to_owned(), count))
+                .collect(),
+        ))
     }
 
     /// The biome counts in the chunk section containing local `position`.
@@ -857,16 +869,17 @@ impl WorldSlice {
         &self,
         position: IVec3,
     ) -> Result<Option<String>, WorldSliceError> {
-        let Some(counts) = self.get_biome_counts_in_chunk_global(position)? else {
+        let Some(section) = self.chunk_section_global(position)? else {
             return Ok(None);
         };
+        let counts = section.biome_counts()?;
         let Some(max) = counts.iter().map(|(_, count)| *count).max() else {
             return Ok(None);
         };
         Ok(counts
             .into_iter()
             .find(|(_, count)| *count == max)
-            .map(|(biome, _)| biome))
+            .map(|(biome, _)| biome.to_owned()))
     }
 
     /// The most common biome in the chunk section containing local `position`.

@@ -85,3 +85,100 @@ fn slice_get_biome(bencher: Bencher<'_, '_>) {
             .count()
     });
 }
+
+// --- Realistic chunks (`world_data::realistic_world_nbt`): 24 sections, varied palettes ----
+
+/// Side lengths in chunks for the realistic data.
+const REALISTIC_CHUNKS: [usize; 2] = [4, 8];
+
+#[divan::bench(args = REALISTIC_CHUNKS)]
+fn real_nbt_decode(bencher: Bencher<'_, '_>, chunks: usize) {
+    let bytes = world_data::realistic_world_nbt(chunks, chunks).to_bytes();
+    bencher
+        .counter(divan::counter::BytesCount::new(bytes.len()))
+        .bench(|| NbtFile::from_bytes(black_box(&bytes)).unwrap());
+}
+
+#[divan::bench(args = REALISTIC_CHUNKS)]
+fn real_slice_from_nbt(bencher: Bencher<'_, '_>, chunks: usize) {
+    let nbt = world_data::realistic_world_nbt(chunks, chunks);
+    bencher
+        .with_inputs(|| nbt.clone())
+        .bench_values(|nbt| WorldSlice::from_nbt(rect(chunks), nbt, None).unwrap());
+}
+
+fn real_slice() -> WorldSlice {
+    WorldSlice::from_nbt(rect(4), world_data::realistic_world_nbt(4, 4), None).unwrap()
+}
+
+/// Every block of one chunk column (16×384×16, in x, y, z order as `loop_3d` gives), in a
+/// 4×4-chunk realistic slice (with block entities).
+#[divan::bench]
+fn real_get_block_column(bencher: Bencher<'_, '_>) {
+    let slice = real_slice();
+    let base = slice.bounding_box().offset;
+    let positions: Vec<IVec3> = loop_3d(base, base + IVec3::new(16, 384, 16)).collect();
+    bencher.counter(ItemsCount::new(positions.len())).bench(|| {
+        positions
+            .iter()
+            .filter(|&&position| slice.get_block(black_box(position)).is_ok())
+            .count()
+    });
+}
+
+/// 4096 blocks at scattered positions over the whole realistic slice.
+#[divan::bench]
+fn real_get_block_random(bencher: Bencher<'_, '_>) {
+    let slice = real_slice();
+    let base = slice.bounding_box().offset;
+    let mut seed: u32 = 99;
+    let positions: Vec<IVec3> = (0..4096)
+        .map(|_| {
+            let mut next = |bound: u32| {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                i32::try_from((seed >> 8) % bound).unwrap()
+            };
+            base + IVec3::new(next(64), next(384), next(64))
+        })
+        .collect();
+    bencher.counter(ItemsCount::new(positions.len())).bench(|| {
+        positions
+            .iter()
+            .filter(|&&position| slice.get_block(black_box(position)).is_ok())
+            .count()
+    });
+}
+
+/// The biome of every 4×4×4 group of one chunk column.
+#[divan::bench]
+fn real_get_biome_column(bencher: Bencher<'_, '_>) {
+    let slice = real_slice();
+    let base = slice.bounding_box().offset;
+    let positions: Vec<IVec3> = loop_3d(IVec3::ZERO, IVec3::new(4, 96, 4))
+        .map(|group| base + group * 4)
+        .collect();
+    bencher.counter(ItemsCount::new(positions.len())).bench(|| {
+        positions
+            .iter()
+            .filter(|&&position| slice.get_biome(black_box(position)).is_ok())
+            .count()
+    });
+}
+
+/// `get_primary_biome_in_chunk` for every section of one chunk column.
+#[divan::bench]
+fn real_primary_biome_column(bencher: Bencher<'_, '_>) {
+    let slice = real_slice();
+    let base = slice.bounding_box().offset;
+    let positions: Vec<IVec3> = (0..24).map(|y| base + IVec3::new(0, y * 16, 0)).collect();
+    bencher.counter(ItemsCount::new(positions.len())).bench(|| {
+        positions
+            .iter()
+            .filter_map(|&position| {
+                slice
+                    .get_primary_biome_in_chunk(black_box(position))
+                    .unwrap()
+            })
+            .count()
+    });
+}

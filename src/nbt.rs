@@ -428,11 +428,11 @@ impl Reader<'_> {
     }
 }
 
-fn write_length(out: &mut Vec<u8>, len: usize) {
+pub(crate) fn write_length(out: &mut Vec<u8>, len: usize) {
     out.extend(i32::try_from(len).unwrap_or(i32::MAX).to_be_bytes());
 }
 
-fn write_string(out: &mut Vec<u8>, value: &str) {
+pub(crate) fn write_string(out: &mut Vec<u8>, value: &str) {
     let bytes = value.as_bytes();
     let len = u16::try_from(bytes.len()).unwrap_or(u16::MAX);
     out.extend(len.to_be_bytes());

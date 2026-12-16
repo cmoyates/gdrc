@@ -12,7 +12,7 @@ use glam::IVec3;
 use super::position_hash::{PositionMap, PositionSet};
 use crate::block::Block;
 use crate::error::{OrOverflow, OverflowError, TryArith};
-use crate::nbt::{Compound, List, NbtFile, Tag};
+use crate::nbt::{TAG_END, write_length, write_string};
 
 /// A block to place at a position.
 pub(super) type Placement<'b> = (IVec3, &'b Block);
@@ -22,29 +22,51 @@ pub(super) type Placement<'b> = (IVec3, &'b Block);
 pub(super) const FILL_LIMIT: i32 = 32_768;
 
 const TAG_INT: u8 = 3;
+const TAG_STRING: u8 = 8;
+const TAG_LIST: u8 = 9;
 const TAG_COMPOUND: u8 = 10;
 
-fn int_list(vector: IVec3) -> Tag {
-    Tag::List(List {
-        element_type: TAG_INT,
-        items: vec![Tag::Int(vector.x), Tag::Int(vector.y), Tag::Int(vector.z)],
-    })
+/// Appends a named tag's header: its type and name.
+fn write_tag_header(out: &mut Vec<u8>, type_id: u8, name: &str) {
+    out.push(type_id);
+    write_string(out, name);
 }
 
-fn palette_entry(block: &Block) -> Tag {
-    let mut entry = Compound::new();
-    entry.push(
-        "Name",
-        Tag::String(block.id.as_deref().unwrap_or_default().to_owned()),
-    );
-    if !block.states.is_empty() {
-        let mut properties = Compound::new();
-        for (key, value) in block.states.iter() {
-            properties.push(key, Tag::String(value.to_owned()));
-        }
-        entry.push("Properties", Tag::Compound(properties));
+/// Appends a list of three ints (the payload of a `pos` or `size` tag).
+fn write_int_list(out: &mut Vec<u8>, vector: IVec3) {
+    out.push(TAG_INT);
+    write_length(out, 3);
+    for value in vector.to_array() {
+        out.extend(value.to_be_bytes());
     }
-    Tag::Compound(entry)
+}
+
+/// Appends a palette entry compound's payload: `Name`, then `Properties` if the block has
+/// states.
+fn write_palette_entry(out: &mut Vec<u8>, block: &Block) {
+    write_tag_header(out, TAG_STRING, "Name");
+    write_string(out, block.id.as_deref().unwrap_or_default());
+    if !block.states.is_empty() {
+        write_tag_header(out, TAG_COMPOUND, "Properties");
+        for (key, value) in block.states.iter() {
+            write_tag_header(out, TAG_STRING, key);
+            write_string(out, value);
+        }
+        out.push(TAG_END);
+    }
+    out.push(TAG_END);
+}
+
+/// The bytes of one `blocks` entry: `{pos: [x, y, z], state: s}` as a compound payload.
+const BLOCK_ENTRY_LEN: usize = 36;
+
+/// Appends one `blocks` entry (a compound payload of [`BLOCK_ENTRY_LEN`] bytes).
+fn write_block_entry(out: &mut Vec<u8>, position: IVec3, state: i32) {
+    write_tag_header(out, TAG_LIST, "pos");
+    write_int_list(out, position);
+    write_tag_header(out, TAG_INT, "state");
+    out.extend(state.to_be_bytes());
+    out.push(TAG_END);
 }
 
 /// A structure file and the world position of its origin (its blocks' minimum corner).
@@ -92,53 +114,53 @@ pub(super) fn structure_batch<'b>(
         });
     let size = max.try_sub(min)?.try_add(IVec3::ONE)?;
 
+    // The palette (in order of first appearance) and each block's palette index.
     let mut palette_index: HashMap<&Block, i32> = HashMap::new();
-    let mut palette = Vec::new();
-    let mut entries = Vec::with_capacity(placed.len());
-    for &(position, block) in &placed {
+    let mut palette: Vec<&Block> = Vec::new();
+    let mut states = Vec::with_capacity(placed.len());
+    for &(_, block) in &placed {
         let state = if let Some(&state) = palette_index.get(block) {
             state
         } else {
             let state = i32::try_from(palette.len()).or_overflow()?;
-            palette.push(palette_entry(block));
+            palette.push(block);
             palette_index.insert(block, state);
             state
         };
-        let mut entry = Compound::new();
-        entry.push("pos", int_list(position.try_sub(min)?));
-        entry.push("state", Tag::Int(state));
-        entries.push(Tag::Compound(entry));
+        states.push(state);
     }
 
-    let mut root = Compound::new();
-    root.push("DataVersion", Tag::Int(data_version));
-    root.push("size", int_list(size));
-    root.push(
-        "palette",
-        Tag::List(List {
-            element_type: TAG_COMPOUND,
-            items: palette,
-        }),
+    // Written directly, byte for byte as `NbtFile::to_bytes` writes the equivalent tag tree
+    // (`{DataVersion, size, palette, blocks, entities}`), without building that tree.
+    let mut nbt = Vec::with_capacity(
+        placed
+            .len()
+            .saturating_mul(BLOCK_ENTRY_LEN)
+            .saturating_add(palette.len().saturating_mul(64))
+            .saturating_add(128),
     );
-    root.push(
-        "blocks",
-        Tag::List(List {
-            element_type: TAG_COMPOUND,
-            items: entries,
-        }),
-    );
-    root.push(
-        "entities",
-        Tag::List(List {
-            element_type: TAG_COMPOUND,
-            items: Vec::new(),
-        }),
-    );
-    let nbt = NbtFile {
-        name: String::new(),
-        root,
+    nbt.push(TAG_COMPOUND);
+    write_string(&mut nbt, "");
+    write_tag_header(&mut nbt, TAG_INT, "DataVersion");
+    nbt.extend(data_version.to_be_bytes());
+    write_tag_header(&mut nbt, TAG_LIST, "size");
+    write_int_list(&mut nbt, size);
+    write_tag_header(&mut nbt, TAG_LIST, "palette");
+    nbt.push(TAG_COMPOUND);
+    write_length(&mut nbt, palette.len());
+    for block in palette {
+        write_palette_entry(&mut nbt, block);
     }
-    .to_bytes();
+    write_tag_header(&mut nbt, TAG_LIST, "blocks");
+    nbt.push(TAG_COMPOUND);
+    write_length(&mut nbt, placed.len());
+    for (&(position, _), &state) in placed.iter().zip(&states) {
+        write_block_entry(&mut nbt, position.try_sub(min)?, state);
+    }
+    write_tag_header(&mut nbt, TAG_LIST, "entities");
+    nbt.push(TAG_COMPOUND);
+    write_length(&mut nbt, 0);
+    nbt.push(TAG_END);
     Ok(StructureBatch {
         structure: Some(Structure { nbt, origin: min }),
         leftovers,
@@ -302,6 +324,127 @@ pub(super) fn split_fill<'b>(
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    use crate::nbt::{Compound, List, NbtFile, Tag};
+
+    fn int_list(vector: IVec3) -> Tag {
+        Tag::List(List {
+            element_type: TAG_INT,
+            items: vec![Tag::Int(vector.x), Tag::Int(vector.y), Tag::Int(vector.z)],
+        })
+    }
+
+    fn palette_entry(block: &Block) -> Tag {
+        let mut entry = Compound::new();
+        entry.push(
+            "Name",
+            Tag::String(block.id.as_deref().unwrap_or_default().to_owned()),
+        );
+        if !block.states.is_empty() {
+            let mut properties = Compound::new();
+            for (key, value) in block.states.iter() {
+                properties.push(key, Tag::String(value.to_owned()));
+            }
+            entry.push("Properties", Tag::Compound(properties));
+        }
+        Tag::Compound(entry)
+    }
+
+    /// The structure NBT as the tag-tree encoder writes it: the reference for the direct writer.
+    fn structure_nbt_via_tags(blocks: &[(IVec3, &Block)], data_version: i32) -> Vec<u8> {
+        let placed: Vec<_> = blocks
+            .iter()
+            .filter(|(_, block)| block.data.is_none())
+            .collect();
+        let first = placed.first().unwrap().0;
+        let min = placed
+            .iter()
+            .fold(first, |min, (position, _)| min.min(*position));
+        let max = placed
+            .iter()
+            .fold(first, |max, (position, _)| max.max(*position));
+        let mut palette_index: HashMap<&Block, i32> = HashMap::new();
+        let mut palette = Vec::new();
+        let mut entries = Vec::new();
+        for &&(position, block) in &placed {
+            let state = *palette_index.entry(block).or_insert_with(|| {
+                palette.push(palette_entry(block));
+                i32::try_from(palette.len().checked_sub(1).unwrap()).unwrap()
+            });
+            let mut entry = Compound::new();
+            entry.push("pos", int_list(position.try_sub(min).unwrap()));
+            entry.push("state", Tag::Int(state));
+            entries.push(Tag::Compound(entry));
+        }
+        let mut root = Compound::new();
+        root.push("DataVersion", Tag::Int(data_version));
+        root.push(
+            "size",
+            int_list(max.try_sub(min).unwrap().try_add(IVec3::ONE).unwrap()),
+        );
+        for (name, items) in [
+            ("palette", palette),
+            ("blocks", entries),
+            ("entities", Vec::new()),
+        ] {
+            root.push(
+                name,
+                Tag::List(List {
+                    element_type: TAG_COMPOUND,
+                    items,
+                }),
+            );
+        }
+        NbtFile {
+            name: String::new(),
+            root,
+        }
+        .to_bytes()
+    }
+
+    #[test]
+    fn direct_structure_nbt_matches_the_tag_tree_encoder() {
+        let stone = Block::new("minecraft:stone");
+        let stairs = Block {
+            states: crate::block::BlockStates::from([("facing", "east"), ("half", "top")]),
+            ..Block::new("minecraft:oak_stairs")
+        };
+        let nameless = Block {
+            id: None,
+            ..Block::new("minecraft:air")
+        };
+        let unicode = Block::new("minecraft:é_custom");
+        let chest = Block {
+            data: Some("{Items:[]}".into()),
+            ..Block::new("minecraft:chest")
+        };
+        let palette = [&stone, &stairs, &nameless, &unicode, &chest];
+        let mut seed: u32 = 1;
+        let mut blocks = Vec::new();
+        for index in 0..2000 {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            let coordinate = |shift: u32| i32::try_from((seed >> shift) % 64).unwrap() - 40;
+            let block = *palette
+                .get(usize::try_from(seed >> 28).unwrap() % palette.len())
+                .unwrap();
+            blocks.push((
+                IVec3::new(coordinate(4), coordinate(10), coordinate(16)) * (index % 3 + 1),
+                block,
+            ));
+        }
+        for count in [1, 2, 17, blocks.len()] {
+            let blocks = blocks.get(..count).unwrap();
+            if blocks.iter().all(|(_, block)| block.data.is_some()) {
+                continue;
+            }
+            let batch = structure_batch(blocks.iter().copied(), 4671).unwrap();
+            assert_eq!(
+                batch.structure.unwrap().nbt,
+                structure_nbt_via_tags(blocks, 4671),
+                "{count} blocks"
+            );
+        }
+    }
 
     fn covered_positions(boxes: &[FillBox]) -> Vec<IVec3> {
         let mut out = Vec::new();

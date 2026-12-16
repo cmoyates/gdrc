@@ -115,18 +115,27 @@ pub(super) fn structure_batch<'b>(
     let size = max.try_sub(min)?.try_add(IVec3::ONE)?;
 
     // The palette (in order of first appearance) and each block's palette index.
+    // Buffered blocks mostly repeat the previous entry's (shared) block: the pointer check skips
+    // hashing the whole block for those.
     let mut palette_index: HashMap<&Block, i32> = HashMap::new();
     let mut palette: Vec<&Block> = Vec::new();
     let mut states = Vec::with_capacity(placed.len());
+    let mut previous: Option<(&Block, i32)> = None;
     for &(_, block) in &placed {
-        let state = if let Some(&state) = palette_index.get(block) {
-            state
-        } else {
-            let state = i32::try_from(palette.len()).or_overflow()?;
-            palette.push(block);
-            palette_index.insert(block, state);
-            state
+        let state = match previous {
+            Some((previous_block, state)) if std::ptr::eq(previous_block, block) => state,
+            _ => {
+                if let Some(&state) = palette_index.get(block) {
+                    state
+                } else {
+                    let state = i32::try_from(palette.len()).or_overflow()?;
+                    palette.push(block);
+                    palette_index.insert(block, state);
+                    state
+                }
+            }
         };
+        previous = Some((block, state));
         states.push(state);
     }
 
@@ -274,25 +283,29 @@ pub(super) fn split_fill<'b>(
     mode: &str,
     min_volume: i32,
 ) -> Result<(Vec<FillCommand<'b>>, Vec<Placement<'b>>), OverflowError> {
-    let mut groups: HashMap<&Block, Vec<IVec3>> = HashMap::new();
-    let mut order: Vec<&Block> = Vec::new();
+    // Groups in order of first appearance. As in `structure_batch`, a pointer check against the
+    // previous block skips hashing it.
+    let mut group_index: HashMap<&Block, usize> = HashMap::new();
+    let mut groups: Vec<(&Block, Vec<IVec3>)> = Vec::new();
+    let mut previous: Option<(&Block, usize)> = None;
     for &(position, block) in blocks {
-        groups
-            .entry(block)
-            .or_insert_with(|| {
-                order.push(block);
-                Vec::new()
-            })
-            .push(position);
+        let group = match previous {
+            Some((previous_block, group)) if std::ptr::eq(previous_block, block) => group,
+            _ => *group_index.entry(block).or_insert_with(|| {
+                groups.push((block, Vec::new()));
+                groups.len().saturating_sub(1)
+            }),
+        };
+        previous = Some((block, group));
+        if let Some((_, positions)) = groups.get_mut(group) {
+            positions.push(position);
+        }
     }
     let mut commands = Vec::new();
     let mut filled = PositionSet::default();
-    for block in order {
-        let Some(positions) = groups.get(block) else {
-            continue;
-        };
+    for (block, positions) in groups {
         let mut block_string = None;
-        for fill_box in merge_boxes(positions)? {
+        for fill_box in merge_boxes(&positions)? {
             let FillBox { from, to } = fill_box;
             let size = to.try_sub(from)?.try_add(IVec3::ONE)?;
             if size.x.try_mul(size.y)?.try_mul(size.z)? < min_volume {

@@ -852,16 +852,7 @@ impl WorldSlice {
     ///
     /// Returns an error if the chunk data is corrupt (a palette index out of range).
     pub fn get_biome_global(&self, position: IVec3) -> Result<String, WorldSliceError> {
-        let Some(section) = self.chunk_section_global(position)? else {
-            return Ok(String::new());
-        };
-        let group = |v: i32| v.rem_euclid(16).div_euclid(4);
-        let index = biome_group_index(IVec3::new(
-            group(position.x),
-            group(position.y),
-            group(position.z),
-        ))?;
-        Ok(section.biome(index)?.to_owned())
+        self.biome_str_global(position).map(str::to_owned)
     }
 
     /// The biome ID at local `position`, or `""` if it is not loaded.
@@ -871,6 +862,35 @@ impl WorldSlice {
     /// See [`get_biome_global`](Self::get_biome_global).
     pub fn get_biome(&self, position: IVec3) -> Result<String, WorldSliceError> {
         self.get_biome_global(self.to_global(position)?)
+    }
+
+    /// Like [`get_biome_global`](Self::get_biome_global), borrowing the biome ID from the slice
+    /// instead of allocating a `String` (not in GDPC).
+    ///
+    /// # Errors
+    ///
+    /// See [`get_biome_global`](Self::get_biome_global).
+    pub fn biome_str_global(&self, position: IVec3) -> Result<&str, WorldSliceError> {
+        let Some(section) = self.chunk_section_global(position)? else {
+            return Ok("");
+        };
+        let group = |v: i32| v.rem_euclid(16).div_euclid(4);
+        let index = biome_group_index(IVec3::new(
+            group(position.x),
+            group(position.y),
+            group(position.z),
+        ))?;
+        section.biome(index)
+    }
+
+    /// Like [`get_biome`](Self::get_biome), borrowing the biome ID from the slice instead of
+    /// allocating a `String` (not in GDPC).
+    ///
+    /// # Errors
+    ///
+    /// See [`get_biome_global`](Self::get_biome_global).
+    pub fn biome_str(&self, position: IVec3) -> Result<&str, WorldSliceError> {
+        self.biome_str_global(self.to_global(position)?)
     }
 
     /// The biomes in the chunk section containing global `position`, with the number of 4x4x4

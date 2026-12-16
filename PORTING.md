@@ -388,6 +388,7 @@ becomes a rotation by 2.
 | `box` | `bounding_box()` (`box` is a reserved word) |
 | `heightmaps: dict[str, ndarray]` | `heightmaps() -> &[(String, Array2<i32>)]` (request order), `heightmap(name)` |
 | `getChunkSectionPosition[Global]`, `getBlockStateTag[Global]`, `getBlock[Global]`, `getBiome[Global]`, `getBiomeCountsInChunk[Global]`, `getPrimaryBiomeInChunk[Global]` | snake_case with `_global` suffix; counts are `Vec<(String, usize)>` in first-seen order (GDPC's dict order) |
+| (none) | `biome_str[_global](position) -> Result<&str, WorldSliceError>`: `get_biome[_global]` without allocating a `String` (GDRC addition; same results and errors, `""` if not loaded; #25) |
 | `TypeError` for a non-`Rect` | the type system |
 | `KeyError`/`IndexError`/`ValueError` on malformed chunk data; `MalformedFileError` on bad NBT | `WorldSliceError::InvalidChunkData` / `WorldSliceError::Nbt` |
 
@@ -396,7 +397,9 @@ bit-packed block states, biomes and heightmaps (full, single-palette, empty and 
 sections; block entities), loads it with `interface.getChunks` patched, and records properties,
 heightmaps, ~340 local and 40 global lookups per scenario, chunk biome counts, the chunk request,
 and three error cases. The Rust tests load the same bytes with `from_nbt` (and once through
-`new` with mockito, checking the request); named tests map one-to-one.
+`new` with mockito, checking the request); named tests map one-to-one. GDRC-only:
+`biome_str_matches_get_biome` checks `biome_str[_global]` against `get_biome[_global]` across and
+just outside every scenario's chunks and height range.
 
 Preserved quirks:
 - Heightmaps use `ceil(log2(ySize))` bits per entry (Minecraft: `ceil(log2(ySize + 1))`), so a

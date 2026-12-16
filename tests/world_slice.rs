@@ -363,3 +363,45 @@ fn test_skipped_sections_have_no_blocks() {
         "skipped section has no biome counts"
     );
 }
+
+/// `biome_str` / `biome_str_global` (GDRC-only, borrowed) agree with `get_biome` /
+/// `get_biome_global` everywhere: across and just outside every scenario's loaded chunks and
+/// height range, and at the fixture positions.
+#[test]
+fn biome_str_matches_get_biome() {
+    for scenario in scenarios() {
+        let slice = load(scenario).unwrap();
+        let chunks = slice.chunk_rect();
+        let begin = chunks.offset.checked_mul(IVec2::splat(16)).unwrap() - IVec2::ONE;
+        let end = chunks
+            .offset
+            .checked_add(chunks.size)
+            .unwrap()
+            .checked_mul(IVec2::splat(16))
+            .unwrap()
+            + IVec2::ONE;
+        let ys = slice.y_begin().checked_sub(1).unwrap()..=slice.y_end();
+        for x in (begin.x..=end.x).step_by(3) {
+            for z in (begin.y..=end.y).step_by(3) {
+                for y in ys.clone().step_by(5) {
+                    let position = IVec3::new(x, y, z);
+                    assert_eq!(
+                        format!("{:?}", slice.biome_str_global(position)),
+                        format!("{:?}", slice.get_biome_global(position)),
+                        "{} global {position}",
+                        scenario["repr"]
+                    );
+                }
+            }
+        }
+        for expected in scenario["positions"].as_array().unwrap() {
+            let position = iv3(&expected["position"]);
+            assert_eq!(
+                format!("{:?}", slice.biome_str(position)),
+                format!("{:?}", slice.get_biome(position)),
+                "{} local {position}",
+                scenario["repr"]
+            );
+        }
+    }
+}

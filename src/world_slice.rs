@@ -2,7 +2,6 @@
 //!
 //! Chunk format: <https://minecraft.wiki/Chunk_format>.
 
-use std::collections::HashMap;
 use std::fmt;
 use std::sync::OnceLock;
 
@@ -14,6 +13,7 @@ use crate::block::{Block, block_entity_snbt};
 use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::interface::{Client, InterfaceError};
 use crate::nbt::{Compound, NbtError, NbtFile, Tag};
+use crate::position_hash::PositionMap;
 use crate::vector_tools::{Box, Rect, add_y, loop_2d, loop_3d};
 
 /// The heightmaps loaded when no types are given.
@@ -303,7 +303,7 @@ pub struct WorldSlice {
     heightmaps: Vec<(String, Array2<i32>)>,
     /// Per loaded chunk (index `z * chunk_rect.size.x + x`), its sections sorted by y index.
     sections: Vec<Vec<(i32, ChunkSection)>>,
-    block_entities: HashMap<IVec3, Compound>,
+    block_entities: PositionMap<Compound>,
     y_begin: i32,
     y_size: i32,
     y_end: i32,
@@ -416,7 +416,7 @@ impl WorldSlice {
             heightmaps,
             chunks_entry: chunks_entry.unwrap_or(0),
             sections: Vec::new(),
-            block_entities: HashMap::new(),
+            block_entities: PositionMap::default(),
             y_begin,
             y_size,
             y_end,

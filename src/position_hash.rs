@@ -11,8 +11,12 @@ use std::hash::{BuildHasherDefault, Hasher};
 const MULTIPLIER: u64 = 0xf135_7aea_2e62_a9c5;
 
 /// Multiply-rotate hasher for small integer keys such as `IVec3`.
+#[expect(
+    clippy::redundant_pub_crate,
+    reason = "crate-internal module: `pub` here would trip the denied `unreachable_pub`"
+)]
 #[derive(Debug, Default, Clone, Copy)]
-pub(super) struct PositionHasher {
+pub(crate) struct PositionHasher {
     state: u64,
 }
 
@@ -60,7 +64,11 @@ impl Hasher for PositionHasher {
 }
 
 /// A `HashMap` keyed by positions, hashed with [`PositionHasher`].
-pub(super) type PositionMap<V> = HashMap<glam::IVec3, V, BuildHasherDefault<PositionHasher>>;
+#[expect(
+    clippy::redundant_pub_crate,
+    reason = "crate-internal module: `pub` here would trip the denied `unreachable_pub`"
+)]
+pub(crate) type PositionMap<V> = HashMap<glam::IVec3, V, BuildHasherDefault<PositionHasher>>;
 
 #[cfg(test)]
 mod tests {

@@ -16,6 +16,7 @@ pub mod minecraft_tools;
 pub mod model;
 pub mod nbt;
 pub mod nbt_tools;
+pub(crate) mod position_hash;
 pub mod transform;
 pub mod utils;
 pub mod vector_tools;

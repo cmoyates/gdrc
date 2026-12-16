@@ -4,7 +4,6 @@
 //! and caching, multithreaded buffer flushing and a cached [`WorldSlice`].
 
 mod bulk;
-mod position_hash;
 
 use std::collections::VecDeque;
 use std::fmt;
@@ -23,10 +22,10 @@ use crate::block::Block;
 use crate::block_state_tools::InvalidRotationStateError;
 use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::interface::{BlockUpdates, Client, DEFAULT_HOST, InterfaceError, StructurePlacement};
+use crate::position_hash::PositionMap;
 use crate::transform::Transform;
 use crate::vector_tools::{self, Rect, Rotation, VectorToolsError, drop_y};
 use crate::world_slice::{WorldSlice, WorldSliceError, numpy_index};
-use position_hash::PositionMap;
 
 /// An error from an [`Editor`] operation.
 #[derive(Debug, Error)]

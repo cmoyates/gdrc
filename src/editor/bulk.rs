@@ -9,10 +9,10 @@ use std::collections::HashMap;
 
 use glam::IVec3;
 
-use super::position_hash::PositionMap;
 use crate::block::Block;
 use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::nbt::{TAG_END, write_length, write_string};
+use crate::position_hash::PositionMap;
 
 /// A block to place at a position.
 pub(super) type Placement<'b> = (IVec3, &'b Block);
@@ -485,8 +485,8 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
 
-    use super::super::position_hash::PositionMap as ReferenceMap;
     use crate::nbt::{Compound, List, NbtFile, Tag};
+    use crate::position_hash::PositionMap as ReferenceMap;
 
     /// The original hash-map implementation: the reference for `merge_boxes`.
     /// Covers `positions` (all distinct) exactly with boxes of at most [`FILL_LIMIT`] blocks, by

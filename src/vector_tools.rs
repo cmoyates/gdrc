@@ -2829,46 +2829,86 @@ fn ellipsoid_positive(
         terms(shape.y, radii.y),
         terms(shape.z, radii.z),
     );
-    let mut solid = Vec::with_capacity(if hollow { volume } else { 0 });
     let mut points = Vec::new();
+    if hollow {
+        let solid = solid_cells(&terms_x, &terms_y, &terms_z, volume);
+        return hollow_surface(shape, &solid, size_y, size_z, &octants, points);
+    }
     for (x, &term_x) in (0..).zip(&terms_x) {
         for (y, &term_y) in (0..).zip(&terms_y) {
             for (z, &term_z) in (0..).zip(&terms_z) {
                 let e_val = term_x + term_y + term_z;
                 let local = IVec3::new(x, y, z);
                 let in_line_with_center = local.cmpeq(IVec3::ZERO).bitmask().count_ones() >= 2;
-                let inside = e_val <= 1.0 && (!in_line_with_center || e_val < 1.0);
-                if hollow {
-                    solid.push(inside);
-                } else if inside {
+                if e_val <= 1.0 && (!in_line_with_center || e_val < 1.0) {
                     points.extend(octants(local)?);
                 }
             }
         }
     }
-    if hollow {
-        let plane = size_y.try_mul(size_z)?;
-        for x in 0..shape.x.try_sub(1)? {
-            let plane_start = usize::try_from(x)?.try_mul(plane)?;
-            for y in 0..shape.y.try_sub(1)? {
-                let row_start = plane_start.try_add(usize::try_from(y)?.try_mul(size_z)?)?;
-                let row = |start: usize| solid.get(start..).unwrap_or_default();
-                let (here, next_x, next_y) = (
-                    row(row_start),
-                    row(row_start.try_add(plane)?),
-                    row(row_start.try_add(size_z)?),
-                );
-                let next_z = here.get(1..).unwrap_or_default();
-                for ((((z, &solid_here), &solid_x), &solid_y), &solid_z) in
-                    (0..shape.z.try_sub(1)?)
-                        .zip(here)
-                        .zip(next_x)
-                        .zip(next_y)
-                        .zip(next_z)
-                {
-                    if solid_here && (!solid_x || !solid_y || !solid_z) {
-                        points.extend(octants(IVec3::new(x, y, z))?);
-                    }
+    Ok(points)
+}
+
+/// The positive octant's cells inside the ellipsoid (`e_val <= 1`, or `< 1` in line with the
+/// center), x-major. Each z-row is computed branch-free so it vectorizes; the in-line rule only
+/// applies at `z == 0` or on the `x == y == 0` row.
+fn solid_cells(terms_x: &[f64], terms_y: &[f64], terms_z: &[f64], volume: usize) -> Vec<bool> {
+    let mut solid = vec![false; volume];
+    let mut rows = solid.chunks_exact_mut(terms_z.len().max(1));
+    for (x, &term_x) in terms_x.iter().enumerate() {
+        for (y, &term_y) in terms_y.iter().enumerate() {
+            let Some(row) = rows.next() else {
+                return solid;
+            };
+            let base = term_x + term_y;
+            for (cell, &term_z) in row.iter_mut().zip(terms_z) {
+                *cell = base + term_z <= 1.0;
+            }
+            // In line with the center: two of the three coordinates are 0.
+            let in_line = match (x == 0, y == 0) {
+                (true, true) => &mut row[..],
+                (true, false) | (false, true) => row.get_mut(..1).unwrap_or_default(),
+                (false, false) => &mut [],
+            };
+            for (cell, &term_z) in in_line.iter_mut().zip(terms_z) {
+                *cell = base + term_z < 1.0;
+            }
+        }
+    }
+    solid
+}
+
+/// The cells of `solid` (x-major, `size_y` by `size_z` per plane) with an outside neighbor in
+/// +x, +y or +z, mirrored by `octants`, appended to `points` in x, y, z order. Cells on the last
+/// plane, row or column are never included (like GDPC).
+fn hollow_surface(
+    shape: IVec3,
+    solid: &[bool],
+    size_y: usize,
+    size_z: usize,
+    octants: &impl Fn(IVec3) -> Result<[IVec3; 8], OverflowError>,
+    mut points: Vec<IVec3>,
+) -> Result<Vec<IVec3>, VectorToolsError> {
+    let plane = size_y.try_mul(size_z)?;
+    for x in 0..shape.x.try_sub(1)? {
+        let plane_start = usize::try_from(x)?.try_mul(plane)?;
+        for y in 0..shape.y.try_sub(1)? {
+            let row_start = plane_start.try_add(usize::try_from(y)?.try_mul(size_z)?)?;
+            let row = |start: usize| solid.get(start..).unwrap_or_default();
+            let (here, next_x, next_y) = (
+                row(row_start),
+                row(row_start.try_add(plane)?),
+                row(row_start.try_add(size_z)?),
+            );
+            let next_z = here.get(1..).unwrap_or_default();
+            for ((((z, &solid_here), &solid_x), &solid_y), &solid_z) in (0..shape.z.try_sub(1)?)
+                .zip(here)
+                .zip(next_x)
+                .zip(next_y)
+                .zip(next_z)
+            {
+                if solid_here && (!solid_x || !solid_y || !solid_z) {
+                    points.extend(octants(IVec3::new(x, y, z))?);
                 }
             }
         }

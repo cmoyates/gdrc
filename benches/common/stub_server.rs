@@ -17,7 +17,7 @@ pub fn request_count() -> usize {
 
 /// A minimal GDMC HTTP interface on `127.0.0.1`.
 ///
-/// `GET /chunks` serves the given chunk data, `GET /blocks` one stone block and `POST /command`
+/// `GET /chunks` serves the given chunk data, `GET /blocks` stone for the box asked and `POST /command`
 /// one success per command line (so `fill` commands succeed, as on a real server); every other
 /// request gets `[]` (an empty result list, which the editor accepts for `PUT /blocks`). Keep-alive, one thread per
 /// connection. Runs until the process exits.
@@ -82,7 +82,9 @@ fn serve(stream: TcpStream, chunks: &[u8]) {
             command_results.push(b']');
             &command_results
         } else if request_line.starts_with("GET /blocks") {
-            br#"[{"x": 0, "y": 0, "z": 0, "id": "minecraft:stone", "state": {}, "data": "{}"}]"#
+            command_results.clear();
+            stone_box(&request_line, &mut command_results);
+            &command_results
         } else {
             b"[]"
         };
@@ -94,6 +96,54 @@ fn serve(stream: TcpStream, chunks: &[u8]) {
             return;
         }
     }
+}
+
+/// Writes the `GET /blocks` answer for `request_line`: stone at every position of the box it
+/// asks for (`x`, `y`, `z`, and `dx`, `dy`, `dz` counted from there, 1 by default), with state
+/// and data when it asks for them, as the interface lists them (x, then y, then z).
+fn stone_box(request_line: &str, out: &mut Vec<u8>) {
+    let query = request_line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|target| target.split_once('?'))
+        .map_or("", |(_, query)| query);
+    let param = |key: &str, default: i32| {
+        query
+            .split('&')
+            .filter_map(|pair| pair.split_once('='))
+            .find(|(name, _)| *name == key)
+            .and_then(|(_, value)| value.parse().ok())
+            .unwrap_or(default)
+    };
+    let axis = |origin: i32, size: i32| {
+        if size >= 0 {
+            origin..origin.saturating_add(size)
+        } else {
+            origin.saturating_add(size)..origin
+        }
+    };
+    let extras: &[u8] = if query.contains("includeState=True") {
+        br#", "state": {}, "data": "{}"}"#
+    } else {
+        b"}"
+    };
+    out.push(b'[');
+    for x in axis(param("x", 0), param("dx", 1)) {
+        for y in axis(param("y", 0), param("dy", 1)) {
+            for z in axis(param("z", 0), param("dz", 1)) {
+                if out.len() > 1 {
+                    out.push(b',');
+                }
+                write!(
+                    out,
+                    r#"{{"x": {x}, "y": {y}, "z": {z}, "id": "minecraft:stone""#
+                )
+                .ok();
+                out.extend_from_slice(extras);
+            }
+        }
+    }
+    out.push(b']');
 }
 
 /// Reads one request; returns its request line and body.

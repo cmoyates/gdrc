@@ -7,7 +7,7 @@ use glam::IVec3;
 use thiserror::Error;
 
 use crate::block::Block;
-use crate::editor::{Editor, EditorError};
+use crate::editor::{Editor, EditorError, ReplaceReads};
 use crate::error::{OverflowError, TryArith};
 use crate::transform::Transform;
 use crate::vector_tools::Box;
@@ -148,17 +148,35 @@ impl Model {
     ) -> Result<(), ModelError> {
         editor
             .push_transform(transform, |editor| {
-                for position in Box::new(IVec3::ZERO, self.size).points()? {
-                    let Some(block) = self.get_block(position)? else {
-                        continue;
-                    };
-                    let mut block_to_place = block.clone();
-                    if let Some(&id) = substitutions.get(&block.id.as_deref()) {
-                        block_to_place.id = Some(id.into());
+                let place_all = |editor: &mut Editor| -> Result<(), ModelError> {
+                    for position in Box::new(IVec3::ZERO, self.size).points()? {
+                        let Some(block) = self.get_block(position)? else {
+                            continue;
+                        };
+                        let mut block_to_place = block.clone();
+                        if let Some(&id) = substitutions.get(&block.id.as_deref()) {
+                            block_to_place.id = Some(id.into());
+                        }
+                        editor.place_block(position, &block_to_place, replace)?;
                     }
-                    editor.place_block(position, &block_to_place, replace)?;
+                    Ok(())
+                };
+                if replace.is_none() || editor.replace_reads() != ReplaceReads::Batched {
+                    return place_all(editor);
                 }
-                Ok(())
+                // Read the blocks to replace up front, up to the first position that fails to
+                // transform (placing stops there anyway).
+                let mut targets = Vec::new();
+                for position in Box::new(IVec3::ZERO, self.size).points()? {
+                    if self.get_block(position)?.is_none() {
+                        continue;
+                    }
+                    match editor.transform().apply(position) {
+                        Ok(target) => targets.push(target),
+                        Err(_) => break,
+                    }
+                }
+                editor.with_replace_snapshot(&targets, place_all)
             })
             .map_err(EditorError::from)?
     }

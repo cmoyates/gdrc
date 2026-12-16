@@ -9,7 +9,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
 use gdrc::block::{Block, BlockStates};
-use gdrc::editor::{BlockOrPalette, Editor, EditorError, EditorOptions, FlushMethod, Palette};
+use gdrc::editor::{
+    BlockOrPalette, Editor, EditorError, EditorOptions, FlushMethod, Palette, ReplaceReads,
+};
 use gdrc::transform::Transform;
 use gdrc::vector_tools::{Box, Rect, Rotation};
 use gdrc::world_slice::WorldSlice;
@@ -325,8 +327,9 @@ pub fn editor_for(settings: &Value, host: String) -> Editor {
     let flag = |key: &str| settings.get(key).and_then(Value::as_bool).unwrap_or(false);
     let defaults = EditorOptions::default();
     let mut editor = Editor::new(EditorOptions {
-        // gdpc flushes with PUT /blocks.
+        // gdpc flushes with PUT /blocks, and reads each block a `replace` filter checks on its own.
         flush_method: FlushMethod::Blocks,
+        replace_reads: ReplaceReads::PerBlock,
         transform: settings
             .get("transform")
             .map_or_else(Transform::default, transform_from),

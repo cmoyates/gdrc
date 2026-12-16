@@ -15,6 +15,7 @@ use glam::{BVec2, BVec3, IVec2, IVec3};
 use serde_json::{Value, json};
 
 pub mod scenario;
+pub mod world_server;
 
 /// Loads `tests/fixtures/<module>.json`.
 ///

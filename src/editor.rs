@@ -22,7 +22,7 @@ use crate::block::Block;
 use crate::block_state_tools::InvalidRotationStateError;
 use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::interface::{BlockUpdates, Client, DEFAULT_HOST, InterfaceError, StructurePlacement};
-use crate::position_hash::PositionMap;
+use crate::position_hash::{PositionMap, PositionSet};
 use crate::transform::Transform;
 use crate::vector_tools::{self, Rect, Rotation, VectorToolsError, drop_y};
 use crate::world_slice::{WorldSlice, WorldSliceError, numpy_index};
@@ -456,6 +456,36 @@ pub enum FlushMethod {
     Auto,
 }
 
+/// How a `replace` filter reads the blocks it would overwrite. GDRC addition.
+///
+/// With `replace`, a placement only overwrites blocks with one of the given IDs, so the editor
+/// first reads the block at each position: from the block cache, the buffer, or a cached world
+/// slice if they have it, else from the server. Reading one block per request is slow: for a 16³
+/// cube, 4096 requests (about 1.5 s against a real server).
+///
+/// Writing a hand-made loop of single [`Editor::place_block`] calls always reads per block: use
+/// [`Editor::place_blocks`] (or a `geometry::place_*` function) instead.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ReplaceReads {
+    /// One request per block, when it is placed, like GDPC.
+    PerBlock,
+    /// The default (GDRC divergence). Multi-block placements ([`Editor::place_blocks`], every
+    /// `geometry::place_*` function, [`Model::build`](crate::model::Model::build)) read the
+    /// blocks the cache, buffer and world slice don't have before placing, one request per
+    /// 16×16×16 section they touch.
+    ///
+    /// The result is the same as with `PerBlock`, except that blocks other programs or players
+    /// change while the call runs are not seen: the reads are a snapshot taken at the start of
+    /// the call. The call's own placements are seen as before. If a read fails, the call fails
+    /// before placing anything. Blocks read this way (IDs only) are not added to the block cache.
+    #[default]
+    Batched,
+}
+
+/// The edge of the cubes [`ReplaceReads::Batched`] reads with one request: a chunk section.
+const REPLACE_READ_CELL: i32 = 16;
+
 /// Smallest box [`FlushMethod::Auto`] sends as a `fill` command. Measured on a mixed scene
 /// (terrain, a house, a dome, a tower; 30k blocks): 16 was 1.6x slower than 64, and 64 to 256
 /// were equal within noise.
@@ -600,6 +630,8 @@ pub struct EditorOptions {
     pub host: String,
     /// See [`Editor::flush_method`]. GDRC addition.
     pub flush_method: FlushMethod,
+    /// See [`Editor::replace_reads`]. GDRC addition.
+    pub replace_reads: ReplaceReads,
 }
 
 impl Default for EditorOptions {
@@ -619,6 +651,7 @@ impl Default for EditorOptions {
             timeout: None,
             host: DEFAULT_HOST.to_owned(),
             flush_method: FlushMethod::Auto,
+            replace_reads: ReplaceReads::Batched,
         }
     }
 }
@@ -661,6 +694,10 @@ pub struct Editor {
     /// The shared copy of the last placed (first) block, reused while equal blocks are placed:
     /// saves an allocation per call, and lets bulk flushes recognize repeated blocks by pointer.
     last_shared: Option<Arc<Block>>,
+    replace_reads: ReplaceReads,
+    /// During a batched `replace` placement: the IDs read for it, by position. Positions the
+    /// call places are removed, so later visits read them again.
+    replace_snapshot: Option<PositionMap<Arc<str>>>,
 }
 
 /// The default palette picker: uniform, like GDPC's `random.choice`.
@@ -686,7 +723,8 @@ enum DataVersion {
 
 /// A cached world slice with, for each of its blocks, whether it is outdated.
 struct CachedWorldSlice {
-    slice: WorldSlice,
+    /// Shared: see [`Editor::set_world_slice`] and [`Editor::world_slice_shared`].
+    slice: Arc<WorldSlice>,
     /// Indexed `[x, y, z]` from the slice's bounding box offset; the shape of its bounding box.
     decay: Array3<bool>,
 }
@@ -752,6 +790,8 @@ impl Editor {
             last_shared: None,
             flush_method: options.flush_method,
             data_version: DataVersion::Unknown,
+            replace_reads: options.replace_reads,
+            replace_snapshot: None,
         };
         editor.set_multithreading(options.multithreading);
         editor
@@ -986,6 +1026,18 @@ impl Editor {
         self.flush_method = flush_method;
     }
 
+    /// How `replace` filters read the blocks they would overwrite; see [`ReplaceReads`]. GDRC
+    /// addition.
+    #[must_use]
+    pub const fn replace_reads(&self) -> ReplaceReads {
+        self.replace_reads
+    }
+
+    /// Sets [`replace_reads`](Self::replace_reads). It applies from the next placement on.
+    pub const fn set_replace_reads(&mut self, replace_reads: ReplaceReads) {
+        self.replace_reads = replace_reads;
+    }
+
     /// How many times a request that fails to connect is retried.
     #[must_use]
     pub const fn retries(&self) -> u32 {
@@ -1037,7 +1089,39 @@ impl Editor {
     /// The cached world slice (see [`cache_world_slice`](Self::cache_world_slice)).
     #[must_use]
     pub fn world_slice(&self) -> Option<&WorldSlice> {
-        self.world_slice.as_ref().map(|cached| &cached.slice)
+        self.world_slice.as_ref().map(|cached| &*cached.slice)
+    }
+
+    /// A shared handle to the cached world slice, to read it while the editor is borrowed
+    /// mutably (for example while placing). GDRC addition.
+    ///
+    /// The handle keeps the slice as it is now: after
+    /// [`update_world_slice`](Self::update_world_slice) or
+    /// [`cache_world_slice`](Self::cache_world_slice), the editor uses a new slice and the handle
+    /// still has the old one. The editor's own placements are not written into either: it only
+    /// marks them outdated ([`world_slice_decay`](Self::world_slice_decay)).
+    #[must_use]
+    pub fn world_slice_shared(&self) -> Option<Arc<WorldSlice>> {
+        self.world_slice
+            .as_ref()
+            .map(|cached| Arc::clone(&cached.slice))
+    }
+
+    /// Makes `slice` the cached world slice (replacing any cached one), for faster block and
+    /// biome lookups and `replace` filters: use it when you loaded the slice yourself (for
+    /// example with [`load_world_slice`](Self::load_world_slice)) and want the editor to read
+    /// it too, without loading it twice. Keep a clone of the `Arc` to read it yourself. GDRC
+    /// addition.
+    ///
+    /// The editor takes the slice as current: none of its blocks are marked outdated. Set it
+    /// before placing blocks in its area; blocks this editor placed after the slice was loaded
+    /// would otherwise read as they were. Like [`cache_world_slice`](Self::cache_world_slice),
+    /// the editor assumes only it changes that part of the world.
+    pub fn set_world_slice(&mut self, slice: Arc<WorldSlice>) {
+        let size = slice.bounding_box().size;
+        let extent = |n: i32| usize::try_from(n).unwrap_or(0);
+        let decay = Array3::from_elem((extent(size.x), extent(size.y), extent(size.z)), false);
+        self.world_slice = Some(CachedWorldSlice { slice, decay });
     }
 
     /// Whether each block of the cached world slice is outdated, indexed `[x, y, z]` from the
@@ -1304,11 +1388,122 @@ impl Editor {
         self.set_buffering(true)?;
         let block = SharedBlocks::new(block, &mut self.last_shared);
         let mut success = true;
-        for position in positions {
-            success &= self.place_single_block_global(position?, &block, replace)?;
+        if replace.is_some() && self.replace_reads == ReplaceReads::Batched {
+            // The positions up to the first that fails: those are placed, then the call fails.
+            let mut collected = Vec::new();
+            let mut failure = None;
+            for position in positions {
+                match position {
+                    Ok(position) => collected.push(position),
+                    Err(error) => {
+                        failure = Some(error);
+                        break;
+                    }
+                }
+            }
+            self.with_replace_snapshot(&collected, |editor| {
+                for &position in &collected {
+                    success &= editor.place_single_block_global(position, &block, replace)?;
+                }
+                Ok::<_, EditorError>(())
+            })?;
+            if let Some(error) = failure {
+                return Err(error);
+            }
+        } else {
+            for position in positions {
+                success &= self.place_single_block_global(position?, &block, replace)?;
+            }
         }
         self.set_buffering(old_buffering)?;
         Ok(success)
+    }
+
+    /// Runs `f` with the blocks at `positions` read for a `replace` filter in a few requests
+    /// ([`ReplaceReads::Batched`]), then drops what was read. Inside an outer call, uses its
+    /// reads.
+    pub(crate) fn with_replace_snapshot<R, E: From<EditorError>>(
+        &mut self,
+        positions: &[IVec3],
+        f: impl FnOnce(&mut Self) -> Result<R, E>,
+    ) -> Result<R, E> {
+        if self.replace_snapshot.is_some() {
+            return f(self);
+        }
+        self.replace_snapshot = self.read_for_replace(positions).map_err(E::from)?;
+        let result = f(self);
+        self.replace_snapshot = None;
+        result
+    }
+
+    /// The IDs at the `positions` the cache, buffer and world slice can't answer, read with one
+    /// `GET /blocks` per 16³ section they touch (the box around them in it). `None` if fewer than
+    /// two need reading: one read is one request either way.
+    fn read_for_replace(
+        &self,
+        positions: &[IVec3],
+    ) -> Result<Option<PositionMap<Arc<str>>>, EditorError> {
+        let mut seen = PositionSet::default();
+        // Per section: the smallest and largest corner of the positions to read in it.
+        let mut boxes: PositionMap<(IVec3, IVec3)> = PositionMap::default();
+        let mut needed = 0_usize;
+        for &position in positions {
+            if !seen.insert(position) || self.answers_locally(position)? {
+                continue;
+            }
+            needed = needed.saturating_add(1);
+            let section = IVec3::new(
+                position.x.div_euclid(REPLACE_READ_CELL),
+                position.y.div_euclid(REPLACE_READ_CELL),
+                position.z.div_euclid(REPLACE_READ_CELL),
+            );
+            boxes
+                .entry(section)
+                .and_modify(|(min, max)| {
+                    *min = min.min(position);
+                    *max = max.max(position);
+                })
+                .or_insert((position, position));
+        }
+        if needed < 2 {
+            return Ok(None);
+        }
+        let mut boxes: Vec<(IVec3, (IVec3, IVec3))> = boxes.into_iter().collect();
+        boxes.sort_unstable_by_key(|(section, _)| section.to_array());
+        let mut ids = PositionMap::default();
+        ids.reserve(needed);
+        for (_, (min, max)) in boxes {
+            let size = max.try_sub(min)?.try_add(IVec3::ONE)?;
+            let blocks =
+                self.client
+                    .get_blocks(min, Some(size), self.dimension.as_deref(), false, false)?;
+            for (position, block) in blocks {
+                if let Some(id) = block.id {
+                    ids.insert(position, id);
+                }
+            }
+        }
+        Ok(Some(ids))
+    }
+
+    /// Whether [`get_block_global`](Self::get_block_global) answers `position` without a
+    /// request: from the block cache, the buffer or a valid world slice.
+    fn answers_locally(&self, position: IVec3) -> Result<bool, OverflowError> {
+        Ok((self.caching && self.cache.get(position).is_some())
+            || (self.buffering && self.buffer.get(position).is_some())
+            || self.valid_world_slice(position)?.is_some())
+    }
+
+    /// The ID at `position` for a `replace` filter: from a batched read if there is one for it
+    /// and nothing nearer answers, else as [`get_block_global`](Self::get_block_global) reads it.
+    fn id_for_replace(&mut self, position: IVec3) -> Result<Option<Arc<str>>, EditorError> {
+        if let Some(ids) = &self.replace_snapshot
+            && let Some(id) = ids.get(&position)
+            && !self.answers_locally(position)?
+        {
+            return Ok(Some(Arc::clone(id)));
+        }
+        Ok(self.get_block_global(position)?.id)
     }
 
     fn place_single_block_global(
@@ -1318,12 +1513,8 @@ impl Editor {
         replace: Option<&[&str]>,
     ) -> Result<bool, EditorError> {
         if let Some(replace) = replace {
-            let current = self.get_block_global(position)?;
-            if !current
-                .id
-                .as_deref()
-                .is_some_and(|id| replace.contains(&id))
-            {
+            let current = self.id_for_replace(position)?;
+            if !current.as_deref().is_some_and(|id| replace.contains(&id)) {
                 return Ok(true);
             }
         }
@@ -1357,6 +1548,10 @@ impl Editor {
             self.cache_insert(position, block)?;
         }
         self.mark_decayed(position)?;
+        // A later visit in the same call reads the block placed here, as without batching.
+        if let Some(ids) = &mut self.replace_snapshot {
+            ids.remove(&position);
+        }
         Ok(true)
     }
 
@@ -1499,13 +1694,8 @@ impl Editor {
         heightmap_types: Option<&[&str]>,
     ) -> Result<&WorldSlice, EditorError> {
         let slice = self.load_world_slice(rect, heightmap_types)?;
-        let size = slice.bounding_box().size;
-        let extent = |n: i32| usize::try_from(n).unwrap_or(0);
-        let decay = Array3::from_elem((extent(size.x), extent(size.y), extent(size.z)), false);
-        Ok(&self
-            .world_slice
-            .insert(CachedWorldSlice { slice, decay })
-            .slice)
+        self.set_world_slice(Arc::new(slice));
+        self.world_slice().ok_or(EditorError::NoWorldSliceCached)
     }
 
     /// Reloads the cached world slice, for the same rect and heightmaps.

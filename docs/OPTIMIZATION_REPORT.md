@@ -164,6 +164,13 @@ record each one's change and numbers.
   c306fe6). It is a borrowed form of `get_biome[_global]` (GDRC-only API, same results), which
   now wraps it. Results for 1536 lookups (`world::real_biome_column_by`): 44.3 → 12.5 µs (−72 %),
   with allocations 1536 → 0.
+- **#28: batched `replace` reads: added, on by default.** This revisits #15: the parity argument
+  against it gave way to making the fast path the default. `ReplaceReads::Batched` reads what a
+  `replace` filter checks with one `GET /blocks` per 16³ section before placing, keeping the
+  per-position order (cache, buffer, slice) and re-reading positions the call already placed, so
+  only edits by others during the call are missed. `set_world_slice(Arc<WorldSlice>)` shares a
+  caller's slice. `usage::replace_4096`: 179 → 3.0 ms; `usage::replace_foundation_252` (#28's
+  case): 13.2 → 0.53 ms. `PerBlock` keeps GDPC's behavior; the replay tests pin it.
 
 ## Reproducing
 

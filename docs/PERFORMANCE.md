@@ -179,17 +179,35 @@ a `String` per call, which is 3.5× faster (12.5 µs vs 44 µs for 1536 lookups)
 For a one-off region outside the slice, `interface::Client::get_blocks(position, Some(size), ..)`
 fetches the whole box in one request.
 
-**`replace` filters read the world too.** With `replace`, every placement first reads the block
-it would replace (`place_block`, `place_blocks`, every `geometry::place_*`, `Model::build`).
-Without a cached world slice, that is one request per candidate block:
+**`replace` filters read the world too, and the editor batches those reads.** With `replace`,
+every placement first reads the block it would replace. By default
+(`ReplaceReads::Batched`, a GDRC divergence) a multi-block placement (`place_blocks`, every
+`geometry::place_*`, `Model::build`) reads the blocks that the cache, the buffer and a cached
+world slice don't already have up front, with one `GET /blocks` per 16×16×16 section it touches.
+`ReplaceReads::PerBlock` is GDPC's way: one request per block.
 
-| 16³ cube with a `replace` filter | time |
+| `replace` filter, no other setup | time |
 | --- | ---: |
-| no world slice (4096 `GET /blocks`) | 137 ms |
-| `cache_world_slice` over the area first (timed), then place | 0.91 ms |
+| 16³ cube, `PerBlock` (4096 `GET /blocks`) | 179 ms |
+| 16³ cube, `Batched` (1 `GET /blocks`) | 3.0 ms |
+| 16³ cube, `cache_world_slice` over the area first (timed) | 1.5 ms |
+| 9×4×7 house foundation, `PerBlock` (252 `GET /blocks`) | 13.2 ms |
+| 9×4×7 house foundation, `Batched` (1 or 2 `GET /blocks`) | 0.53 ms |
 
-That is 149× on loopback, and about 1.5 s against a real server. Cache the build area before
-replacing.
+So you don't need to do anything to get fast `replace` placement. Two things still help:
+
+- **Place in one call.** A hand-written loop of `place_block` calls reads per block: each call
+  is its own placement. Collect the positions and call `place_blocks` (or a `geometry`
+  function) once.
+- **Share your world slice with the editor.** If you load a slice yourself (for terrain
+  analysis, say) and then place with `replace` in its area, hand it to the editor with
+  `editor.set_world_slice(Arc::clone(&slice))`: those reads then need no request at all, and you
+  keep your own handle to read while the editor is borrowed. `editor.world_slice_shared()` gives
+  a handle to a slice the editor cached itself. Set it before placing in its area (the editor
+  takes it as current).
+
+Batched reads are a snapshot taken at the start of the call: blocks that other players or
+programs change during the call are not seen. The call's own placements are.
 
 ## 7. Turn caching off if you only place
 

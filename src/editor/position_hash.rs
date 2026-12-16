@@ -4,7 +4,7 @@
 //! from the caller's own program, so a multiply-rotate hash (the rustc-hash/FxHash scheme)
 //! is enough, and several times cheaper per lookup.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
 /// The rustc-hash multiplier (an odd constant with well-mixed bits).
@@ -61,9 +61,6 @@ impl Hasher for PositionHasher {
 
 /// A `HashMap` keyed by positions, hashed with [`PositionHasher`].
 pub(super) type PositionMap<V> = HashMap<glam::IVec3, V, BuildHasherDefault<PositionHasher>>;
-
-/// A `HashSet` of positions, hashed with [`PositionHasher`].
-pub(super) type PositionSet = HashSet<glam::IVec3, BuildHasherDefault<PositionHasher>>;
 
 #[cfg(test)]
 mod tests {

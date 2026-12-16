@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 use glam::IVec3;
 
-use super::position_hash::{PositionMap, PositionSet};
+use super::position_hash::PositionMap;
 use crate::block::Block;
 use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::nbt::{TAG_END, write_length, write_string};
@@ -183,6 +183,16 @@ pub(super) struct FillBox {
     pub(crate) to: IVec3,
 }
 
+/// No box: [`MergedBoxes::box_of`] for a position no box covers (never, after merging).
+const NO_BOX: usize = usize::MAX;
+
+/// Boxes covering a set of positions, and which box covers each position.
+pub(super) struct MergedBoxes {
+    pub(super) boxes: Vec<FillBox>,
+    /// For each input position (by index), the index of the box covering it.
+    pub(super) box_of: Vec<usize>,
+}
+
 /// Covers `positions` (all distinct) exactly with boxes of at most [`FILL_LIMIT`] blocks, by
 /// greedy meshing: from each uncovered position in (x, y, z) order, grow a box along z, then y,
 /// then x while every block it would add is uncovered and in the set.
@@ -190,35 +200,38 @@ pub(super) struct FillBox {
 /// # Errors
 ///
 /// Returns an error on coordinate overflow.
-pub(super) fn merge_boxes(positions: &[IVec3]) -> Result<Vec<FillBox>, OverflowError> {
-    // false: in the set, not yet covered; true: covered.
-    let mut covered: PositionMap<bool> = PositionMap::default();
-    covered.reserve(positions.len());
-    for &position in positions {
-        covered.insert(position, false);
+pub(super) fn merge_boxes(positions: &[IVec3]) -> Result<MergedBoxes, OverflowError> {
+    // Each position's input index; coverage is kept per index.
+    let mut index: PositionMap<usize> = PositionMap::default();
+    index.reserve(positions.len());
+    for (position_index, &position) in positions.iter().enumerate() {
+        index.insert(position, position_index);
     }
+    let mut box_of = vec![NO_BOX; positions.len()];
     let mut sorted = positions.to_vec();
     sorted.sort_unstable_by_key(|position| (position.x, position.y, position.z));
 
-    let available = |covered: &PositionMap<bool>, position: IVec3| {
-        covered.get(&position).is_some_and(|&done| !done)
+    let available = |box_of: &[usize], position: IVec3| {
+        index
+            .get(&position)
+            .is_some_and(|&position_index| box_of.get(position_index) == Some(&NO_BOX))
     };
     let mut boxes = Vec::new();
     for start in sorted {
-        if !available(&covered, start) {
+        if !available(&box_of, start) {
             continue;
         }
         // Grow along z.
         let mut extent = IVec3::ONE;
         while extent.z < FILL_LIMIT
-            && available(&covered, start.try_add(IVec3::new(0, 0, extent.z))?)
+            && available(&box_of, start.try_add(IVec3::new(0, 0, extent.z))?)
         {
             extent.z = extent.z.try_add(1)?;
         }
         // Grow along y, a whole z-run at a time.
         'grow_y: while extent.y.try_add(1)?.try_mul(extent.z)? <= FILL_LIMIT {
             for z in 0..extent.z {
-                if !available(&covered, start.try_add(IVec3::new(0, extent.y, z))?) {
+                if !available(&box_of, start.try_add(IVec3::new(0, extent.y, z))?) {
                     break 'grow_y;
                 }
             }
@@ -228,18 +241,23 @@ pub(super) fn merge_boxes(positions: &[IVec3]) -> Result<Vec<FillBox>, OverflowE
         'grow_x: while extent.x.try_add(1)?.try_mul(extent.y)?.try_mul(extent.z)? <= FILL_LIMIT {
             for y in 0..extent.y {
                 for z in 0..extent.z {
-                    if !available(&covered, start.try_add(IVec3::new(extent.x, y, z))?) {
+                    if !available(&box_of, start.try_add(IVec3::new(extent.x, y, z))?) {
                         break 'grow_x;
                     }
                 }
             }
             extent.x = extent.x.try_add(1)?;
         }
+        let box_index = boxes.len();
         for x in 0..extent.x {
             for y in 0..extent.y {
                 for z in 0..extent.z {
-                    if let Some(done) = covered.get_mut(&start.try_add(IVec3::new(x, y, z))?) {
-                        *done = true;
+                    let position = start.try_add(IVec3::new(x, y, z))?;
+                    if let Some(slot) = index
+                        .get(&position)
+                        .and_then(|&position_index| box_of.get_mut(position_index))
+                    {
+                        *slot = box_index;
                     }
                 }
             }
@@ -249,7 +267,7 @@ pub(super) fn merge_boxes(positions: &[IVec3]) -> Result<Vec<FillBox>, OverflowE
             to: start.try_add(extent)?.try_sub(IVec3::ONE)?,
         });
     }
-    Ok(boxes)
+    Ok(MergedBoxes { boxes, box_of })
 }
 
 /// A `fill` command and the blocks it places.
@@ -271,9 +289,9 @@ impl<'b> FillCommand<'b> {
     }
 }
 
-/// Splits `blocks` into `fill` commands for the merged boxes of at least `min_volume` blocks
-/// (per distinct block, in order of first appearance), and the remaining blocks (in input
-/// order). `mode` is a `fill` mode suffix such as `" strict"`, or empty.
+/// Splits `blocks` (at distinct positions) into `fill` commands for the merged boxes of at
+/// least `min_volume` blocks (per distinct block, in order of first appearance), and the
+/// remaining blocks (in input order). `mode` is a `fill` mode suffix such as `" strict"`, or empty.
 ///
 /// # Errors
 ///
@@ -283,52 +301,64 @@ pub(super) fn split_fill<'b>(
     mode: &str,
     min_volume: i32,
 ) -> Result<(Vec<FillCommand<'b>>, Vec<Placement<'b>>), OverflowError> {
-    // Groups in order of first appearance. As in `structure_batch`, a pointer check against the
-    // previous block skips hashing it.
+    // Groups in order of first appearance, with the index of each of their blocks in `blocks`. As
+    // in `structure_batch`, a pointer check against the previous block skips hashing it.
     let mut group_index: HashMap<&Block, usize> = HashMap::new();
-    let mut groups: Vec<(&Block, Vec<IVec3>)> = Vec::new();
+    let mut groups: Vec<(&Block, Vec<IVec3>, Vec<usize>)> = Vec::new();
     let mut previous: Option<(&Block, usize)> = None;
-    for &(position, block) in blocks {
+    for (block_index, &(position, block)) in blocks.iter().enumerate() {
         let group = match previous {
             Some((previous_block, group)) if std::ptr::eq(previous_block, block) => group,
             _ => *group_index.entry(block).or_insert_with(|| {
-                groups.push((block, Vec::new()));
+                groups.push((block, Vec::new(), Vec::new()));
                 groups.len().saturating_sub(1)
             }),
         };
         previous = Some((block, group));
-        if let Some((_, positions)) = groups.get_mut(group) {
+        if let Some((_, positions, indices)) = groups.get_mut(group) {
             positions.push(position);
+            indices.push(block_index);
         }
     }
     let mut commands = Vec::new();
-    let mut filled = PositionSet::default();
-    for (block, positions) in groups {
+    // Whether each block is placed by a command. Positions are distinct (a buffer's), so a block
+    // is filled exactly when its own group's box covering it became a command.
+    let mut filled = vec![false; blocks.len()];
+    for (block, positions, indices) in groups {
         let mut block_string = None;
-        for fill_box in merge_boxes(&positions)? {
+        let MergedBoxes { boxes, box_of } = merge_boxes(&positions)?;
+        let mut is_command = vec![false; boxes.len()];
+        for (fill_box, is_command) in boxes.into_iter().zip(&mut is_command) {
             let FillBox { from, to } = fill_box;
             let size = to.try_sub(from)?.try_add(IVec3::ONE)?;
             if size.x.try_mul(size.y)?.try_mul(size.z)? < min_volume {
                 continue;
             }
+            *is_command = true;
             let block_string = block_string.get_or_insert_with(|| block.to_string());
             let command = format!(
                 "fill {} {} {} {} {} {} {block_string}{mode}",
                 from.x, from.y, from.z, to.x, to.y, to.z
             );
-            let fill_command = FillCommand {
+            commands.push(FillCommand {
                 command,
                 fill_box,
                 block,
-            };
-            filled.extend(fill_command.placements().map(|(position, _)| position));
-            commands.push(fill_command);
+            });
+        }
+        for (box_index, block_index) in box_of.into_iter().zip(indices) {
+            if is_command.get(box_index) == Some(&true) {
+                if let Some(slot) = filled.get_mut(block_index) {
+                    *slot = true;
+                }
+            }
         }
     }
     let rest = blocks
         .iter()
-        .filter(|(position, _)| !filled.contains(position))
-        .copied()
+        .zip(&filled)
+        .filter(|&(_, &filled)| !filled)
+        .map(|(&placement, _)| placement)
         .collect();
     Ok((commands, rest))
 }
@@ -338,7 +368,79 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
 
+    use super::super::position_hash::PositionMap as ReferenceMap;
     use crate::nbt::{Compound, List, NbtFile, Tag};
+
+    /// The original hash-map implementation: the reference for `merge_boxes`.
+    /// Covers `positions` (all distinct) exactly with boxes of at most [`FILL_LIMIT`] blocks, by
+    /// greedy meshing: from each uncovered position in (x, y, z) order, grow a box along z, then y,
+    /// then x while every block it would add is uncovered and in the set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error on coordinate overflow.
+    fn merge_boxes_reference(positions: &[IVec3]) -> Result<Vec<FillBox>, OverflowError> {
+        // false: in the set, not yet covered; true: covered.
+        let mut covered: ReferenceMap<bool> = ReferenceMap::default();
+        covered.reserve(positions.len());
+        for &position in positions {
+            covered.insert(position, false);
+        }
+        let mut sorted = positions.to_vec();
+        sorted.sort_unstable_by_key(|position| (position.x, position.y, position.z));
+
+        let available = |covered: &ReferenceMap<bool>, position: IVec3| {
+            covered.get(&position).is_some_and(|&done| !done)
+        };
+        let mut boxes = Vec::new();
+        for start in sorted {
+            if !available(&covered, start) {
+                continue;
+            }
+            // Grow along z.
+            let mut extent = IVec3::ONE;
+            while extent.z < FILL_LIMIT
+                && available(&covered, start.try_add(IVec3::new(0, 0, extent.z))?)
+            {
+                extent.z = extent.z.try_add(1)?;
+            }
+            // Grow along y, a whole z-run at a time.
+            'grow_y: while extent.y.try_add(1)?.try_mul(extent.z)? <= FILL_LIMIT {
+                for z in 0..extent.z {
+                    if !available(&covered, start.try_add(IVec3::new(0, extent.y, z))?) {
+                        break 'grow_y;
+                    }
+                }
+                extent.y = extent.y.try_add(1)?;
+            }
+            // Grow along x, a whole y-z plane at a time.
+            'grow_x: while extent.x.try_add(1)?.try_mul(extent.y)?.try_mul(extent.z)? <= FILL_LIMIT
+            {
+                for y in 0..extent.y {
+                    for z in 0..extent.z {
+                        if !available(&covered, start.try_add(IVec3::new(extent.x, y, z))?) {
+                            break 'grow_x;
+                        }
+                    }
+                }
+                extent.x = extent.x.try_add(1)?;
+            }
+            for x in 0..extent.x {
+                for y in 0..extent.y {
+                    for z in 0..extent.z {
+                        if let Some(done) = covered.get_mut(&start.try_add(IVec3::new(x, y, z))?) {
+                            *done = true;
+                        }
+                    }
+                }
+            }
+            boxes.push(FillBox {
+                from: start,
+                to: start.try_add(extent)?.try_sub(IVec3::ONE)?,
+            });
+        }
+        Ok(boxes)
+    }
 
     fn int_list(vector: IVec3) -> Tag {
         Tag::List(List {
@@ -474,7 +576,13 @@ mod tests {
     }
 
     fn assert_exact_cover(positions: &[IVec3]) -> Vec<FillBox> {
-        let boxes = merge_boxes(positions).unwrap();
+        let merged = merge_boxes(positions).unwrap();
+        assert_eq!(merged.boxes, merge_boxes_reference(positions).unwrap());
+        for (position, &box_index) in positions.iter().zip(&merged.box_of) {
+            let fill_box = merged.boxes.get(box_index).unwrap();
+            assert!(fill_box.from.cmple(*position).all() && position.cmple(fill_box.to).all());
+        }
+        let boxes = merged.boxes;
         let covered = covered_positions(&boxes);
         assert_eq!(covered.len(), positions.len(), "boxes overlap or overrun");
         let expected: HashSet<_> = positions.iter().copied().collect();
@@ -533,6 +641,38 @@ mod tests {
             }
         }
         assert_exact_cover(&positions);
+    }
+
+    #[test]
+    fn merge_boxes_matches_the_reference_on_random_sets() {
+        let mut seed: u32 = 3;
+        let mut next = |bound: u32| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            i32::try_from((seed >> 8) % bound).unwrap()
+        };
+        for (count, span, offset) in [
+            (500, 8, IVec3::ZERO),
+            (3000, 16, IVec3::splat(-9)),
+            (200, 1000, IVec3::new(-500, 0, 7)),
+            (64, 4, IVec3::splat(i32::MAX - 3)),
+            (64, 4, IVec3::new(0, i32::MIN, 0)),
+        ] {
+            let span = u32::try_from(span).unwrap();
+            let mut positions: Vec<IVec3> = (0..count)
+                .map(|_| {
+                    let local = IVec3::new(next(span), next(span), next(span));
+                    offset.saturating_add(local)
+                })
+                .collect();
+            positions.sort_unstable_by_key(|p| (p.z, p.x, p.y));
+            positions.dedup();
+            let merged = merge_boxes(&positions).map(|merged| merged.boxes);
+            let reference = merge_boxes_reference(&positions);
+            assert_eq!(merged.is_ok(), reference.is_ok(), "{count} at {offset}");
+            if let (Ok(merged), Ok(reference)) = (merged, reference) {
+                assert_eq!(merged, reference, "{count} at {offset}");
+            }
+        }
     }
 
     #[test]

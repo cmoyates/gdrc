@@ -165,6 +165,27 @@ fn real_get_biome_column(bencher: Bencher<'_, '_>) {
     });
 }
 
+/// The biome of every 4×4×4 group of one chunk column, through `get_biome` (allocating a
+/// `String`) or `biome_str` (borrowed); each result goes through `black_box` so it is built.
+#[divan::bench(args = ["get_biome", "biome_str"])]
+fn real_biome_column_by(bencher: Bencher<'_, '_>, accessor: &str) {
+    let slice = real_slice();
+    let base = slice.bounding_box().offset;
+    let positions: Vec<IVec3> = loop_3d(IVec3::ZERO, IVec3::new(4, 96, 4))
+        .map(|group| base + group * 4)
+        .collect();
+    let borrowed = accessor == "biome_str";
+    bencher.counter(ItemsCount::new(positions.len())).bench(|| {
+        for &position in &positions {
+            if borrowed {
+                black_box(slice.biome_str(black_box(position)).unwrap());
+            } else {
+                black_box(slice.get_biome(black_box(position)).unwrap());
+            }
+        }
+    });
+}
+
 /// `get_primary_biome_in_chunk` for every section of one chunk column.
 #[divan::bench]
 fn real_primary_biome_column(bencher: Bencher<'_, '_>) {

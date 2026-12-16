@@ -135,6 +135,25 @@ fn slice_get_block(bencher: Bencher<'_, '_>) {
     });
 }
 
+/// The biome of the 384 4×4×4 groups of one chunk column: `get_biome` allocates a `String` per
+/// call, `biome_str` borrows.
+#[divan::bench(args = ["get_biome", "biome_str"])]
+fn slice_get_biome(bencher: Bencher<'_, '_>, accessor: &str) {
+    let slice = real_slice();
+    let base = slice.bounding_box().offset;
+    let borrowed = accessor == "biome_str";
+    bencher.bench(|| {
+        for group in loop_3d(IVec3::ZERO, IVec3::new(4, 96, 4)) {
+            let position = black_box(base + group * 4);
+            if borrowed {
+                black_box(slice.biome_str(position).unwrap());
+            } else {
+                black_box(slice.get_biome(position).unwrap());
+            }
+        }
+    });
+}
+
 /// `get_primary_biome_in_chunk` for the 24 sections of one chunk column.
 #[divan::bench]
 fn slice_primary_biome(bencher: Bencher<'_, '_>) {

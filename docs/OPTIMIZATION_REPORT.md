@@ -149,8 +149,8 @@ record each one's change and numbers.
   reads, which interleave with buffer flushes and see outside edits. `docs/PERFORMANCE.md` §6
   recommends `cache_world_slice` before replacing instead, which is 149× faster in the bench with
   today's API.
-- **#22: PGO.** Not measured: it needs `llvm-tools` (a toolchain component) matching rustc's LLVM.
-- **#17: `WorldSlice::biome_str(&self, position) -> Result<&str, _>`.** A borrowed accessor
+- **#24 (from #22): PGO.** Not measured: it needs `llvm-tools` (a toolchain component) matching rustc's LLVM.
+- **#25 (from #17): `WorldSlice::biome_str(&self, position) -> Result<&str, _>`.** A borrowed accessor
   would remove the remaining per-call allocation of `get_biome`. It adds public API.
 
 ## Reproducing

@@ -428,10 +428,12 @@ Corrupt palette indices (out of range) return `WorldSliceError::InvalidChunkData
 | `random.choice` for palettes | `set_palette_picker(for<'p> FnMut(Palette<'p>) -> &'p Block)`; default uniform via `rand` |
 | `flushBuffer`, `awaitBufferFlushes(timeout)` | `flush_buffer()`, `await_buffer_flushes(Option<Duration>)` |
 | `loadWorldSlice(rect, heightmapTypes, cache)` | `load_world_slice(rect, types) -> WorldSlice` (`cache=False`), `cache_world_slice(rect, types) -> &WorldSlice` (`cache=True`) |
+| (none) | `set_world_slice(Arc<WorldSlice>)` and `world_slice_shared() -> Option<Arc<WorldSlice>>` (GDRC additions): share a slice loaded outside the editor, or read the editor's while it is borrowed mutably. A set slice starts with no blocks marked outdated |
 | `updateWorldSlice` (`RuntimeError` if none cached) | `update_world_slice()` (`EditorError::NoWorldSliceCached`) |
 | `__del__` / `atexit` cleanup | `Drop`: flush, wait for flushes, join workers; errors are logged |
 | `ThreadPoolExecutor` | std threads over an `mpsc` channel with a pending-count `Condvar` |
 | (none) | `FlushMethod` (GDRC addition, `EditorOptions::flush_method` / `set_flush_method`): `Blocks` (GDPC's `PUT /blocks`), `Structure` (one `POST /structure`), `Fill` (merged `fill` commands), `Auto` (both; **the default, a deliberate divergence from GDPC**, falling back to `Blocks` when `OPTIONS /` has no `DataVersion`). The GDPC characterization tests and the output snapshots pin `Blocks`. The bulk methods honor the live `do_block_updates` (no buffered-updates quirk); failed `fill` commands fall back to the structure. See `docs/PERFORMANCE.md` |
+| (none) | `ReplaceReads` (GDRC addition, `EditorOptions::replace_reads` / `set_replace_reads`): `PerBlock` (GDPC: one `GET /blocks` per block a `replace` filter checks) or `Batched` (**the default, a deliberate divergence**: `place_blocks[_global]`, the `geometry` functions and `Model::build` read the blocks the cache, buffer and world slice can't answer before placing, one `GET /blocks?dx&dy&dz` per 16³ section, IDs only, not cached). Same result as `PerBlock` except for changes made by others during the call; a failed batch read fails the call before it places anything. The GDPC characterization tests pin `PerBlock`; `tests/replace_reads.rs` checks both modes leave the same world |
 
 Tests: GDPC `tests/cases_editor.py` runs six scripted scenarios (direct, buffering, caching,
 world_slice, multithreading, drop) against a fake GDMC server with simple rules and records each

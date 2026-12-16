@@ -511,17 +511,20 @@ fn flush_blocks<'b>(
             )
         }
         (FlushMethod::Structure, Some(data_version)) => {
-            let Some(batch) = bulk::structure_batch(blocks, data_version)? else {
-                return Ok(());
-            };
-            let options = StructurePlacement {
-                dimension,
-                updates: updates.clone(),
-                ..StructurePlacement::default()
-            };
-            let response = client.place_structure(&batch.nbt, batch.origin, &options)?;
-            if let Some(message) = response.get("message") {
-                log::error!("Server returned error upon placing buffered structure:\n  {message}");
+            let batch = bulk::structure_batch(blocks, data_version)?;
+            if let Some(structure) = &batch.structure {
+                let options = StructurePlacement {
+                    dimension,
+                    updates: updates.clone(),
+                    ..StructurePlacement::default()
+                };
+                let response =
+                    client.place_structure(&structure.nbt, structure.origin, &options)?;
+                if let Some(message) = response.get("message") {
+                    log::error!(
+                        "Server returned error upon placing buffered structure:\n  {message}"
+                    );
+                }
             }
             if !batch.leftovers.is_empty() {
                 flush_blocks_individually(client, dimension, updates, batch.leftovers)?;

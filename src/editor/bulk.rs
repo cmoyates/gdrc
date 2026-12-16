@@ -47,16 +47,21 @@ fn palette_entry(block: &Block) -> Tag {
     Tag::Compound(entry)
 }
 
-/// A structure file holding `blocks`, and the world position of its origin (the blocks' minimum
-/// corner). Blocks with block entity data (SNBT, which GDRC cannot parse into NBT) are left out
-/// and returned, to be placed another way.
-pub(super) struct StructureBatch<'b> {
+/// A structure file and the world position of its origin (its blocks' minimum corner).
+pub(super) struct Structure {
     pub(crate) nbt: Vec<u8>,
     pub(crate) origin: IVec3,
+}
+
+/// Blocks split for a structure flush: the structure (`None` if no block can go in one), and
+/// the blocks with block entity data (SNBT, which GDRC cannot parse into NBT), left out to be
+/// placed another way.
+pub(super) struct StructureBatch<'b> {
+    pub(crate) structure: Option<Structure>,
     pub(crate) leftovers: Vec<(IVec3, &'b Block)>,
 }
 
-/// Builds a [`StructureBatch`]; `None` if no block can go in a structure.
+/// Builds a [`StructureBatch`].
 ///
 /// # Errors
 ///
@@ -64,7 +69,7 @@ pub(super) struct StructureBatch<'b> {
 pub(super) fn structure_batch<'b>(
     blocks: impl IntoIterator<Item = (IVec3, &'b Block)>,
     data_version: i32,
-) -> Result<Option<StructureBatch<'b>>, OverflowError> {
+) -> Result<StructureBatch<'b>, OverflowError> {
     let mut placed: Vec<(IVec3, &Block)> = Vec::new();
     let mut leftovers = Vec::new();
     for (position, block) in blocks {
@@ -75,7 +80,10 @@ pub(super) fn structure_batch<'b>(
         }
     }
     let Some(&(first, _)) = placed.first() else {
-        return Ok(None);
+        return Ok(StructureBatch {
+            structure: None,
+            leftovers,
+        });
     };
     let (min, max) = placed
         .iter()
@@ -131,11 +139,10 @@ pub(super) fn structure_batch<'b>(
         root,
     }
     .to_bytes();
-    Ok(Some(StructureBatch {
-        nbt,
-        origin: min,
+    Ok(StructureBatch {
+        structure: Some(Structure { nbt, origin: min }),
         leftovers,
-    }))
+    })
 }
 
 /// An axis-aligned box of one block: `from` and `to` are inclusive corners.
@@ -432,10 +439,11 @@ mod tests {
             (IVec3::new(6, 64, 5), &stone),
             (IVec3::new(5, 65, 9), &chest),
         ];
-        let batch = structure_batch(blocks, 4671).unwrap().unwrap();
-        assert_eq!(batch.origin, IVec3::new(5, 64, 5));
+        let batch = structure_batch(blocks, 4671).unwrap();
         assert_eq!(batch.leftovers, vec![(IVec3::new(5, 65, 9), &chest)]);
-        let file = NbtFile::from_bytes(&batch.nbt).unwrap();
+        let structure = batch.structure.unwrap();
+        assert_eq!(structure.origin, IVec3::new(5, 64, 5));
+        let file = NbtFile::from_bytes(&structure.nbt).unwrap();
         let list = |name: &str| match file.root.get(name) {
             Some(Tag::List(list)) => Some(list.clone()),
             _ => None,

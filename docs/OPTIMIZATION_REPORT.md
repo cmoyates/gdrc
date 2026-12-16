@@ -149,7 +149,17 @@ record each one's change and numbers.
   reads, which interleave with buffer flushes and see outside edits. `docs/PERFORMANCE.md` §6
   recommends `cache_world_slice` before replacing instead, which is 149× faster in the bench with
   today's API.
-- **#24 (from #22): PGO.** Not measured: it needs `llvm-tools` (a toolchain component) matching rustc's LLVM.
+- **#24 (from #22): PGO: measured, consumer guidance only.** I installed `llvm-tools`, then built
+  the 52-bench subset with `-Cprofile-generate`, merged the profiles with the toolchain's
+  `llvm-profdata`, and rebuilt with `-Cprofile-use`. Runs alternated with a plain build, 2 rounds ×
+  3 repeats.
+  - **Trained on the same benches:** −9.0 % geomean; 30 benches faster and 4 slower beyond their
+    ranges. `transform_compose` was +133 % and `ellipsoid_filled` +11…+17 %.
+  - **Trained on flush and shapes only:** −0.1 % overall, and **+6.5 % on the untrained benches**
+    (slice loading +27 %, block reads up to +18 %).
+
+  PGO rewards exactly the trained workload, and a library can't ship it, so
+  `docs/PERFORMANCE.md` §2 tells consumers to train on their own generator.
 - **#25 (from #17): `WorldSlice::biome_str[_global]`: approved and added** (0a45054,
   c306fe6). It is a borrowed form of `get_biome[_global]` (GDRC-only API, same results), which
   now wraps it. Results for 1536 lookups (`world::real_biome_column_by`): 44.3 → 12.5 µs (−72 %),

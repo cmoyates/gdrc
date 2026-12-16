@@ -93,9 +93,18 @@ rough):
 | `codegen-units = 1` | within noise | some `WorldSlice` reads, about 15 % faster | some shapes 10–17 % slower, primary biome 55 % slower |
 | `lto = "fat"` + `codegen-units = 1` | about 4 % **slower** | some `WorldSlice` reads, about 15 % faster | block transforms and shapes up to 2.8× slower |
 | `-C target-cpu=native` (Apple M3) | within noise | — | — |
+| PGO trained on the measured workload | about 9 % faster | most flushes 15–25 %, world-slice block reads 30–40 % | transform composition 2.3× slower, filled ellipsoids 11–17 % slower |
+| PGO trained on a different workload | none (+6.5 % on untrained code) | the trained paths | untrained paths: slice loading 27 %, block reads up to 18 % slower |
 
 `lto = "thin"` may help if your generator mostly reads a cached world slice. Measure your
 own program before keeping any of these.
+
+Profile-guided optimization (`-Cprofile-generate`, then `-Cprofile-use`) only pays off when the
+profile comes from the program you ship: train it by running **your own generator** on a
+representative build. A profile from other code makes the paths it didn't see slower. Use the
+`llvm-profdata` from your Rust toolchain (`rustup component add llvm-tools`; it lives under
+`$(rustc --print sysroot)/lib/rustlib/<target>/bin/`), since a different LLVM's tool can't read
+the profiles.
 
 ## 3. Keep buffering on when you place blocks one at a time
 

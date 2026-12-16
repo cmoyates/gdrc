@@ -109,3 +109,13 @@ harness = false
 [[bench]]
 name = "usage"
 harness = false
+
+[[bench]]
+name = "flush"
+harness = false
+
+# Allocation counts and bytes (divan::AllocProfiler); its times include profiling overhead, so
+# compare them only with each other.
+[[bench]]
+name = "alloc"
+harness = false

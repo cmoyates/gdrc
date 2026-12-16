@@ -2,7 +2,6 @@
 //!
 //! Chunk format: <https://minecraft.wiki/Chunk_format>.
 
-use std::collections::HashMap;
 use std::fmt;
 use std::sync::OnceLock;
 
@@ -14,6 +13,7 @@ use crate::block::{Block, block_entity_snbt};
 use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::interface::{Client, InterfaceError};
 use crate::nbt::{Compound, NbtError, NbtFile, Tag};
+use crate::position_hash::PositionMap;
 use crate::vector_tools::{Box, Rect, add_y, loop_2d, loop_3d};
 
 /// The heightmaps loaded when no types are given.
@@ -99,16 +99,16 @@ fn write_heightmap_chunk_fast(
     true
 }
 
-/// Minecraft's packed array of fixed-width unsigned values in 64-bit longs (entries do not span
-/// longs).
-#[derive(Debug, Clone)]
-struct BitArray {
+/// The layout of Minecraft's packed arrays of fixed-width unsigned values in 64-bit longs
+/// (entries do not span longs).
+#[derive(Debug, Clone, Copy)]
+struct BitLayout {
     bits_per_entry: u32,
     entries_per_long: usize,
-    longs: Vec<i64>,
 }
 
-impl BitArray {
+impl BitLayout {
+    /// The layout of `logical_size` entries of `bits_per_entry` bits, checked against `longs`.
     fn new(
         bits_per_entry: usize,
         logical_size: usize,
@@ -128,17 +128,17 @@ impl BitArray {
         Ok(Self {
             bits_per_entry: u32::try_from(bits_per_entry).or_overflow()?,
             entries_per_long,
-            longs: longs.to_vec(),
         })
     }
 
-    /// Writes the entries in order into `out` (entries past the data are left as they are).
-    fn unpack_into(&self, out: &mut [u64]) {
+    /// Writes the entries of `longs` in order into `out` (entries past the data are left as
+    /// they are).
+    fn unpack_into(self, longs: &[i64], out: &mut [u64]) {
         let mask = 1_u64
             .checked_shl(self.bits_per_entry)
             .map_or(u64::MAX, |bit| bit.wrapping_sub(1));
         let mut slots = out.iter_mut();
-        for &long in &self.longs {
+        for &long in longs {
             let mut rest = u64::from_ne_bytes(long.to_ne_bytes());
             for slot in slots.by_ref().take(self.entries_per_long) {
                 *slot = rest & mask;
@@ -147,10 +147,11 @@ impl BitArray {
         }
     }
 
-    fn get(&self, index: usize) -> Result<usize, OverflowError> {
+    /// The entry at `index` of `longs`.
+    fn get(self, longs: &[i64], index: usize) -> Result<usize, OverflowError> {
         // An empty array belongs to a palette with a single value.
         let long_index = index.checked_div(self.entries_per_long).or_overflow()?;
-        let Some(&long) = self.longs.get(long_index) else {
+        let Some(&long) = longs.get(long_index) else {
             return Ok(0);
         };
         let in_long = index.checked_rem(self.entries_per_long).or_overflow()?;
@@ -164,6 +165,30 @@ impl BitArray {
             .or_overflow()?
             & mask;
         Ok(usize::try_from(value)?)
+    }
+}
+
+/// A packed array with its own copy of the longs.
+#[derive(Debug, Clone)]
+struct BitArray {
+    layout: BitLayout,
+    longs: Vec<i64>,
+}
+
+impl BitArray {
+    fn new(
+        bits_per_entry: usize,
+        logical_size: usize,
+        longs: &[i64],
+    ) -> Result<Self, WorldSliceError> {
+        Ok(Self {
+            layout: BitLayout::new(bits_per_entry, logical_size, longs)?,
+            longs: longs.to_vec(),
+        })
+    }
+
+    fn get(&self, index: usize) -> Result<usize, OverflowError> {
+        self.layout.get(&self.longs, index)
     }
 }
 
@@ -209,7 +234,12 @@ struct ChunkSection {
     /// The block palette as blocks, made on the first block lookup in this section: a lookup
     /// then clones a block (reference counts) instead of building one from NBT.
     palette_blocks: OnceLock<Vec<PaletteBlock>>,
-    block_states: Option<BitArray>,
+    /// The block state indices' layout, and the entry index of `data` in `block_states` (the
+    /// long array is validated when the slice is built).
+    block_states: Option<(BitLayout, usize)>,
+    /// A copy of the block state indices' long array, made on the first lookup in this section,
+    /// like `block_palette`: sections never read are never copied.
+    block_state_longs: OnceLock<Vec<i64>>,
     /// The biome palette's IDs (`""` for a non-string entry). Biome palettes are short, so they
     /// are copied: cheaper lookups than following [`PalettePaths`].
     biome_palette: Vec<String>,
@@ -234,15 +264,36 @@ impl ChunkSection {
             .map_or(&[], |list| list.items.as_slice())
     }
 
+    /// The block state palette index at `index` (0 without data: a single-entry palette).
+    fn block_state_index(&self, chunks: &[Tag], index: usize) -> Result<usize, OverflowError> {
+        let Some((layout, data_entry)) = &self.block_states else {
+            return Ok(0);
+        };
+        let longs = self.block_state_longs.get_or_init(|| {
+            let paths = &self.paths;
+            chunks
+                .get(paths.chunk)
+                .and_then(Tag::as_compound)
+                .and_then(|chunk| chunk.entry(paths.sections_entry))
+                .and_then(Tag::as_list)
+                .and_then(|sections| sections.items.get(paths.section))
+                .and_then(Tag::as_compound)
+                .and_then(|section| section.entry(paths.block.0))
+                .and_then(Tag::as_compound)
+                .and_then(|states| states.entry(*data_entry))
+                .and_then(Tag::as_long_array)
+                .map(<[i64]>::to_vec)
+                .unwrap_or_default()
+        });
+        layout.get(longs, index)
+    }
+
     fn block_state_tag(
         &self,
         chunks: &[Tag],
         index: usize,
     ) -> Result<Option<&Compound>, WorldSliceError> {
-        let palette_index = match &self.block_states {
-            Some(bits) => bits.get(index)?,
-            None => 0,
-        };
+        let palette_index = self.block_state_index(chunks, index)?;
         let tag = self
             .block_palette
             .get_or_init(|| self.palette(chunks, self.paths.block).to_vec())
@@ -253,10 +304,7 @@ impl ChunkSection {
 
     /// The palette entry at `index` as a block.
     fn block(&self, chunks: &[Tag], index: usize) -> Result<&PaletteBlock, WorldSliceError> {
-        let palette_index = match &self.block_states {
-            Some(bits) => bits.get(index)?,
-            None => 0,
-        };
+        let palette_index = self.block_state_index(chunks, index)?;
         self.palette_blocks
             .get_or_init(|| {
                 self.palette(chunks, self.paths.block)
@@ -274,7 +322,7 @@ impl ChunkSection {
             .ok_or_else(|| invalid(format!("block palette index {palette_index} out of range")))
     }
 
-    fn biome(&self, index: usize) -> Result<String, WorldSliceError> {
+    fn biome(&self, index: usize) -> Result<&str, WorldSliceError> {
         let palette_index = match &self.biomes {
             Some(bits) => bits.get(index)?,
             None => 0,
@@ -283,7 +331,21 @@ impl ChunkSection {
             .biome_palette
             .get(palette_index)
             .ok_or_else(|| invalid(format!("biome palette index {palette_index} out of range")))?;
-        Ok(biome.clone())
+        Ok(biome)
+    }
+
+    /// The biomes of this section's 4x4x4 groups with the number of groups of each, in the order
+    /// they are first found (groups in `loop_3d` order).
+    fn biome_counts(&self) -> Result<Vec<(&str, usize)>, WorldSliceError> {
+        let mut counts: Vec<(&str, usize)> = Vec::new();
+        for group in loop_3d(IVec3::ZERO, IVec3::splat(4)) {
+            let biome = self.biome(biome_group_index(group)?)?;
+            match counts.iter_mut().find(|(b, _)| *b == biome) {
+                Some((_, count)) => *count = count.try_add(1)?,
+                None => counts.push((biome, 1)),
+            }
+        }
+        Ok(counts)
     }
 }
 
@@ -303,7 +365,7 @@ pub struct WorldSlice {
     heightmaps: Vec<(String, Array2<i32>)>,
     /// Per loaded chunk (index `z * chunk_rect.size.x + x`), its sections sorted by y index.
     sections: Vec<Vec<(i32, ChunkSection)>>,
-    block_entities: HashMap<IVec3, Compound>,
+    block_entities: PositionMap<Compound>,
     y_begin: i32,
     y_size: i32,
     y_end: i32,
@@ -416,7 +478,7 @@ impl WorldSlice {
             heightmaps,
             chunks_entry: chunks_entry.unwrap_or(0),
             sections: Vec::new(),
-            block_entities: HashMap::new(),
+            block_entities: PositionMap::default(),
             y_begin,
             y_size,
             y_end,
@@ -469,13 +531,13 @@ impl WorldSlice {
                 .get(name)
                 .and_then(Tag::as_long_array)
                 .ok_or_else(|| invalid(format!("missing heightmap {name}")))?;
-            let bit_array = BitArray::new(bits, 16 * 16, raw)?;
+            let layout = BitLayout::new(bits, 16 * 16, raw)?;
             let y_begin = self.y_begin;
             let Some((_, heightmap)) = self.heightmaps.iter_mut().find(|(n, _)| n == name) else {
                 continue;
             };
             let mut values = [0_u64; 16 * 16];
-            bit_array.unpack_into(&mut values);
+            layout.unpack_into(raw, &mut values);
             // numpy indexing: negative indices wrap, others out of range are skipped. Any
             // coordinate overflow fails, as every (x, z) pair is visited.
             let mut rows = [None; 16];
@@ -525,12 +587,11 @@ impl WorldSlice {
             }
             let (block_palette_entry, block_palette) = indexed(states, "palette", Tag::as_list)
                 .ok_or_else(|| invalid("missing list palette"))?;
-            let block_states = match states.get("data").and_then(Tag::as_long_array) {
-                Some(data) => Some(BitArray::new(
-                    palette_bits(block_palette.items.len(), 4)?,
-                    4096,
-                    data,
-                )?),
+            let block_states = match indexed(states, "data", Tag::as_long_array) {
+                Some((data_entry, data)) => Some((
+                    BitLayout::new(palette_bits(block_palette.items.len(), 4)?, 4096, data)?,
+                    data_entry,
+                )),
                 None => None,
             };
             let biomes_tag = compound_tag(section, "biomes")?;
@@ -553,6 +614,7 @@ impl WorldSlice {
                 block_palette: OnceLock::new(),
                 palette_blocks: OnceLock::new(),
                 block_states,
+                block_state_longs: OnceLock::new(),
                 biome_palette: biome_palette
                     .items
                     .iter()
@@ -790,8 +852,27 @@ impl WorldSlice {
     ///
     /// Returns an error if the chunk data is corrupt (a palette index out of range).
     pub fn get_biome_global(&self, position: IVec3) -> Result<String, WorldSliceError> {
+        self.biome_str_global(position).map(str::to_owned)
+    }
+
+    /// The biome ID at local `position`, or `""` if it is not loaded.
+    ///
+    /// # Errors
+    ///
+    /// See [`get_biome_global`](Self::get_biome_global).
+    pub fn get_biome(&self, position: IVec3) -> Result<String, WorldSliceError> {
+        self.get_biome_global(self.to_global(position)?)
+    }
+
+    /// Like [`get_biome_global`](Self::get_biome_global), borrowing the biome ID from the slice
+    /// instead of allocating a `String` (not in GDPC).
+    ///
+    /// # Errors
+    ///
+    /// See [`get_biome_global`](Self::get_biome_global).
+    pub fn biome_str_global(&self, position: IVec3) -> Result<&str, WorldSliceError> {
         let Some(section) = self.chunk_section_global(position)? else {
-            return Ok(String::new());
+            return Ok("");
         };
         let group = |v: i32| v.rem_euclid(16).div_euclid(4);
         let index = biome_group_index(IVec3::new(
@@ -802,13 +883,14 @@ impl WorldSlice {
         section.biome(index)
     }
 
-    /// The biome ID at local `position`, or `""` if it is not loaded.
+    /// Like [`get_biome`](Self::get_biome), borrowing the biome ID from the slice instead of
+    /// allocating a `String` (not in GDPC).
     ///
     /// # Errors
     ///
     /// See [`get_biome_global`](Self::get_biome_global).
-    pub fn get_biome(&self, position: IVec3) -> Result<String, WorldSliceError> {
-        self.get_biome_global(self.to_global(position)?)
+    pub fn biome_str(&self, position: IVec3) -> Result<&str, WorldSliceError> {
+        self.biome_str_global(self.to_global(position)?)
     }
 
     /// The biomes in the chunk section containing global `position`, with the number of 4x4x4
@@ -824,15 +906,13 @@ impl WorldSlice {
         let Some(section) = self.chunk_section_global(position)? else {
             return Ok(None);
         };
-        let mut counts: Vec<(String, usize)> = Vec::new();
-        for group in loop_3d(IVec3::ZERO, IVec3::splat(4)) {
-            let biome = section.biome(biome_group_index(group)?)?;
-            match counts.iter_mut().find(|(b, _)| *b == biome) {
-                Some((_, count)) => *count = count.try_add(1)?,
-                None => counts.push((biome, 1)),
-            }
-        }
-        Ok(Some(counts))
+        Ok(Some(
+            section
+                .biome_counts()?
+                .into_iter()
+                .map(|(biome, count)| (biome.to_owned(), count))
+                .collect(),
+        ))
     }
 
     /// The biome counts in the chunk section containing local `position`.
@@ -857,16 +937,17 @@ impl WorldSlice {
         &self,
         position: IVec3,
     ) -> Result<Option<String>, WorldSliceError> {
-        let Some(counts) = self.get_biome_counts_in_chunk_global(position)? else {
+        let Some(section) = self.chunk_section_global(position)? else {
             return Ok(None);
         };
+        let counts = section.biome_counts()?;
         let Some(max) = counts.iter().map(|(_, count)| *count).max() else {
             return Ok(None);
         };
         Ok(counts
             .into_iter()
             .find(|(_, count)| *count == max)
-            .map(|(biome, _)| biome))
+            .map(|(biome, _)| biome.to_owned()))
     }
 
     /// The most common biome in the chunk section containing local `position`.

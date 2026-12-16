@@ -3,13 +3,23 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
+
+/// Requests served so far, by every stub server in the process.
+static REQUESTS: AtomicUsize = AtomicUsize::new(0);
+
+/// The number of requests served so far in this process.
+#[must_use]
+pub fn request_count() -> usize {
+    REQUESTS.load(Ordering::Relaxed)
+}
 
 /// A minimal GDMC HTTP interface on `127.0.0.1`.
 ///
-/// `GET /chunks` serves the given chunk data and `GET /blocks` one stone block; every other
-/// request gets `[]` (an empty result list, which the editor accepts for `PUT /blocks` and
-/// commands). Keep-alive, one thread per
+/// `GET /chunks` serves the given chunk data, `GET /blocks` one stone block and `POST /command`
+/// one success per command line (so `fill` commands succeed, as on a real server); every other
+/// request gets `[]` (an empty result list, which the editor accepts for `PUT /blocks`). Keep-alive, one thread per
 /// connection. Runs until the process exits.
 #[derive(Debug)]
 pub struct StubServer {
@@ -50,13 +60,27 @@ fn serve(stream: TcpStream, chunks: &[u8]) {
     };
     let mut reader = BufReader::new(stream);
     let mut writer = writer;
-    while let Some(request_line) = read_request(&mut reader) {
+    let mut command_results = Vec::new();
+    while let Some((request_line, request_body)) = read_request(&mut reader) {
+        REQUESTS.fetch_add(1, Ordering::Relaxed);
         let body: &[u8] = if request_line.starts_with("GET /chunks") {
             chunks
         } else if request_line.starts_with("OPTIONS / ") {
             br#"{"minecraftVersion": "1.21.11", "DataVersion": 4671}"#
         } else if request_line.starts_with("POST /structure") {
             br#"{"status": 1}"#
+        } else if request_line.starts_with("POST /command") {
+            let lines = request_body.split(|&byte| byte == b'\n').count();
+            command_results.clear();
+            command_results.push(b'[');
+            for index in 0..lines {
+                if index > 0 {
+                    command_results.push(b',');
+                }
+                command_results.extend_from_slice(br#"{"status": 1}"#);
+            }
+            command_results.push(b']');
+            &command_results
         } else if request_line.starts_with("GET /blocks") {
             br#"[{"x": 0, "y": 0, "z": 0, "id": "minecraft:stone", "state": {}, "data": "{}"}]"#
         } else {
@@ -72,8 +96,8 @@ fn serve(stream: TcpStream, chunks: &[u8]) {
     }
 }
 
-/// Reads one request (discarding its body); returns its request line.
-fn read_request(reader: &mut BufReader<TcpStream>) -> Option<String> {
+/// Reads one request; returns its request line and body.
+fn read_request(reader: &mut BufReader<TcpStream>) -> Option<(String, Vec<u8>)> {
     let mut request_line = String::new();
     if reader.read_line(&mut request_line).ok()? == 0 {
         return None;
@@ -94,10 +118,11 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<String> {
             content_length = value.trim().parse().ok()?;
         }
     }
-    std::io::copy(
-        &mut reader.by_ref().take(content_length),
-        &mut std::io::sink(),
-    )
-    .ok()?;
-    Some(request_line)
+    let mut body = Vec::new();
+    reader
+        .by_ref()
+        .take(content_length)
+        .read_to_end(&mut body)
+        .ok()?;
+    Some((request_line, body))
 }

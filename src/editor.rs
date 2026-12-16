@@ -4,7 +4,6 @@
 //! and caching, multithreaded buffer flushing and a cached [`WorldSlice`].
 
 mod bulk;
-mod position_hash;
 
 use std::collections::VecDeque;
 use std::fmt;
@@ -23,10 +22,10 @@ use crate::block::Block;
 use crate::block_state_tools::InvalidRotationStateError;
 use crate::error::{OrOverflow, OverflowError, TryArith};
 use crate::interface::{BlockUpdates, Client, DEFAULT_HOST, InterfaceError, StructurePlacement};
+use crate::position_hash::PositionMap;
 use crate::transform::Transform;
 use crate::vector_tools::{self, Rect, Rotation, VectorToolsError, drop_y};
 use crate::world_slice::{WorldSlice, WorldSliceError, numpy_index};
-use position_hash::PositionMap;
 
 /// An error from an [`Editor`] operation.
 #[derive(Debug, Error)]
@@ -310,14 +309,20 @@ struct SharedBlocks<'b> {
 }
 
 impl<'b> SharedBlocks<'b> {
-    fn new(blocks: BlockOrPalette<'b>) -> Self {
+    /// Shares `blocks`, reusing `last_shared` for the first block if it is equal (and making it
+    /// the new `last_shared` otherwise).
+    fn new(blocks: BlockOrPalette<'b>, last_shared: &mut Option<Arc<Block>>) -> Self {
         let (first, rest) = match blocks {
             BlockOrPalette::Block(block) => (block, [].as_slice()),
             BlockOrPalette::Palette(palette) => (palette.first(), palette.rest),
         };
+        let first = match last_shared {
+            Some(last) if **last == *first => Arc::clone(last),
+            _ => Arc::clone(last_shared.insert(Arc::new(first.clone()))),
+        };
         Self {
             blocks,
-            first: Arc::new(first.clone()),
+            first,
             rest: rest.iter().map(|block| Arc::new(block.clone())).collect(),
         }
     }
@@ -511,17 +516,20 @@ fn flush_blocks<'b>(
             )
         }
         (FlushMethod::Structure, Some(data_version)) => {
-            let Some(batch) = bulk::structure_batch(blocks, data_version)? else {
-                return Ok(());
-            };
-            let options = StructurePlacement {
-                dimension,
-                updates: updates.clone(),
-                ..StructurePlacement::default()
-            };
-            let response = client.place_structure(&batch.nbt, batch.origin, &options)?;
-            if let Some(message) = response.get("message") {
-                log::error!("Server returned error upon placing buffered structure:\n  {message}");
+            let batch = bulk::structure_batch(blocks, data_version)?;
+            if let Some(structure) = &batch.structure {
+                let options = StructurePlacement {
+                    dimension,
+                    updates: updates.clone(),
+                    ..StructurePlacement::default()
+                };
+                let response =
+                    client.place_structure(&structure.nbt, structure.origin, &options)?;
+                if let Some(message) = response.get("message") {
+                    log::error!(
+                        "Server returned error upon placing buffered structure:\n  {message}"
+                    );
+                }
             }
             if !batch.leftovers.is_empty() {
                 flush_blocks_individually(client, dimension, updates, batch.leftovers)?;
@@ -650,6 +658,9 @@ pub struct Editor {
     flush_method: FlushMethod,
     /// The server's data version, fetched on the first bulk flush.
     data_version: DataVersion,
+    /// The shared copy of the last placed (first) block, reused while equal blocks are placed:
+    /// saves an allocation per call, and lets bulk flushes recognize repeated blocks by pointer.
+    last_shared: Option<Arc<Block>>,
 }
 
 /// The default palette picker: uniform, like GDPC's `random.choice`.
@@ -738,6 +749,7 @@ impl Editor {
             buffer_do_block_updates: true,
             world_slice: None,
             palette_picker: Box::new(random_pick),
+            last_shared: None,
             flush_method: options.flush_method,
             data_version: DataVersion::Unknown,
         };
@@ -1224,7 +1236,8 @@ impl Editor {
     ) -> Result<bool, EditorError> {
         let blocks = block.into().transformed(&self.transform)?;
         let position = self.transform.apply(position)?;
-        self.place_single_block_global(position, &SharedBlocks::new(blocks.borrowed()), replace)
+        let blocks = SharedBlocks::new(blocks.borrowed(), &mut self.last_shared);
+        self.place_single_block_global(position, &blocks, replace)
     }
 
     /// Places `block` at each local position, buffering while doing so. Palette blocks are
@@ -1261,7 +1274,8 @@ impl Editor {
         block: impl Into<BlockOrPalette<'b>>,
         replace: Option<&[&str]>,
     ) -> Result<bool, EditorError> {
-        self.place_single_block_global(position, &SharedBlocks::new(block.into()), replace)
+        let blocks = SharedBlocks::new(block.into(), &mut self.last_shared);
+        self.place_single_block_global(position, &blocks, replace)
     }
 
     /// [`place_blocks`](Self::place_blocks), ignoring the transform.
@@ -1288,7 +1302,7 @@ impl Editor {
     ) -> Result<bool, EditorError> {
         let old_buffering = self.buffering;
         self.set_buffering(true)?;
-        let block = SharedBlocks::new(block);
+        let block = SharedBlocks::new(block, &mut self.last_shared);
         let mut success = true;
         for position in positions {
             success &= self.place_single_block_global(position?, &block, replace)?;

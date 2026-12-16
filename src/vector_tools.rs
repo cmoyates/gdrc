@@ -2338,15 +2338,28 @@ fn line_points<const N: usize>(
     if points.is_empty() || width <= 1 {
         return Ok(points);
     }
-    // `points` holds `max_delta + 1` points.
-    let max_delta = i64::try_from(points.len())?.try_sub(1)?;
     let mut min_point = [0_i32; N];
     for ((m, &b), &e) in min_point.iter_mut().zip(&begin).zip(&end) {
         *m = b.min(e);
     }
     let width = i64::from(width);
-    let array_width = usize::try_from(max_delta.try_add(width.try_mul(2)?)?).unwrap_or(0);
-    let mut grid = Grid::new([array_width; N])?;
+    // GDPC's grid is a cube of side `max_delta + 2 * width` (`points` holds `max_delta + 1`
+    // points); its cell count overflowing is an error, as before.
+    let max_delta = i64::try_from(points.len())?.try_sub(1)?;
+    let cube_side = usize::try_from(max_delta.try_add(width.try_mul(2)?)?).unwrap_or(0);
+    let mut cube_cells = 1_usize;
+    for _ in 0..N {
+        cube_cells = cube_cells.try_mul(cube_side)?;
+    }
+    // Each axis only needs its own extent (the
+    // thickened line spans local `1..delta + 2 * width` on it), which finds the same cells in the
+    // same C order with far fewer empty cells to scan.
+    let mut dims = [0_usize; N];
+    for ((dim, &b), &e) in dims.iter_mut().zip(&begin).zip(&end) {
+        let delta = i64::from(e).abs_diff(i64::from(b));
+        *dim = usize::try_from(delta.try_add(u64::try_from(width.try_mul(2)?)?)?).unwrap_or(0);
+    }
+    let mut grid = Grid::new(dims)?;
     let ball = l1_ball::<N>(width.try_sub(1)?)?;
     for &point in &points {
         let mut local = local_coords(point, min_point);
@@ -2824,46 +2837,86 @@ fn ellipsoid_positive(
         terms(shape.y, radii.y),
         terms(shape.z, radii.z),
     );
-    let mut solid = Vec::with_capacity(if hollow { volume } else { 0 });
     let mut points = Vec::new();
+    if hollow {
+        let solid = solid_cells(&terms_x, &terms_y, &terms_z, volume);
+        return hollow_surface(shape, &solid, size_y, size_z, &octants, points);
+    }
     for (x, &term_x) in (0..).zip(&terms_x) {
         for (y, &term_y) in (0..).zip(&terms_y) {
             for (z, &term_z) in (0..).zip(&terms_z) {
                 let e_val = term_x + term_y + term_z;
                 let local = IVec3::new(x, y, z);
                 let in_line_with_center = local.cmpeq(IVec3::ZERO).bitmask().count_ones() >= 2;
-                let inside = e_val <= 1.0 && (!in_line_with_center || e_val < 1.0);
-                if hollow {
-                    solid.push(inside);
-                } else if inside {
+                if e_val <= 1.0 && (!in_line_with_center || e_val < 1.0) {
                     points.extend(octants(local)?);
                 }
             }
         }
     }
-    if hollow {
-        let plane = size_y.try_mul(size_z)?;
-        for x in 0..shape.x.try_sub(1)? {
-            let plane_start = usize::try_from(x)?.try_mul(plane)?;
-            for y in 0..shape.y.try_sub(1)? {
-                let row_start = plane_start.try_add(usize::try_from(y)?.try_mul(size_z)?)?;
-                let row = |start: usize| solid.get(start..).unwrap_or_default();
-                let (here, next_x, next_y) = (
-                    row(row_start),
-                    row(row_start.try_add(plane)?),
-                    row(row_start.try_add(size_z)?),
-                );
-                let next_z = here.get(1..).unwrap_or_default();
-                for ((((z, &solid_here), &solid_x), &solid_y), &solid_z) in
-                    (0..shape.z.try_sub(1)?)
-                        .zip(here)
-                        .zip(next_x)
-                        .zip(next_y)
-                        .zip(next_z)
-                {
-                    if solid_here && (!solid_x || !solid_y || !solid_z) {
-                        points.extend(octants(IVec3::new(x, y, z))?);
-                    }
+    Ok(points)
+}
+
+/// The positive octant's cells inside the ellipsoid (`e_val <= 1`, or `< 1` in line with the
+/// center), x-major. Each z-row is computed branch-free so it vectorizes; the in-line rule only
+/// applies at `z == 0` or on the `x == y == 0` row.
+fn solid_cells(terms_x: &[f64], terms_y: &[f64], terms_z: &[f64], volume: usize) -> Vec<bool> {
+    let mut solid = vec![false; volume];
+    let mut rows = solid.chunks_exact_mut(terms_z.len().max(1));
+    for (x, &term_x) in terms_x.iter().enumerate() {
+        for (y, &term_y) in terms_y.iter().enumerate() {
+            let Some(row) = rows.next() else {
+                return solid;
+            };
+            let base = term_x + term_y;
+            for (cell, &term_z) in row.iter_mut().zip(terms_z) {
+                *cell = base + term_z <= 1.0;
+            }
+            // In line with the center: two of the three coordinates are 0.
+            let in_line = match (x == 0, y == 0) {
+                (true, true) => &mut row[..],
+                (true, false) | (false, true) => row.get_mut(..1).unwrap_or_default(),
+                (false, false) => &mut [],
+            };
+            for (cell, &term_z) in in_line.iter_mut().zip(terms_z) {
+                *cell = base + term_z < 1.0;
+            }
+        }
+    }
+    solid
+}
+
+/// The cells of `solid` (x-major, `size_y` by `size_z` per plane) with an outside neighbor in
+/// +x, +y or +z, mirrored by `octants`, appended to `points` in x, y, z order. Cells on the last
+/// plane, row or column are never included (like GDPC).
+fn hollow_surface(
+    shape: IVec3,
+    solid: &[bool],
+    size_y: usize,
+    size_z: usize,
+    octants: &impl Fn(IVec3) -> Result<[IVec3; 8], OverflowError>,
+    mut points: Vec<IVec3>,
+) -> Result<Vec<IVec3>, VectorToolsError> {
+    let plane = size_y.try_mul(size_z)?;
+    for x in 0..shape.x.try_sub(1)? {
+        let plane_start = usize::try_from(x)?.try_mul(plane)?;
+        for y in 0..shape.y.try_sub(1)? {
+            let row_start = plane_start.try_add(usize::try_from(y)?.try_mul(size_z)?)?;
+            let row = |start: usize| solid.get(start..).unwrap_or_default();
+            let (here, next_x, next_y) = (
+                row(row_start),
+                row(row_start.try_add(plane)?),
+                row(row_start.try_add(size_z)?),
+            );
+            let next_z = here.get(1..).unwrap_or_default();
+            for ((((z, &solid_here), &solid_x), &solid_y), &solid_z) in (0..shape.z.try_sub(1)?)
+                .zip(here)
+                .zip(next_x)
+                .zip(next_y)
+                .zip(next_z)
+            {
+                if solid_here && (!solid_x || !solid_y || !solid_z) {
+                    points.extend(octants(IVec3::new(x, y, z))?);
                 }
             }
         }
@@ -2977,5 +3030,15 @@ mod tests {
             let points = line_3d(begin, axis * (i32::MIN + 4), 3).unwrap();
             assert_eq!(points.iter().map(|p| p.min_element()).min(), Some(i32::MIN));
         }
+    }
+
+    /// GDPC sizes a thick line's grid as a `max_delta + 2 * width` cube: a line long enough for
+    /// that cube's cell count to overflow is an overflow error, even though GDRC's grid is
+    /// sized per axis and would fit.
+    #[test]
+    fn wide_line_cube_overflow_is_an_error() {
+        let result = line_3d(IVec3::ZERO, IVec3::new(3_000_000, 0, 0), 2);
+        assert!(result.is_err(), "expected an overflow error");
+        assert!(line_3d(IVec3::ZERO, IVec3::new(3_000_000, 0, 0), 1).is_ok());
     }
 }

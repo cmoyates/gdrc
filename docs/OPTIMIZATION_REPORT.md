@@ -44,7 +44,10 @@ Final run: `scripts/bench.py run final --repeat 5` at `fba5d23`.
 The `usage` benches talk HTTP to an in-process stub. Their absolute times drift by up to about
 30 % between sessions, independent of the code: `infra` was slower than `baseline` on some of
 them with no library change. Treat their improvement as indicative; the CPU-bound benches below
-are stable to a few percent.
+are stable to a few percent. At baseline the stub also answered every `POST /command` with `[]`,
+which made the editor fall back from `fill` and inflated `usage/flush_method_scene/{Fill,Auto}`
+(fixed in #10). Those two rows, and the baseline geomean, mix that stub fix with library gains.
+`flush/*` vs infra is the clean comparison for flushes.
 
 ### Highlights (final vs infra unless noted)
 
@@ -54,7 +57,6 @@ are stable to a few percent.
 | | `flush/flush_scene/Structure` | 5.50 ms | 1.13 ms | −79 % |
 | Fill / Auto flush | `flush/flush_cuboid/Fill` | 6.46 ms | 1.46 ms | −77 % |
 | | `flush/flush_scene/Auto` | 6.77 ms | 2.23 ms | −67 % |
-| | `usage/flush_method_scene/Auto` (vs baseline) | 9.43 ms | 3.65 ms | −61 % |
 | Placement | `editor/cuboid_16` (vs baseline) | 819 µs | 470 µs | −43 % |
 | NBT decode | `world/nbt_decode/8` (vs baseline) | 448 µs | 288 µs | −36 % |
 | | `world/real_nbt_decode/8` (realistic chunks) | 1.28 ms | 0.83 ms | −35 % |
@@ -88,17 +90,37 @@ are stable to a few percent.
 | #12 | Bulk flush grouping: skip hashing a `Block` when an entry repeats the previous one (pointer check) | f757b71 | fewer SipHash calls on runs of equal blocks |
 | #13 | Box merging: record each position's box while merging (no filled set); dense index grid for sets that fill at least 1/8 of their bounding box | fd0d8a6, 77b0985 | cuboid Fill −76 % |
 | #14 | Editor reuses the previous shared `Arc<Block>` while equal blocks are placed | 24645b4 | 1 → 0 allocations per `place_block` |
-| #16 | `WorldSlice` block entities in a position-hashed map (no SipHash per `get_block`) | 21ee568 | `get_block` −32…−38 % |
+| #16 | `WorldSlice` block entities in a position-hashed map (no SipHash per `get_block`) | 21ee568 | `get_block` −32…−38 % at the commit; −26 % end to end (see layout note) |
 | #17 | Biome counts by borrowed name; only results allocate | 49ec5cc | primary biome −84 % |
 | #18 | Block-state long arrays copied on a section's first lookup, not in `from_nbt`; heightmaps unpacked without a copy | 3ac1f5d | `slice_from_nbt` −17…−22 %, −283 KB peak per 4×4 chunks |
 | #19 | NBT decode: monomorphized array element decoder; static keys for ~60 common compound names | 7d24104, 95333f7 | decode −31…−34 %, allocations −43 % |
-| #21 | Thick lines: grid sized per axis instead of a cube; ellipsoids: branch-free solid rows | 21a74be, 9235ee3 | `line_wide/64` −79 %, `ellipsoid_hollow/64` −46 % |
+| #21 | Thick lines: grid sized per axis instead of a cube (keeping GDPC's cube-size overflow error, 5dbe3b6); ellipsoids: branch-free solid rows | 21a74be, 5dbe3b6, 9235ee3 | `line_wide/64` −79 %, `ellipsoid_hollow/64` −46 % |
 | #15 | Bench for `replace` filters (`usage::replace_4096`) | fba5d23 | documents a 149× gap; API proposal awaiting approval |
+
+### Code-layout sensitivity of the slice read path
+
+`world/slice_get_block` measured 58–60 µs right after #16 and #18, but 66.5 µs in the final run. A
+bisect across five commits (each built in its own worktree, two alternated rounds × 3 repeats)
+put the step at `7d24104`:
+
+| Commit | `slice_get_block` | `read_4096_slice_direct` | `real_get_block_column` |
+| --- | ---: | ---: | ---: |
+| `3ac1f5d` (#18) | 61.2 µs (59–62) | 79.8 µs | 1.46 ms |
+| `7d24104` (#19, NBT array decoder) | 67.4 µs (65–69) | 86.6 µs | 1.53 ms |
+| `95333f7` (#19, static keys) | 69.7 µs | 80.5 µs | 1.51 ms |
+| `9235ee3` (#21) | 66.8 µs | 79.0 µs | 1.48 ms |
+| `5dbe3b6` (final code) | 67.5 µs | 81.8 µs | 1.51 ms |
+
+`7d24104` only changes `nbt::Reader::array`, which these benches don't time: the slice is built and
+warmed before the timed loop. The read path's code is unchanged, and the other read benches moved
+less than 5 % or not at all. This is code-placement sensitivity of a ~16 ns-per-call loop, of the
+same kind that thin LTO and `#[inline]` showed (±10–27 % on these benches, #22). The end-to-end
+change vs baseline is −26 %.
 
 ## Rejected experiments
 
-Each of these was measured, found not to be a consistent win, and left out. The code is kept in
-local git stashes, and the issues record the numbers.
+Each of these was measured, found not to be a consistent win, and left out. The issue comments
+record each one's change and numbers.
 
 - **#12 follow-up: address-keyed block interner.** Looking blocks up by `Arc` address cost more
   than the hashing it saved, because the checker scene creates distinct `Arc`s.

@@ -26,7 +26,8 @@ of the stock GDMC HTTP interface (no mod changes):
 | `FlushMethod::Auto` (default): `fill` for big boxes, a structure for the rest | 77 ms | 49 ms |
 
 (These live numbers predate the December 2026 optimization pass, which cut GDRC's own flush
-preparation for this scene by 4–6 ms for `Structure`, `Fill` and `Auto`. The bulk methods are now
+preparation by about 2–4.5 ms per 30k-block flush for `Structure`, `Fill` and `Auto`
+(`benches/flush.rs`). The bulk methods are now
 a little faster than shown.)
 
 `Auto` is 12–20× faster than GDPC's way here, and the world it built was identical, block for
@@ -82,16 +83,18 @@ opt-level = 3
 ```
 
 Beyond that, keep the default release profile. Across GDRC's benchmarks, link-time optimization
-and fewer codegen units changed little overall and cut both ways:
+and fewer codegen units changed little overall and cut both ways (one run of each setting over 52
+benchmarks; repeating the default changed it by about 2 %, so read the per-benchmark effects as
+rough):
 
 | Release profile change | overall (geomean) | where it helps | where it hurts |
 | --- | ---: | --- | --- |
-| `lto = "thin"` | about 3 % faster | `WorldSlice` reads 11–27 % faster | slice loading 6–8 % slower |
-| `codegen-units = 1` | about 1 % faster | `WorldSlice` reads 12–16 % faster | some shapes 9–17 % slower, primary biome 55 % slower |
-| `lto = "fat"` + `codegen-units = 1` | about 4 % **slower** | `WorldSlice` reads 15–19 % faster | block transforms and shapes up to 2.8× slower |
+| `lto = "thin"` | about 1 % faster | some `WorldSlice` reads, up to about 25 % faster | slice loading about 7 % slower |
+| `codegen-units = 1` | within noise | some `WorldSlice` reads, about 15 % faster | some shapes 10–17 % slower, primary biome 55 % slower |
+| `lto = "fat"` + `codegen-units = 1` | about 4 % **slower** | some `WorldSlice` reads, about 15 % faster | block transforms and shapes up to 2.8× slower |
 | `-C target-cpu=native` (Apple M3) | within noise | — | — |
 
-`lto = "thin"` is worth trying if your generator mostly reads a cached world slice. Measure your
+`lto = "thin"` may help if your generator mostly reads a cached world slice. Measure your
 own program before keeping any of these.
 
 ## 3. Keep buffering on when you place blocks one at a time

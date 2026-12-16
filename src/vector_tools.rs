@@ -2338,15 +2338,20 @@ fn line_points<const N: usize>(
     if points.is_empty() || width <= 1 {
         return Ok(points);
     }
-    // `points` holds `max_delta + 1` points.
-    let max_delta = i64::try_from(points.len())?.try_sub(1)?;
     let mut min_point = [0_i32; N];
     for ((m, &b), &e) in min_point.iter_mut().zip(&begin).zip(&end) {
         *m = b.min(e);
     }
     let width = i64::from(width);
-    let array_width = usize::try_from(max_delta.try_add(width.try_mul(2)?)?).unwrap_or(0);
-    let mut grid = Grid::new([array_width; N])?;
+    // GDPC uses a cube of side `max_delta + 2 * width`; each axis only needs its own extent (the
+    // thickened line spans local `1..delta + 2 * width` on it), which finds the same cells in the
+    // same C order with far fewer empty cells to scan.
+    let mut dims = [0_usize; N];
+    for ((dim, &b), &e) in dims.iter_mut().zip(&begin).zip(&end) {
+        let delta = i64::from(e).abs_diff(i64::from(b));
+        *dim = usize::try_from(delta.try_add(u64::try_from(width.try_mul(2)?)?)?).unwrap_or(0);
+    }
+    let mut grid = Grid::new(dims)?;
     let ball = l1_ball::<N>(width.try_sub(1)?)?;
     for &point in &points {
         let mut local = local_coords(point, min_point);

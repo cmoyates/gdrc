@@ -109,6 +109,104 @@ fn failed_fill_commands_are_placed_with_the_structure() {
     drop(server);
 }
 
+fn chest(index: i32) -> (IVec3, Block) {
+    (
+        IVec3::new(index, 0, 0),
+        Block {
+            data: Some("{Items:[]}".into()),
+            ..Block::new("minecraft:chest")
+        },
+    )
+}
+
+/// The number of entries in a `PUT /blocks` body. Not parsed as JSON: like GDPC, `data` is
+/// written as a Python `repr` (single quotes).
+fn put_blocks_count(body: &[u8]) -> usize {
+    String::from_utf8_lossy(body).matches("{\"x\":").count()
+}
+
+/// Flushes `blocks` with `method` and checks that the data blocks among them (`data_count`) go
+/// out with `PUT /blocks`, and the others (`plain_count`, if any) in one structure.
+fn assert_data_blocks_are_sent(
+    method: FlushMethod,
+    blocks: &[(IVec3, Block)],
+    plain_count: usize,
+    data_count: usize,
+) {
+    let mut server = Server::new();
+    server.mock("OPTIONS", "/").with_body(INFO).create();
+    server.mock("POST", "/command").with_body("[]").create();
+    let structure = server
+        .mock("POST", "/structure")
+        .match_query(Matcher::Any)
+        .match_request(move |request| structure_block_count(request.body().unwrap()) == plain_count)
+        .with_body(r#"{"status": 1}"#)
+        .expect(usize::from(plain_count > 0))
+        .create();
+    let put_blocks = server
+        .mock("PUT", "/blocks")
+        .match_query(Matcher::Any)
+        .match_request(move |request| put_blocks_count(request.body().unwrap()) == data_count)
+        .with_body(r#"[{"status": 1}]"#)
+        .expect(1)
+        .create();
+
+    let mut editor = Editor::new(EditorOptions {
+        flush_method: method,
+        ..editor_options(&server)
+    });
+    for (position, block) in blocks {
+        editor.place_block(*position, block, None).unwrap();
+    }
+    editor.flush_buffer().unwrap();
+    drop(editor);
+
+    structure.assert();
+    put_blocks.assert();
+    drop(server);
+}
+
+fn editor_options(server: &Server) -> EditorOptions {
+    EditorOptions {
+        host: server.url(),
+        buffering: true,
+        retries: 0,
+        ..EditorOptions::default()
+    }
+}
+
+#[test]
+fn structure_sends_data_blocks_when_every_block_has_data() {
+    let blocks = [chest(0), chest(2)];
+    assert_data_blocks_are_sent(FlushMethod::Structure, &blocks, 0, 2);
+}
+
+#[test]
+fn auto_sends_data_blocks_when_every_block_has_data() {
+    let blocks = [chest(0), chest(2)];
+    assert_data_blocks_are_sent(FlushMethod::Auto, &blocks, 0, 2);
+}
+
+#[test]
+fn structure_sends_data_blocks_beside_plain_blocks() {
+    let blocks = [
+        chest(0),
+        (IVec3::new(1, 0, 0), Block::new("minecraft:stone")),
+        chest(2),
+    ];
+    assert_data_blocks_are_sent(FlushMethod::Structure, &blocks, 1, 2);
+}
+
+#[test]
+fn auto_sends_data_blocks_beside_plain_blocks() {
+    let blocks = [
+        chest(0),
+        (IVec3::new(1, 0, 0), Block::new("minecraft:stone")),
+        chest(2),
+    ];
+    assert_data_blocks_are_sent(FlushMethod::Auto, &blocks, 1, 2);
+}
+
 #[test]
 fn servers_without_a_data_version_get_put_blocks() {
     let mut server = Server::new();

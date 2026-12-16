@@ -143,15 +143,17 @@ record each one's change and numbers.
   1 MB resident for a 131k-block build. A bitset would need a breaking change to
   `world_slice_decay()`.
 
-## Open proposals (awaiting approval)
+## Follow-up proposals
 
 - **#15: `Editor::prefetch_blocks(box)`: decided against.** Prefetching can't match GDPC's lazy
   reads, which interleave with buffer flushes and see outside edits. `docs/PERFORMANCE.md` §6
   recommends `cache_world_slice` before replacing instead, which is 149× faster in the bench with
   today's API.
 - **#24 (from #22): PGO.** Not measured: it needs `llvm-tools` (a toolchain component) matching rustc's LLVM.
-- **#25 (from #17): `WorldSlice::biome_str(&self, position) -> Result<&str, _>`.** A borrowed accessor
-  would remove the remaining per-call allocation of `get_biome`. It adds public API.
+- **#25 (from #17): `WorldSlice::biome_str[_global]`: approved and added** (0a45054,
+  c306fe6). It is a borrowed form of `get_biome[_global]` (GDRC-only API, same results), which
+  now wraps it. Results for 1536 lookups (`world::real_biome_column_by`): 44.3 → 12.5 µs (−72 %),
+  with allocations 1536 → 0.
 
 ## Reproducing
 

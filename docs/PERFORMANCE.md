@@ -165,6 +165,8 @@ to date with its own placements (it marks those blocks outdated and asks the ser
 For surface finding, use the slice's heightmaps (`world_slice().heightmap("MOTION_BLOCKING_NO_LEAVES")`)
 instead of scanning columns with `get_block`. For bulk reads that don't need the editor's
 transform, read the `WorldSlice` directly: it skips the editor's transform and cache bookkeeping.
+To scan biomes, use `biome_str` instead of `get_biome`: it borrows the name instead of allocating
+a `String` per call, which is 3.5× faster (12.5 µs vs 44 µs for 1536 lookups).
 For a one-off region outside the slice, `interface::Client::get_blocks(position, Some(size), ..)`
 fetches the whole box in one request.
 

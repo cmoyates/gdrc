@@ -295,6 +295,68 @@ fn read_4096_slice_direct(bencher: Bencher<'_, '_>) {
         });
 }
 
+// --- Replacing ------------------------------------------------------------------------------
+
+/// The block IDs in the 16³ cube at `base` of the editor's cached world slice.
+fn ids_in_cube(editor: &Editor, base: IVec3) -> Vec<String> {
+    let slice = editor.world_slice().unwrap();
+    let mut ids: Vec<String> = loop_3d(base, base + IVec3::splat(16))
+        .filter_map(|position| {
+            slice
+                .get_block_global(position)
+                .unwrap()
+                .id
+                .map(|id| id.to_string())
+        })
+        .collect();
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
+/// A 16³ cube placed with a `replace` filter that every current block matches: the editor reads
+/// each position before placing. `http`: one `GET /blocks` per position; `cached_slice`: one
+/// `cache_world_slice` first (timed), then every read is answered from the slice.
+#[divan::bench(args = ["http", "cached_slice"])]
+fn replace_4096(bencher: Bencher<'_, '_>, source: &str) {
+    let probe = {
+        let mut editor = Editor::new(options());
+        let slice = editor
+            .cache_world_slice(Some(Rect::new(IVec2::ZERO, IVec2::splat(64))), None)
+            .unwrap();
+        let base = slice.bounding_box().offset;
+        let mut ids = ids_in_cube(&editor, base);
+        ids.push("minecraft:stone".to_owned());
+        (base, ids)
+    };
+    let (base, ids) = probe;
+    let filter: Vec<&str> = ids.iter().map(String::as_str).collect();
+    bencher
+        .with_inputs(|| {
+            Editor::new(EditorOptions {
+                buffering: true,
+                ..options()
+            })
+        })
+        .bench_local_values(|mut editor| {
+            if source == "cached_slice" {
+                editor
+                    .cache_world_slice(Some(Rect::new(IVec2::ZERO, IVec2::splat(64))), None)
+                    .unwrap();
+            }
+            place_cuboid(
+                &mut editor,
+                base,
+                base + IVec3::splat(15),
+                &*STONE,
+                Some(&filter),
+            )
+            .unwrap();
+            editor.flush_buffer().unwrap();
+            editor
+        });
+}
+
 // --- Flush method --------------------------------------------------------------------------
 
 /// A mixed scene: a 64×64 terrain patch (stone, dirt, grass columns of varying height) and a

@@ -329,7 +329,7 @@ impl Reader<'_> {
     fn array<T, const N: usize>(
         &mut self,
         len: usize,
-        from_be_bytes: fn([u8; N]) -> T,
+        from_be_bytes: impl Fn([u8; N]) -> T,
     ) -> Result<Vec<T>, NbtError> {
         let bytes = self.slice(len.checked_mul(N).ok_or(NbtError::UnexpectedEof)?)?;
         Ok(bytes

@@ -21,7 +21,7 @@ use std::sync::LazyLock;
 
 use divan::Bencher;
 use gdrc::block::Block;
-use gdrc::editor::{BlockOrPalette, Editor, EditorOptions, FlushMethod, Palette};
+use gdrc::editor::{BlockOrPalette, Editor, EditorOptions, FlushMethod, Palette, ReplaceReads};
 use gdrc::geometry::place_cuboid;
 use gdrc::transform::Transform;
 use gdrc::vector_tools::{Rect, Rotation, loop_3d};
@@ -315,9 +315,11 @@ fn ids_in_cube(editor: &Editor, base: IVec3) -> Vec<String> {
 }
 
 /// A 16³ cube placed with a `replace` filter that every current block matches: the editor reads
-/// each position before placing. `http`: one `GET /blocks` per position; `cached_slice`: one
-/// `cache_world_slice` first (timed), then every read is answered from the slice.
-#[divan::bench(args = ["http", "cached_slice"])]
+/// each position before placing. `per_block`: one `GET /blocks` per position (GDPC's way,
+/// [`ReplaceReads::PerBlock`]); `batched`: one `GET /blocks` for the cube (the default);
+/// `cached_slice`: one `cache_world_slice` first (timed), then every read is answered from the
+/// slice.
+#[divan::bench(args = ["per_block", "batched", "cached_slice"])]
 fn replace_4096(bencher: Bencher<'_, '_>, source: &str) {
     let probe = {
         let mut editor = Editor::new(options());
@@ -335,6 +337,7 @@ fn replace_4096(bencher: Bencher<'_, '_>, source: &str) {
         .with_inputs(|| {
             Editor::new(EditorOptions {
                 buffering: true,
+                replace_reads: replace_reads(source),
                 ..options()
             })
         })
@@ -355,6 +358,40 @@ fn replace_4096(bencher: Bencher<'_, '_>, source: &str) {
             editor.flush_buffer().unwrap();
             editor
         });
+}
+
+/// A 9×4×7 house foundation (issue #28) placed with a `replace` filter, without a world slice:
+/// 252 reads per block, or one per 16³ section the box touches.
+#[divan::bench(args = ["per_block", "batched"])]
+fn replace_foundation_252(bencher: Bencher<'_, '_>, source: &str) {
+    bencher
+        .with_inputs(|| {
+            Editor::new(EditorOptions {
+                buffering: true,
+                replace_reads: replace_reads(source),
+                ..options()
+            })
+        })
+        .bench_local_values(|mut editor| {
+            place_cuboid(
+                &mut editor,
+                IVec3::new(0, 70, 0),
+                IVec3::new(8, 73, 6),
+                &*STONE,
+                Some(&["minecraft:air", "minecraft:stone"]),
+            )
+            .unwrap();
+            editor.flush_buffer().unwrap();
+            editor
+        });
+}
+
+fn replace_reads(source: &str) -> ReplaceReads {
+    if source == "per_block" {
+        ReplaceReads::PerBlock
+    } else {
+        ReplaceReads::Batched
+    }
 }
 
 // --- Flush method --------------------------------------------------------------------------

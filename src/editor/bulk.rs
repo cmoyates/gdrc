@@ -193,6 +193,128 @@ pub(super) struct MergedBoxes {
     pub(super) box_of: Vec<usize>,
 }
 
+/// Dense grids are used for sets that fill at least 1/`DENSE_MAX_SPARSITY` of their bounding
+/// box (or whose box has at most `DENSE_MIN_CELLS` cells).
+const DENSE_MAX_SPARSITY: u64 = 8;
+const DENSE_MIN_CELLS: u64 = 4096;
+
+/// The input index of each position of a set.
+enum Occupancy {
+    /// A grid over the bounding box from `min`, z fastest, then y, then x: `cells` holds each
+    /// position's index plus one, or 0.
+    Dense {
+        min: IVec3,
+        size: [usize; 3],
+        cells: Vec<u32>,
+    },
+    Sparse(PositionMap<usize>),
+}
+
+impl Occupancy {
+    /// Indexes `positions` (all distinct); also returns them in (x, y, z) order.
+    fn new(positions: &[IVec3]) -> (Self, Vec<IVec3>) {
+        if let Some(dense) = Self::dense(positions) {
+            return dense;
+        }
+        let mut index: PositionMap<usize> = PositionMap::default();
+        index.reserve(positions.len());
+        for (position_index, &position) in positions.iter().enumerate() {
+            index.insert(position, position_index);
+        }
+        let mut sorted = positions.to_vec();
+        sorted.sort_unstable_by_key(|position| (position.x, position.y, position.z));
+        (Self::Sparse(index), sorted)
+    }
+
+    /// A dense grid, if the set is dense enough (never sized by an unbounded box).
+    fn dense(positions: &[IVec3]) -> Option<(Self, Vec<IVec3>)> {
+        let first = *positions.first()?;
+        let (min, max) = positions
+            .iter()
+            .fold((first, first), |(min, max), &position| {
+                (min.min(position), max.max(position))
+            });
+        // Each extent is at most 2^32, so the products below fit in u64 until the limit check.
+        let extent = |low: i32, high: i32| u64::from(high.abs_diff(low)).saturating_add(1);
+        let (x, y, z) = (
+            extent(min.x, max.x),
+            extent(min.y, max.y),
+            extent(min.z, max.z),
+        );
+        let volume = x.saturating_mul(y).saturating_mul(z);
+        let count = u64::try_from(positions.len()).ok()?;
+        if volume > DENSE_MIN_CELLS.max(count.saturating_mul(DENSE_MAX_SPARSITY)) {
+            return None;
+        }
+        u32::try_from(positions.len()).ok()?;
+        let size = [
+            usize::try_from(x).ok()?,
+            usize::try_from(y).ok()?,
+            usize::try_from(z).ok()?,
+        ];
+        let mut cells = vec![0_u32; usize::try_from(volume).ok()?];
+        let mut grid = Self::Dense {
+            min,
+            size,
+            cells: Vec::new(),
+        };
+        for (position_index, &position) in positions.iter().enumerate() {
+            let cell = grid.cell(position)?;
+            // Below `u32::MAX`: the count fits in u32 (checked above).
+            let value = u32::try_from(position_index).ok()?.saturating_add(1);
+            if let Some(slot) = cells.get_mut(cell) {
+                *slot = value;
+            }
+        }
+        // Cell order is (x, y, z) order.
+        let mut sorted = Vec::with_capacity(positions.len());
+        for &value in &cells {
+            if value != 0 {
+                let position_index = usize::try_from(value.saturating_sub(1)).ok()?;
+                sorted.push(*positions.get(position_index)?);
+            }
+        }
+        if let Self::Dense { cells: slot, .. } = &mut grid {
+            *slot = cells;
+        }
+        Some((grid, sorted))
+    }
+
+    /// The grid cell of `position`, if it is in the grid.
+    fn cell(&self, position: IVec3) -> Option<usize> {
+        let Self::Dense { min, size, .. } = self else {
+            return None;
+        };
+        let local = |value: i32, low: i32, len: usize| {
+            usize::try_from(i64::from(value).wrapping_sub(i64::from(low)))
+                .ok()
+                .filter(|&local| local < len)
+        };
+        let x = local(position.x, min.x, size[0])?;
+        let y = local(position.y, min.y, size[1])?;
+        let z = local(position.z, min.z, size[2])?;
+        // In range: x < size[0], y < size[1], z < size[2], and their product (the cell count)
+        // was allocated.
+        Some(
+            x.wrapping_mul(size[1])
+                .wrapping_add(y)
+                .wrapping_mul(size[2])
+                .wrapping_add(z),
+        )
+    }
+
+    /// The input index of `position`, if it is in the set.
+    fn get(&self, position: IVec3) -> Option<usize> {
+        match self {
+            Self::Dense { cells, .. } => {
+                let value = *cells.get(self.cell(position)?)?;
+                usize::try_from(value.checked_sub(1)?).ok()
+            }
+            Self::Sparse(index) => index.get(&position).copied(),
+        }
+    }
+}
+
 /// Covers `positions` (all distinct) exactly with boxes of at most [`FILL_LIMIT`] blocks, by
 /// greedy meshing: from each uncovered position in (x, y, z) order, grow a box along z, then y,
 /// then x while every block it would add is uncovered and in the set.
@@ -201,20 +323,15 @@ pub(super) struct MergedBoxes {
 ///
 /// Returns an error on coordinate overflow.
 pub(super) fn merge_boxes(positions: &[IVec3]) -> Result<MergedBoxes, OverflowError> {
-    // Each position's input index; coverage is kept per index.
-    let mut index: PositionMap<usize> = PositionMap::default();
-    index.reserve(positions.len());
-    for (position_index, &position) in positions.iter().enumerate() {
-        index.insert(position, position_index);
-    }
+    // Each position's input index (coverage is kept per index), and the positions in (x, y, z)
+    // order.
+    let (index, sorted) = Occupancy::new(positions);
     let mut box_of = vec![NO_BOX; positions.len()];
-    let mut sorted = positions.to_vec();
-    sorted.sort_unstable_by_key(|position| (position.x, position.y, position.z));
 
     let available = |box_of: &[usize], position: IVec3| {
         index
-            .get(&position)
-            .is_some_and(|&position_index| box_of.get(position_index) == Some(&NO_BOX))
+            .get(position)
+            .is_some_and(|position_index| box_of.get(position_index) == Some(&NO_BOX))
     };
     let mut boxes = Vec::new();
     for start in sorted {
@@ -254,8 +371,8 @@ pub(super) fn merge_boxes(positions: &[IVec3]) -> Result<MergedBoxes, OverflowEr
                 for z in 0..extent.z {
                     let position = start.try_add(IVec3::new(x, y, z))?;
                     if let Some(slot) = index
-                        .get(&position)
-                        .and_then(|&position_index| box_of.get_mut(position_index))
+                        .get(position)
+                        .and_then(|position_index| box_of.get_mut(position_index))
                     {
                         *slot = box_index;
                     }

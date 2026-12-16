@@ -3,6 +3,7 @@
 //!
 //! Compounds keep their tags in file order, which GDPC's SNBT output depends on.
 
+use std::borrow::Cow;
 use std::io::{self, Read, Write};
 
 use flate2::Compression;
@@ -135,7 +136,82 @@ pub struct List {
 /// A `TAG_Compound`: named tags, in file order.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Compound {
-    entries: Vec<(String, Tag)>,
+    entries: Vec<(Key, Tag)>,
+}
+
+/// A compound entry's name: names common in chunk and structure data are static (decoding them
+/// allocates nothing), others owned.
+type Key = Cow<'static, str>;
+
+/// The static copy of `name` if it is a common tag name in chunk data (and block state names).
+const fn common_key(name: &[u8]) -> Option<&'static str> {
+    Some(match name {
+        b"Name" => "Name",
+        b"Properties" => "Properties",
+        b"palette" => "palette",
+        b"data" => "data",
+        b"block_states" => "block_states",
+        b"biomes" => "biomes",
+        b"Y" => "Y",
+        b"sections" => "sections",
+        b"SkyLight" => "SkyLight",
+        b"BlockLight" => "BlockLight",
+        b"Heightmaps" => "Heightmaps",
+        b"MOTION_BLOCKING" => "MOTION_BLOCKING",
+        b"MOTION_BLOCKING_NO_LEAVES" => "MOTION_BLOCKING_NO_LEAVES",
+        b"OCEAN_FLOOR" => "OCEAN_FLOOR",
+        b"WORLD_SURFACE" => "WORLD_SURFACE",
+        b"block_entities" => "block_entities",
+        b"id" => "id",
+        b"x" => "x",
+        b"y" => "y",
+        b"z" => "z",
+        b"keepPacked" => "keepPacked",
+        b"components" => "components",
+        b"Items" => "Items",
+        b"Slot" => "Slot",
+        b"count" => "count",
+        b"xPos" => "xPos",
+        b"yPos" => "yPos",
+        b"zPos" => "zPos",
+        b"Status" => "Status",
+        b"DataVersion" => "DataVersion",
+        b"Chunks" => "Chunks",
+        b"facing" => "facing",
+        b"half" => "half",
+        b"shape" => "shape",
+        b"waterlogged" => "waterlogged",
+        b"axis" => "axis",
+        b"type" => "type",
+        b"open" => "open",
+        b"powered" => "powered",
+        b"lit" => "lit",
+        b"snowy" => "snowy",
+        b"level" => "level",
+        b"distance" => "distance",
+        b"persistent" => "persistent",
+        b"age" => "age",
+        b"north" => "north",
+        b"east" => "east",
+        b"south" => "south",
+        b"west" => "west",
+        b"up" => "up",
+        b"down" => "down",
+        b"hinge" => "hinge",
+        b"part" => "part",
+        b"occupied" => "occupied",
+        b"rotation" => "rotation",
+        b"attached" => "attached",
+        b"in_wall" => "in_wall",
+        b"stage" => "stage",
+        b"bottom" => "bottom",
+        b"pos" => "pos",
+        b"state" => "state",
+        b"size" => "size",
+        b"blocks" => "blocks",
+        b"entities" => "entities",
+        _ => return None,
+    })
 }
 
 impl Compound {
@@ -172,12 +248,12 @@ impl Compound {
 
     /// Appends a tag (like the Python package's `tags.append`, duplicates are allowed).
     pub fn push(&mut self, name: impl Into<String>, tag: Tag) {
-        self.entries.push((name.into(), tag));
+        self.entries.push((Cow::Owned(name.into()), tag));
     }
 
     /// Iterates over the named tags in order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &Tag)> {
-        self.entries.iter().map(|(key, tag)| (key.as_str(), tag))
+        self.entries.iter().map(|(key, tag)| (&**key, tag))
     }
 
     /// Number of tags.
@@ -196,7 +272,10 @@ impl Compound {
 impl FromIterator<(String, Tag)> for Compound {
     fn from_iter<I: IntoIterator<Item = (String, Tag)>>(iter: I) -> Self {
         Self {
-            entries: iter.into_iter().collect(),
+            entries: iter
+                .into_iter()
+                .map(|(name, tag)| (Cow::Owned(name), tag))
+                .collect(),
         }
     }
 }
@@ -347,6 +426,18 @@ impl Reader<'_> {
         Ok(usize::try_from(i32::from_be_bytes(self.take()?)).unwrap_or(0))
     }
 
+    /// A compound entry name: static if common, else owned.
+    fn key(&mut self) -> Result<Key, NbtError> {
+        let len = usize::from(u16::from_be_bytes(self.take()?));
+        let bytes = self.slice(len)?;
+        if let Some(name) = common_key(bytes) {
+            return Ok(Cow::Borrowed(name));
+        }
+        String::from_utf8(bytes.to_vec())
+            .map(Cow::Owned)
+            .map_err(|_| NbtError::InvalidUtf8)
+    }
+
     fn string(&mut self) -> Result<String, NbtError> {
         let len = usize::from(u16::from_be_bytes(self.take()?));
         let bytes = self.slice(len)?;
@@ -375,9 +466,9 @@ impl Reader<'_> {
                 if type_id == TAG_END {
                     return Ok(compound);
                 }
-                let name = reader.string()?;
+                let name = reader.key()?;
                 let tag = reader.payload(type_id)?;
-                compound.push(name, tag);
+                compound.entries.push((name, tag));
             }
         })
     }

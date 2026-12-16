@@ -95,7 +95,7 @@ which made the editor fall back from `fill` and inflated `usage/flush_method_sce
 | #18 | Block-state long arrays copied on a section's first lookup, not in `from_nbt`; heightmaps unpacked without a copy | 3ac1f5d | `slice_from_nbt` −17…−22 %, −283 KB peak per 4×4 chunks |
 | #19 | NBT decode: monomorphized array element decoder; static keys for ~60 common compound names | 7d24104, 95333f7 | decode −31…−34 %, allocations −43 % |
 | #21 | Thick lines: grid sized per axis instead of a cube (keeping GDPC's cube-size overflow error, 5dbe3b6); ellipsoids: branch-free solid rows | 21a74be, 5dbe3b6, 9235ee3 | `line_wide/64` −79 %, `ellipsoid_hollow/64` −46 % |
-| #15 | Bench for `replace` filters (`usage::replace_4096`) | fba5d23 | documents a 149× gap; API proposal awaiting approval |
+| #15 | Bench for `replace` filters (`usage::replace_4096`) | fba5d23 | documents a 149× gap; decided: docs only, no new API |
 
 ### Code-layout sensitivity of the slice read path
 
@@ -145,9 +145,10 @@ record each one's change and numbers.
 
 ## Open proposals (awaiting approval)
 
-- **#15: `Editor::prefetch_blocks(box)`.** One `GET /blocks` for a box would fill the block cache
-  before `replace` checks. It adds public API. Until then, `docs/PERFORMANCE.md` §6 recommends
-  `cache_world_slice` before replacing, which is 149× faster in the bench.
+- **#15: `Editor::prefetch_blocks(box)`: decided against.** Prefetching can't match GDPC's lazy
+  reads, which interleave with buffer flushes and see outside edits. `docs/PERFORMANCE.md` §6
+  recommends `cache_world_slice` before replacing instead, which is 149× faster in the bench with
+  today's API.
 - **#22: PGO.** Not measured: it needs `llvm-tools` (a toolchain component) matching rustc's LLVM.
 - **#17: `WorldSlice::biome_str(&self, position) -> Result<&str, _>`.** A borrowed accessor
   would remove the remaining per-call allocation of `get_biome`. It adds public API.

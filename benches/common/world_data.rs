@@ -48,7 +48,7 @@ pub fn world_nbt(chunks_x: usize, chunks_z: usize) -> NbtFile {
 struct Lcg(u64);
 
 impl Lcg {
-    fn next(&mut self, bound: u64) -> u64 {
+    const fn next(&mut self, bound: u64) -> u64 {
         self.0 = self
             .0
             .wrapping_mul(6_364_136_223_846_793_005)
@@ -95,7 +95,7 @@ fn state(name: &str, properties: &[(&str, &str)]) -> Tag {
     Tag::Compound(entry)
 }
 
-fn compound_list(items: Vec<Tag>) -> Tag {
+const fn compound_list(items: Vec<Tag>) -> Tag {
     Tag::List(List {
         element_type: 10,
         items,
@@ -130,6 +130,66 @@ fn paletted(palette: Vec<Tag>, len: usize, min_bits: u32, rng: &mut Lcg) -> Comp
     out
 }
 
+/// The block palette of the section at index `y`: deep, stone, surface or air.
+fn section_palette(y: i32) -> Vec<Tag> {
+    match y {
+        ..0 => vec![
+            state("minecraft:deepslate", &[("axis", "y")]),
+            state("minecraft:tuff", &[]),
+            state("minecraft:deepslate_iron_ore", &[]),
+            state("minecraft:deepslate_coal_ore", &[]),
+            state("minecraft:cave_air", &[]),
+            state("minecraft:lava", &[("level", "0")]),
+        ],
+        0..3 => vec![
+            state("minecraft:stone", &[]),
+            state("minecraft:granite", &[]),
+            state("minecraft:diorite", &[]),
+            state("minecraft:andesite", &[]),
+            state("minecraft:iron_ore", &[]),
+            state("minecraft:coal_ore", &[]),
+            state("minecraft:gravel", &[]),
+            state("minecraft:dirt", &[]),
+            state("minecraft:cave_air", &[]),
+            state("minecraft:water", &[("level", "0")]),
+        ],
+        3..5 => vec![
+            state("minecraft:air", &[]),
+            state("minecraft:stone", &[]),
+            state("minecraft:dirt", &[]),
+            state("minecraft:grass_block", &[("snowy", "false")]),
+            state("minecraft:short_grass", &[]),
+            state("minecraft:oak_log", &[("axis", "y")]),
+            state(
+                "minecraft:oak_leaves",
+                &[
+                    ("distance", "1"),
+                    ("persistent", "false"),
+                    ("waterlogged", "false"),
+                ],
+            ),
+            state(
+                "minecraft:oak_leaves",
+                &[
+                    ("distance", "2"),
+                    ("persistent", "false"),
+                    ("waterlogged", "false"),
+                ],
+            ),
+            state("minecraft:poppy", &[]),
+            state(
+                "minecraft:chest",
+                &[
+                    ("facing", "north"),
+                    ("type", "single"),
+                    ("waterlogged", "false"),
+                ],
+            ),
+        ],
+        _ => vec![state("minecraft:air", &[])],
+    }
+}
+
 fn chunk(chunk_x: i32, chunk_z: i32, rng: &mut Lcg) -> Tag {
     let mut chunk = Compound::new();
     chunk.push("DataVersion", Tag::Int(4671));
@@ -139,62 +199,7 @@ fn chunk(chunk_x: i32, chunk_z: i32, rng: &mut Lcg) -> Tag {
     chunk.push("Status", string("minecraft:full"));
     let mut sections = Vec::new();
     for y in -4_i32..20 {
-        let palette = match y {
-            ..0 => vec![
-                state("minecraft:deepslate", &[("axis", "y")]),
-                state("minecraft:tuff", &[]),
-                state("minecraft:deepslate_iron_ore", &[]),
-                state("minecraft:deepslate_coal_ore", &[]),
-                state("minecraft:cave_air", &[]),
-                state("minecraft:lava", &[("level", "0")]),
-            ],
-            0..3 => vec![
-                state("minecraft:stone", &[]),
-                state("minecraft:granite", &[]),
-                state("minecraft:diorite", &[]),
-                state("minecraft:andesite", &[]),
-                state("minecraft:iron_ore", &[]),
-                state("minecraft:coal_ore", &[]),
-                state("minecraft:gravel", &[]),
-                state("minecraft:dirt", &[]),
-                state("minecraft:cave_air", &[]),
-                state("minecraft:water", &[("level", "0")]),
-            ],
-            3..5 => vec![
-                state("minecraft:air", &[]),
-                state("minecraft:stone", &[]),
-                state("minecraft:dirt", &[]),
-                state("minecraft:grass_block", &[("snowy", "false")]),
-                state("minecraft:short_grass", &[]),
-                state("minecraft:oak_log", &[("axis", "y")]),
-                state(
-                    "minecraft:oak_leaves",
-                    &[
-                        ("distance", "1"),
-                        ("persistent", "false"),
-                        ("waterlogged", "false"),
-                    ],
-                ),
-                state(
-                    "minecraft:oak_leaves",
-                    &[
-                        ("distance", "2"),
-                        ("persistent", "false"),
-                        ("waterlogged", "false"),
-                    ],
-                ),
-                state("minecraft:poppy", &[]),
-                state(
-                    "minecraft:chest",
-                    &[
-                        ("facing", "north"),
-                        ("type", "single"),
-                        ("waterlogged", "false"),
-                    ],
-                ),
-            ],
-            _ => vec![state("minecraft:air", &[])],
-        };
+        let palette = section_palette(y);
         let biomes = match y {
             ..0 => vec![string("minecraft:deep_dark")],
             0..5 => vec![
@@ -245,14 +250,16 @@ fn chunk(chunk_x: i32, chunk_z: i32, rng: &mut Lcg) -> Tag {
     Tag::Compound(chunk)
 }
 
-/// Realistic GDMC-format chunk data: `chunks_x * chunks_z` generated chunks (x fastest) of 24
-/// sections from y = -64, with 6–10-entry palettes (4-bit block states, some with properties),
+/// Realistic GDMC-format chunk data: `chunks_x * chunks_z` generated chunks, x fastest.
+///
+/// 24 sections from y = -64, with 6–10-entry palettes (4-bit block states, some with properties),
 /// 1–3 biomes per section, the four default heightmaps (9-bit) and two chest block entities per
 /// chunk. Covers the rect `(0, 0)..(16 chunks_x, 16 chunks_z)`.
 ///
 /// # Panics
 ///
 /// If a size overflows.
+#[must_use]
 pub fn realistic_world_nbt(chunks_x: usize, chunks_z: usize) -> NbtFile {
     let mut rng = Lcg(0x5eed);
     let mut items = Vec::new();

@@ -1,4 +1,11 @@
 //! Buffer contents for the flush benchmarks (`flush.rs`, `alloc.rs`).
+#![expect(
+    clippy::missing_panics_doc,
+    clippy::unwrap_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    reason = "benchmark setup: failures abort the run; inputs are small constants"
+)]
 
 use gdrc::block::Block;
 use gdrc::editor::{BlockOrPalette, Editor, Palette};

@@ -94,6 +94,9 @@ fn inventory_size(block_id: &str) -> Option<IVec2> {
 /// Sets the build area to a box of `size` centered on the nearest player and returns it, in
 /// global coordinates (the transform is ignored). The radius is `(size - 1) / 2`, floored.
 ///
+/// Sends `/buildarea set`, or `/setbuildarea` to GDMC HTTP Interface versions before 1.8, like
+/// [`Editor::set_build_area`].
+///
 /// # Errors
 ///
 /// Returns an error if the radius overflows or a request fails.
@@ -103,9 +106,10 @@ pub fn center_build_area_on_player(
 ) -> Result<Box, InterfaceError> {
     let radius = size.try_sub(IVec3::ONE)?.div_euclid(IVec3::splat(2));
     let negated = radius.try_neg()?;
+    let command = editor.build_area_command()?.as_str();
     editor.run_command_global(
         &format!(
-            "execute at @p run setbuildarea ~{} ~{} ~{} ~{} ~{} ~{}",
+            "execute at @p run {command} ~{} ~{} ~{} ~{} ~{} ~{}",
             negated.x, negated.y, negated.z, radius.x, radius.y, radius.z
         ),
         None,

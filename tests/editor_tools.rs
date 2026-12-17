@@ -16,7 +16,7 @@ use gdrc::editor_tools::{
     ContainerBlock, EditorToolsError, center_build_area_on_player, flood_search_3d,
     place_container_block, place_lectern, place_sign, set_container_item,
 };
-use gdrc::minecraft_tools::{LecternBook, SignData, SignMount, SignSide};
+use gdrc::minecraft_tools::{LecternBook, SignData, SignMount, SignSide, TextFormat};
 use gdrc::vector_tools::Box;
 use glam::{IVec2, IVec3};
 use serde_json::{Value, json};
@@ -60,6 +60,7 @@ fn place_sign_op(editor: &mut Editor, a: &Value) -> Result<(), String> {
         front: sign_side(a, "front"),
         back: sign_side(a, "back"),
         is_waxed: flag(a, "isWaxed"),
+        format: TextFormat::Json,
     };
     place_sign(
         editor,
@@ -141,7 +142,11 @@ fn editor_tools_op(editor: &mut Editor, op: &str, a: &Value) -> Result<Value, St
             let book = a
                 .get("bookData")
                 .and_then(Value::as_str)
-                .map(|data| LecternBook { data, page });
+                .map(|data| LecternBook {
+                    data,
+                    page,
+                    format: TextFormat::Json,
+                });
             place_lectern(
                 editor,
                 iv3(&a["position"]),

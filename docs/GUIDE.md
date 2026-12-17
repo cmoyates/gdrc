@@ -154,7 +154,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `minecraft_tools` builds blocks with data for you: `sign_block` / `editor_tools::place_sign`,
 `lectern_block` with `book_data`, and `editor_tools::place_container_block` /
-`set_container_item` for chests and barrels.
+`set_container_item` for chests and barrels. Text is written for Minecraft 1.21.5+ by default;
+set `format: TextFormat::Json` on `SignData`, `BookOptions` and `LecternBook` for older versions
+(GDPC's format).
 
 ## Placing blocks
 

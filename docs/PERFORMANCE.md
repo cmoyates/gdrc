@@ -176,6 +176,12 @@ instead of scanning columns with `get_block`. For bulk reads that don't need the
 transform, read the `WorldSlice` directly: it skips the editor's transform and cache bookkeeping.
 To scan biomes, use `biome_str` instead of `get_biome`: it borrows the name instead of allocating
 a `String` per call, which is 3.5× faster (12.5 µs vs 44 µs for 1536 lookups).
+To scan many blocks (everything below the surface, say), go section by section with
+`WorldSlice::sections()`: classify each section's palette once, decode its indices into one reused
+`[u16; SECTION_VOLUME]` with `block_indices`, then go through the indices (storage order,
+`y * 256 + z * 16 + x`). On a 64×384×64 dump of a real world (`benches/world.rs`,
+`live_scan_*`) that is 6.7× faster than `get_block_state_tag_global` plus a name match per block
+(4.3 ms vs 28.5 ms, about 0.7 ns vs 4.5 ns per block).
 For a one-off region outside the slice, `interface::Client::get_blocks(position, Some(size), ..)`
 fetches the whole box in one request.
 

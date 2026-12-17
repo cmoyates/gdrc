@@ -147,6 +147,31 @@ impl BitLayout {
         }
     }
 
+    /// Writes the entries of `longs` in order into `out` as `u16`s (entries past the data are
+    /// left as they are). Returns the largest entry written (0 if none).
+    ///
+    /// # Errors
+    ///
+    /// Overflow if an entry does not fit in a `u16`.
+    fn unpack_u16_into(self, longs: &[i64], out: &mut [u16]) -> Result<u16, OverflowError> {
+        let mask = 1_u64
+            .checked_shl(self.bits_per_entry)
+            .map_or(u64::MAX, |bit| bit.wrapping_sub(1));
+        let mut largest = 0_u64;
+        let mut slots = out.iter_mut();
+        for &long in longs {
+            let mut rest = u64::from_ne_bytes(long.to_ne_bytes());
+            for slot in slots.by_ref().take(self.entries_per_long) {
+                let value = rest & mask;
+                largest = largest.max(value);
+                // Truncation is caught below: `largest` is checked once, after the loop.
+                *slot = u16::try_from(value).unwrap_or(u16::MAX);
+                rest = rest.checked_shr(self.bits_per_entry).unwrap_or(0);
+            }
+        }
+        Ok(u16::try_from(largest)?)
+    }
+
     /// The entry at `index` of `longs`.
     fn get(self, longs: &[i64], index: usize) -> Result<usize, OverflowError> {
         // An empty array belongs to a palette with a single value.
@@ -264,27 +289,31 @@ impl ChunkSection {
             .map_or(&[], |list| list.items.as_slice())
     }
 
+    /// The block state indices' long array in `chunks` (empty if absent).
+    fn block_state_data<'a>(&self, chunks: &'a [Tag], data_entry: usize) -> &'a [i64] {
+        let paths = &self.paths;
+        chunks
+            .get(paths.chunk)
+            .and_then(Tag::as_compound)
+            .and_then(|chunk| chunk.entry(paths.sections_entry))
+            .and_then(Tag::as_list)
+            .and_then(|sections| sections.items.get(paths.section))
+            .and_then(Tag::as_compound)
+            .and_then(|section| section.entry(paths.block.0))
+            .and_then(Tag::as_compound)
+            .and_then(|states| states.entry(data_entry))
+            .and_then(Tag::as_long_array)
+            .unwrap_or_default()
+    }
+
     /// The block state palette index at `index` (0 without data: a single-entry palette).
     fn block_state_index(&self, chunks: &[Tag], index: usize) -> Result<usize, OverflowError> {
         let Some((layout, data_entry)) = &self.block_states else {
             return Ok(0);
         };
-        let longs = self.block_state_longs.get_or_init(|| {
-            let paths = &self.paths;
-            chunks
-                .get(paths.chunk)
-                .and_then(Tag::as_compound)
-                .and_then(|chunk| chunk.entry(paths.sections_entry))
-                .and_then(Tag::as_list)
-                .and_then(|sections| sections.items.get(paths.section))
-                .and_then(Tag::as_compound)
-                .and_then(|section| section.entry(paths.block.0))
-                .and_then(Tag::as_compound)
-                .and_then(|states| states.entry(*data_entry))
-                .and_then(Tag::as_long_array)
-                .map(<[i64]>::to_vec)
-                .unwrap_or_default()
-        });
+        let longs = self
+            .block_state_longs
+            .get_or_init(|| self.block_state_data(chunks, *data_entry).to_vec());
         layout.get(longs, index)
     }
 
@@ -346,6 +375,68 @@ impl ChunkSection {
             }
         }
         Ok(counts)
+    }
+}
+
+/// The number of blocks in a chunk section.
+pub const SECTION_VOLUME: usize = 16 * 16 * 16;
+
+/// One loaded 16x16x16 chunk section of a [`WorldSlice`], for scanning blocks in bulk (GDRC
+/// addition, see [`WorldSlice::sections`]).
+///
+/// A section stores its blocks as indices into its palette of block state tags. Classify each
+/// palette entry once, then go through the indices: cheaper than a lookup per block.
+#[derive(Debug, Clone, Copy)]
+pub struct Section<'a> {
+    origin: IVec3,
+    stored: &'a ChunkSection,
+    chunks: &'a [Tag],
+}
+
+impl<'a> Section<'a> {
+    /// The global position of the section's lowest corner (each coordinate a multiple of 16).
+    #[must_use]
+    pub const fn origin(&self) -> IVec3 {
+        self.origin
+    }
+
+    /// The block state palette, as in the NBT: compound tags with a `Name` and optional
+    /// `Properties`. An entry that is not a compound reads as unloaded in
+    /// [`WorldSlice::get_block_state_tag_global`] (`None`).
+    #[must_use]
+    pub fn palette(&self) -> &'a [Tag] {
+        self.stored.palette(self.chunks, self.stored.paths.block)
+    }
+
+    /// Writes the section's palette indices into `indices`, in storage order: index
+    /// `y * 256 + z * 16 + x` holds the block at `origin + (x, y, z)`. Every index is in range
+    /// of [`palette`](Self::palette).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the chunk data is corrupt (a palette index out of range), as the
+    /// per-block lookups would for that block.
+    pub fn block_indices(
+        &self,
+        indices: &mut [u16; SECTION_VOLUME],
+    ) -> Result<(), WorldSliceError> {
+        let palette_len = self.palette().len();
+        let largest = if let Some((layout, data_entry)) = &self.stored.block_states {
+            let longs = self.stored.block_state_data(self.chunks, *data_entry);
+            layout
+                .unpack_u16_into(longs, indices)
+                .map_err(|_| invalid("block palette index out of range"))?
+        } else {
+            // No data: a single-entry palette.
+            indices.fill(0);
+            0
+        };
+        if usize::from(largest) >= palette_len {
+            return Err(invalid(format!(
+                "block palette index {largest} out of range"
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -783,6 +874,61 @@ impl WorldSlice {
             .ok()
             .and_then(|index| chunk_sections.get(index))
             .map(|(_, section)| section))
+    }
+
+    /// The loaded chunk sections, for scanning blocks in bulk (GDRC addition): chunk by chunk
+    /// (z, then x, over [`chunk_rect`](Self::chunk_rect)), each chunk's sections from the bottom
+    /// up. Covers exactly the blocks for which
+    /// [`get_block_state_tag_global`](Self::get_block_state_tag_global) does not return
+    /// `Ok(None)` for being unloaded, including those of loaded chunks outside [`rect`](Self::rect).
+    ///
+    /// ```
+    /// # use gdrc::world_slice::{SECTION_VOLUME, WorldSlice};
+    /// # fn count_air(slice: &WorldSlice) -> Result<usize, gdrc::world_slice::WorldSliceError> {
+    /// let mut indices = [0_u16; SECTION_VOLUME];
+    /// let mut air = 0;
+    /// for section in slice.sections() {
+    ///     // Classify the palette once, then count indices.
+    ///     let is_air: Vec<bool> = section
+    ///         .palette()
+    ///         .iter()
+    ///         .map(|tag| {
+    ///             let name = tag.as_compound().and_then(|state| state.get("Name"));
+    ///             matches!(name.and_then(|name| name.as_str()), Some("minecraft:air"))
+    ///         })
+    ///         .collect();
+    ///     section.block_indices(&mut indices)?;
+    ///     air += indices.iter().filter(|&&index| is_air[usize::from(index)]).count();
+    /// }
+    /// # Ok(air)
+    /// # }
+    /// ```
+    pub fn sections(&self) -> impl Iterator<Item = Section<'_>> {
+        let chunks = self.chunk_tags();
+        let width = usize::try_from(self.chunk_rect.size.x).unwrap_or(0).max(1);
+        let offset = self.chunk_rect.offset;
+        (0_usize..)
+            .zip(&self.sections)
+            .flat_map(move |(chunk_index, chunk_sections)| {
+                // Chunk coordinates are within the rect's, so their block origins fit in an
+                // `i32`; a section y whose origin overflows has no block a position can reach.
+                let chunk_x = i32::try_from(chunk_index.checked_rem(width).unwrap_or(0)).ok();
+                let chunk_z = i32::try_from(chunk_index.checked_div(width).unwrap_or(0)).ok();
+                chunk_sections.iter().filter_map(move |(y, section)| {
+                    let origin = IVec3::new(
+                        offset.x.checked_add(chunk_x?)?,
+                        *y,
+                        offset.y.checked_add(chunk_z?)?,
+                    )
+                    .try_mul(IVec3::splat(16))
+                    .ok()?;
+                    Some(Section {
+                        origin,
+                        stored: section,
+                        chunks,
+                    })
+                })
+            })
     }
 
     /// The block state compound tag at global `position`, or `None` if it is not loaded.

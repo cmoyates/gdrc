@@ -3,6 +3,7 @@
 #![expect(
     clippy::unwrap_used,
     clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
     reason = "benchmark code: setup failures abort the run; inputs are small constants"
 )]
 
@@ -14,7 +15,7 @@ use std::hint::black_box;
 use divan::{Bencher, counter::ItemsCount};
 use gdrc::nbt::NbtFile;
 use gdrc::vector_tools::{Rect, loop_3d};
-use gdrc::world_slice::WorldSlice;
+use gdrc::world_slice::{SECTION_VOLUME, WorldSlice};
 use glam::{IVec2, IVec3};
 
 fn main() {
@@ -201,5 +202,80 @@ fn real_primary_biome_column(bencher: Bencher<'_, '_>) {
                     .unwrap()
             })
             .count()
+    });
+}
+
+// --- A live-world dump (`fixtures/live_chunks_4x4.nbt.gz`): chunks (0, 0)..(4, 4) of a
+// Minecraft 1.21.11 world, as `Client::get_chunks_bytes` returns them, gzipped -------------
+
+const LIVE_CHUNKS: &[u8] = include_bytes!("fixtures/live_chunks_4x4.nbt.gz");
+
+fn live_slice() -> WorldSlice {
+    let nbt = NbtFile::from_gzip_bytes(LIVE_CHUNKS).unwrap();
+    WorldSlice::from_nbt(rect(4), nbt, None).unwrap()
+}
+
+/// Classifies a block name the way a bulk scan would (air, fluid, or a few telltales).
+fn live_kind(name: &str) -> usize {
+    match name.strip_prefix("minecraft:").unwrap_or(name) {
+        "air" | "cave_air" => 0,
+        "water" | "lava" | "bubble_column" => 1,
+        "diamond_ore" | "deepslate_diamond_ore" | "amethyst_block" | "budding_amethyst" => 2,
+        _ => 3,
+    }
+}
+
+/// Every block of the live slice (64×384×64), column by column (x, z, then y), through
+/// `get_block_state_tag_global` and a name match: the pattern of a per-block bulk scan.
+#[divan::bench]
+fn live_scan_per_block(bencher: Bencher<'_, '_>) {
+    let slice = live_slice();
+    let bounds = slice.bounding_box();
+    let (min, max) = (bounds.offset, bounds.offset + bounds.size);
+    let count = usize::try_from(bounds.size.x * bounds.size.y * bounds.size.z).unwrap();
+    bencher.counter(ItemsCount::new(count)).bench(|| {
+        let mut kinds = [0_usize; 4];
+        for x in min.x..max.x {
+            for z in min.z..max.z {
+                for y in min.y..max.y {
+                    let position = IVec3::new(x, y, z);
+                    let Some(tag) = slice
+                        .get_block_state_tag_global(black_box(position))
+                        .unwrap()
+                    else {
+                        continue;
+                    };
+                    let name = tag.get("Name").and_then(|name| name.as_str()).unwrap_or("");
+                    kinds[live_kind(name)] += 1;
+                }
+            }
+        }
+        kinds
+    });
+}
+
+/// The same scan as `live_scan_per_block`, through `WorldSlice::sections`: each palette entry
+/// classified once, then the indices counted, into one reused buffer.
+#[divan::bench]
+fn live_scan_sections(bencher: Bencher<'_, '_>) {
+    let slice = live_slice();
+    let bounds = slice.bounding_box();
+    let count = usize::try_from(bounds.size.x * bounds.size.y * bounds.size.z).unwrap();
+    let mut indices = [0_u16; SECTION_VOLUME];
+    let mut palette_kinds = Vec::new();
+    bencher.counter(ItemsCount::new(count)).bench_local(|| {
+        let mut kinds = [0_usize; 4];
+        for section in black_box(&slice).sections() {
+            palette_kinds.clear();
+            palette_kinds.extend(section.palette().iter().map(|tag| {
+                let name = tag.as_compound().and_then(|state| state.get("Name"));
+                live_kind(name.and_then(|name| name.as_str()).unwrap_or(""))
+            }));
+            section.block_indices(&mut indices).unwrap();
+            for &index in &indices {
+                kinds[palette_kinds[usize::from(index)]] += 1;
+            }
+        }
+        kinds
     });
 }

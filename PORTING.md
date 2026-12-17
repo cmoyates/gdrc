@@ -397,6 +397,7 @@ becomes a rotation by 2.
 | `heightmaps: dict[str, ndarray]` | `heightmaps() -> &[(String, Array2<i32>)]` (request order), `heightmap(name)` |
 | `getChunkSectionPosition[Global]`, `getBlockStateTag[Global]`, `getBlock[Global]`, `getBiome[Global]`, `getBiomeCountsInChunk[Global]`, `getPrimaryBiomeInChunk[Global]` | snake_case with `_global` suffix; counts are `Vec<(String, usize)>` in first-seen order (GDPC's dict order) |
 | (none) | `biome_str[_global](position) -> Result<&str, WorldSliceError>`: `get_biome[_global]` without allocating a `String` (GDRC addition; same results and errors, `""` if not loaded; #25) |
+| (none) | `sections() -> impl Iterator<Item = Section>` (GDRC addition; #29): each loaded 16³ section's `origin()`, block state `palette()` and `block_indices(&mut [u16; SECTION_VOLUME])` in storage order (`y * 256 + z * 16 + x`), for bulk scans. Covers exactly the blocks the per-block lookups find loaded; an out-of-range index anywhere in the section is `InvalidChunkData` |
 | `TypeError` for a non-`Rect` | the type system |
 | `KeyError`/`IndexError`/`ValueError` on malformed chunk data; `MalformedFileError` on bad NBT | `WorldSliceError::InvalidChunkData` / `WorldSliceError::Nbt` |
 

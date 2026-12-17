@@ -9,10 +9,10 @@ use std::sync::LazyLock;
 use common::{iv2, iv3, j3, load_fixture};
 use gdrc::block::Block;
 use gdrc::interface::Client;
-use gdrc::nbt::{NbtFile, Tag};
+use gdrc::nbt::{Compound, NbtFile, Tag};
 use gdrc::nbt_tools::nbt_to_snbt;
 use gdrc::vector_tools::Rect;
-use gdrc::world_slice::{WorldSlice, WorldSliceError};
+use gdrc::world_slice::{SECTION_VOLUME, WorldSlice, WorldSliceError};
 use glam::{IVec2, IVec3};
 use serde_json::{Value, json};
 
@@ -404,4 +404,137 @@ fn biome_str_matches_get_biome() {
             );
         }
     }
+}
+
+/// Checks `sections()` (GDRC-only) against per-block lookups: every section's indices give the
+/// palette entry `get_block_state_tag_global` returns at that block, and the sections cover
+/// exactly the loaded sections (with one section of margin around the chunk rect and height).
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    reason = "test code: section-local coordinates and in-range palette indices"
+)]
+fn check_sections_match_lookups(slice: &WorldSlice, label: &str) {
+    let mut indices = [0_u16; SECTION_VOLUME];
+    let mut covered = std::collections::HashSet::new();
+    for section in slice.sections() {
+        let origin = section.origin();
+        assert_eq!(origin % 16, IVec3::ZERO, "{label}: origin {origin}");
+        assert!(covered.insert(origin), "{label}: section {origin} repeated");
+        let palette = section.palette();
+        section.block_indices(&mut indices).unwrap();
+        for y in 0..16 {
+            for z in 0..16 {
+                for x in 0..16 {
+                    let storage = usize::try_from(y * 256 + z * 16 + x).unwrap();
+                    let entry = &palette[usize::from(indices[storage])];
+                    let position = origin + IVec3::new(x, y, z);
+                    assert_eq!(
+                        slice.get_block_state_tag_global(position).unwrap(),
+                        entry.as_compound(),
+                        "{label}: block at {position}"
+                    );
+                }
+            }
+        }
+    }
+    // Coverage, section by section, one section of margin around the chunk rect and height.
+    let chunks = slice.chunk_rect();
+    for x in chunks.offset.x - 1..=chunks.offset.x + chunks.size.x {
+        for z in chunks.offset.y - 1..=chunks.offset.y + chunks.size.y {
+            for y in slice.y_begin() / 16 - 1..=slice.y_end() / 16 {
+                let origin = IVec3::new(x, y, z) * 16;
+                // Biome counts exist exactly for loaded sections.
+                let loaded = slice
+                    .get_biome_counts_in_chunk_global(origin)
+                    .unwrap()
+                    .is_some();
+                assert_eq!(
+                    covered.contains(&origin),
+                    loaded,
+                    "{label}: coverage of section {origin}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn sections_match_per_block_lookups() {
+    for scenario in scenarios() {
+        let slice = load(scenario).unwrap();
+        check_sections_match_lookups(&slice, &scenario["repr"].to_string());
+    }
+}
+
+#[test]
+fn sections_match_per_block_lookups_on_a_live_dump() {
+    let bytes = include_bytes!("../benches/fixtures/live_chunks_4x4.nbt.gz");
+    let nbt = NbtFile::from_gzip_bytes(bytes).unwrap();
+    let slice = WorldSlice::from_nbt(Rect::new(IVec2::ZERO, IVec2::splat(64)), nbt, None).unwrap();
+    assert_eq!(
+        slice.sections().count(),
+        16 * 24,
+        "every section of 4×4 chunks"
+    );
+    check_sections_match_lookups(&slice, "live dump");
+}
+
+/// One chunk with one section whose first block state index (5) is past its 2-entry palette.
+fn corrupt_index_slice() -> WorldSlice {
+    let list = |element_type: u8, items: Vec<Tag>| {
+        Tag::List(gdrc::nbt::List {
+            element_type,
+            items,
+        })
+    };
+    let state = |name: &str| {
+        let mut state = Compound::new();
+        state.push("Name", Tag::String(name.to_owned()));
+        Tag::Compound(state)
+    };
+    // 2 entries pack at 4 bits (16 per long); the first entry is 5.
+    let mut data = vec![0_i64; 256];
+    *data.first_mut().unwrap() = 5;
+    let mut block_states = Compound::new();
+    block_states.push(
+        "palette",
+        list(10, vec![state("minecraft:air"), state("minecraft:stone")]),
+    );
+    block_states.push("data", Tag::LongArray(data));
+    let mut biomes = Compound::new();
+    biomes.push(
+        "palette",
+        list(8, vec![Tag::String("minecraft:plains".to_owned())]),
+    );
+    let mut section = Compound::new();
+    section.push("Y", Tag::Byte(0));
+    section.push("block_states", Tag::Compound(block_states));
+    section.push("biomes", Tag::Compound(biomes));
+    let mut chunk = Compound::new();
+    chunk.push("yPos", Tag::Int(0));
+    chunk.push("Heightmaps", Tag::Compound(Compound::new()));
+    chunk.push("sections", list(10, vec![Tag::Compound(section)]));
+    let mut root = Compound::new();
+    root.push("Chunks", list(10, vec![Tag::Compound(chunk)]));
+    let nbt = NbtFile {
+        name: String::new(),
+        root,
+    };
+    WorldSlice::from_nbt(Rect::new(IVec2::ZERO, IVec2::splat(16)), nbt, Some(&[])).unwrap()
+}
+
+#[test]
+fn section_block_indices_out_of_palette_range_are_an_error() {
+    let slice = corrupt_index_slice();
+    assert!(matches!(
+        slice.get_block_state_tag_global(IVec3::ZERO),
+        Err(WorldSliceError::InvalidChunkData(_))
+    ));
+    let section = slice.sections().next().unwrap();
+    let mut indices = [0_u16; SECTION_VOLUME];
+    assert!(matches!(
+        section.block_indices(&mut indices),
+        Err(WorldSliceError::InvalidChunkData(_))
+    ));
 }

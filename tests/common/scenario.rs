@@ -78,6 +78,11 @@ pub struct ReplayServer {
     _mocks: Vec<Mock>,
 }
 
+/// `OPTIONS /` as GDMC HTTP Interface 1.8.4 answers it. Served outside the replay queue and not
+/// recorded: gdpc never sends it, gdrc does once to pick the build area command.
+pub const SERVER_INFO: &str =
+    r#"{"minecraftVersion":"1.21.11","DataVersion":4671,"interfaceVersion":"1.8.4-1.21.11"}"#;
+
 /// A queued response. Within a run of `unordered` entries, a request gets the response recorded
 /// for the same request (up to block order), wherever it is in the run.
 struct QueuedResponse {
@@ -124,7 +129,8 @@ impl ReplayServer {
         let mut server = Server::new();
         let queue = Arc::new(Mutex::new(queue));
         let requests = Arc::new(Mutex::new(Vec::new()));
-        let mocks = ["GET", "PUT", "POST"]
+        let info = server.mock("OPTIONS", "/").with_body(SERVER_INFO).create();
+        let mut mocks: Vec<Mock> = ["GET", "PUT", "POST"]
             .into_iter()
             .map(|method| {
                 let queue = Arc::clone(&queue);
@@ -160,6 +166,7 @@ impl ReplayServer {
                     .create()
             })
             .collect();
+        mocks.push(info);
         Self {
             server,
             requests,
@@ -683,7 +690,13 @@ pub fn record(editor: &mut Editor, op: &Value, args: &Value, module_op: &ModuleO
 /// Panics if the fixture value does not have the expected shape.
 pub fn check_scenario(fixture: &Value, name: &str, module_op: &ModuleOp) {
     let scenario = fixture.get("scenarios").and_then(|s| s.get(name)).unwrap();
-    let transcript = scenario["transcript"].as_array().unwrap();
+    let transcript: Vec<Value> = scenario["transcript"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(with_modern_build_area_command)
+        .collect();
+    let transcript = transcript.as_slice();
     let server = ReplayServer::from_transcript(transcript);
     let mut editor = Some(editor_for(&scenario["settings"], server.host()));
     let mut failures = Vec::new();
@@ -714,6 +727,18 @@ pub fn check_scenario(fixture: &Value, name: &str, module_op: &ModuleOp) {
         failures.push(format!("unexpected request {extra}"));
     }
     assert!(failures.is_empty(), "{name}:\n{}", failures.join("\n"));
+}
+
+/// `entry` with gdpc's `setbuildarea` command renamed to `buildarea set`, which gdrc sends to
+/// GDMC HTTP Interface 1.8+ ([`SERVER_INFO`]).
+fn with_modern_build_area_command(entry: &Value) -> Value {
+    let mut entry = entry.clone();
+    if let Some(body) = entry.pointer_mut("/request/body")
+        && let Some(text) = body.as_str()
+    {
+        *body = json!(text.replace("setbuildarea ", "buildarea set "));
+    }
+    entry
 }
 
 /// `record` with gdpc's argument errors renamed to [`PANIC`].

@@ -172,7 +172,7 @@ fn test_set_build_area_sends_exclusive_end() {
         .unwrap();
     assert_eq!(
         server.request_lines().first().unwrap(),
-        "POST /command setbuildarea 0 0 0 4 5 6"
+        "POST /command buildarea set 0 0 0 4 5 6"
     );
     assert_eq!(
         area.size,

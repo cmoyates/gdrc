@@ -60,8 +60,9 @@ pub enum InterfaceError {
     Internal,
     /// The build area is not set (GDPC: `BuildAreaNotSetError`).
     #[error(
-        "Failed to get the build area.\nMake sure to set the build area with /setbuildarea \
-         in-game.\nFor example: /setbuildarea ~0 0 ~0 ~128 255 ~128"
+        "Failed to get the build area.\nMake sure to set the build area with /buildarea set \
+         in-game (/setbuildarea before GDMC HTTP Interface 1.8).\nFor example: /buildarea set \
+         ~0 0 ~0 ~128 255 ~128"
     )]
     BuildAreaNotSet,
     /// The response could not be decoded or did not have the expected shape (in GDPC, a
@@ -558,7 +559,8 @@ impl Client {
             .collect()
     }
 
-    /// Returns the build area set with `/setbuildarea` in-game.
+    /// Returns the build area set with `/buildarea set` (`/setbuildarea` before GDMC HTTP
+    /// Interface 1.8) in-game.
     ///
     /// # Errors
     ///
@@ -889,13 +891,32 @@ impl Client {
     ///
     /// Returns an error if the request fails or the response has no `DataVersion`.
     pub fn get_data_version(&self) -> Result<i32, InterfaceError> {
-        let info: Value = self
-            .request(Method::Options, "/", &Query::default(), None, &[])?
-            .json()?;
-        info.get("DataVersion")
+        self.server_info()?
+            .get("DataVersion")
             .and_then(Value::as_i64)
             .and_then(|version| i32::try_from(version).ok())
             .ok_or_else(|| InterfaceError::InvalidResponse("no DataVersion".to_owned()))
+    }
+
+    /// Returns the GDMC HTTP Interface version (`OPTIONS /`'s `interfaceVersion`, such as
+    /// `"1.8.4-1.21.11"`), or `None` if the server does not report one (older interfaces).
+    /// GDRC addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails or the response is not JSON.
+    pub fn get_interface_version(&self) -> Result<Option<String>, InterfaceError> {
+        Ok(self
+            .server_info()?
+            .get("interfaceVersion")
+            .and_then(Value::as_str)
+            .map(ToOwned::to_owned))
+    }
+
+    /// `OPTIONS /`: the server's Minecraft, data and interface versions.
+    fn server_info(&self) -> Result<Value, InterfaceError> {
+        self.request(Method::Options, "/", &Query::default(), None, &[])?
+            .json()
     }
 }
 

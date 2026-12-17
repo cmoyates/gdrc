@@ -218,7 +218,7 @@ fn test_center_build_area_floors_negative_radius() {
     center_build_area_on_player(&mut editor, IVec3::new(0, 1, 2)).unwrap();
     assert_eq!(
         server.request_lines().first().unwrap(),
-        "POST /command execute at @p run setbuildarea ~1 ~0 ~0 ~-1 ~0 ~0"
+        "POST /command execute at @p run buildarea set ~1 ~0 ~0 ~-1 ~0 ~0"
     );
 }
 

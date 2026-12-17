@@ -691,6 +691,8 @@ pub struct Editor {
     flush_method: FlushMethod,
     /// The server's data version, fetched on the first bulk flush.
     data_version: DataVersion,
+    /// The build area command the server accepts, detected on first use.
+    build_area_command: Option<BuildAreaCommand>,
     /// The shared copy of the last placed (first) block, reused while equal blocks are placed:
     /// saves an allocation per call, and lets bulk flushes recognize repeated blocks by pointer.
     last_shared: Option<Arc<Block>>,
@@ -719,6 +721,38 @@ enum DataVersion {
     Known(i32),
     /// The server did not report it: bulk flushes fall back to `PUT /blocks`.
     Unavailable,
+}
+
+/// The in-game command that sets the build area, which GDMC HTTP Interface 1.8 renamed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BuildAreaCommand {
+    /// `buildarea set`: GDMC HTTP Interface 1.8 and later.
+    Set,
+    /// `setbuildarea`: interfaces before 1.8 (gdpc always sends it).
+    Legacy,
+}
+
+impl BuildAreaCommand {
+    /// The command for interface `version` (`OPTIONS /`'s `interfaceVersion`, such as
+    /// `"1.8.4-1.21.11"`). Interfaces that report no version predate 1.8; a version that does
+    /// not start with `major.minor` gets the current command.
+    fn for_interface_version(version: Option<&str>) -> Self {
+        let Some(version) = version else {
+            return Self::Legacy;
+        };
+        let mut numbers = version.split(['.', '-']).map(str::parse::<u32>);
+        match (numbers.next(), numbers.next()) {
+            (Some(Ok(major)), Some(Ok(minor))) if (major, minor) < (1, 8) => Self::Legacy,
+            _ => Self::Set,
+        }
+    }
+
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Set => "buildarea set",
+            Self::Legacy => "setbuildarea",
+        }
+    }
 }
 
 /// A cached world slice with, for each of its blocks, whether it is outdated.
@@ -790,6 +824,7 @@ impl Editor {
             last_shared: None,
             flush_method: options.flush_method,
             data_version: DataVersion::Unknown,
+            build_area_command: None,
             replace_reads: options.replace_reads,
             replace_snapshot: None,
         };
@@ -1185,7 +1220,8 @@ impl Editor {
         Ok(())
     }
 
-    /// Returns the build area set with `/setbuildarea`, in global coordinates.
+    /// Returns the build area set with `/buildarea set` (`/setbuildarea` before GDMC HTTP
+    /// Interface 1.8), in global coordinates.
     ///
     /// # Errors
     ///
@@ -1197,8 +1233,10 @@ impl Editor {
 
     /// Sets the build area (in global coordinates) and returns the new one.
     ///
-    /// Sends the box's exclusive end as `/setbuildarea`'s inclusive end, so the build area grows
-    /// by one block along each axis (GDPC quirk).
+    /// Sends `/buildarea set`, or `/setbuildarea` to GDMC HTTP Interface versions before 1.8
+    /// (gdpc always sends `/setbuildarea`); the first call asks the server its version. Sends the
+    /// box's exclusive end as the command's inclusive end, so the build area grows by one block
+    /// along each axis (GDPC quirk).
     ///
     /// # Errors
     ///
@@ -1208,15 +1246,38 @@ impl Editor {
         build_area: &vector_tools::Box,
     ) -> Result<vector_tools::Box, InterfaceError> {
         let (begin, end) = (build_area.offset, build_area.end()?);
+        let command = self.build_area_command()?.as_str();
         self.run_command_global(
             &format!(
-                "setbuildarea {} {} {} {} {} {}",
+                "{command} {} {} {} {} {} {}",
                 begin.x, begin.y, begin.z, end.x, end.y, end.z
             ),
             None,
             false,
         )?;
         self.get_build_area()
+    }
+
+    /// The build area command the server accepts, from its interface version, asked once. If the
+    /// server does not answer `OPTIONS /` (other than with a connection error), it gets the
+    /// current command.
+    pub(crate) fn build_area_command(&mut self) -> Result<BuildAreaCommand, InterfaceError> {
+        if let Some(command) = self.build_area_command {
+            return Ok(command);
+        }
+        let command = match self.client.get_interface_version() {
+            Ok(version) => BuildAreaCommand::for_interface_version(version.as_deref()),
+            Err(error @ InterfaceError::Connection { .. }) => return Err(error),
+            Err(error) => {
+                log::warn!(
+                    "The server did not report its interface version ({error}); setting the \
+                     build area with /buildarea set"
+                );
+                BuildAreaCommand::Set
+            }
+        };
+        self.build_area_command = Some(command);
+        Ok(command)
     }
 
     /// Returns the block at local `position`, oriented from the transform's point of view.

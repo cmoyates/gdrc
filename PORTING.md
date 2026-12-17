@@ -480,9 +480,10 @@ Preserved quirks:
   trip grows the area by one along each axis (`test_set_build_area_sends_exclusive_end`).
 - **Deliberate divergence (#30):** `set_build_area` and `editor_tools::center_build_area_on_player`
   send `buildarea set`, which GDMC HTTP Interface 1.8 renamed `setbuildarea` to; GDPC always sends
-  `setbuildarea`, unknown on 1.8+. The editor asks `OPTIONS /` once, on first use: an
-  `interfaceVersion` below 1.8, or none, gets `setbuildarea`; 1.8+, an unparseable version or an
-  unanswered `OPTIONS /` (other than a connection error, which is returned) gets `buildarea set`.
+  `setbuildarea`, unknown on 1.8+. The editor asks `OPTIONS /` on first use and keeps the answer:
+  an `interfaceVersion` below 1.8, or none, gets `setbuildarea`; 1.8+ or an unparseable version
+  gets `buildarea set`. An unanswered `OPTIONS /` (error status, bad body, timeout; a connection
+  error is returned) gets `buildarea set` for that call only, and the next call asks again.
   The fixture harness serves a 1.8.4 `OPTIONS /` and maps GDPC's recorded `setbuildarea` to
   `buildarea set` (`tests/build_area_command.rs` covers detection). The `BuildAreaNotSet` message
   names `/buildarea set` (and `/setbuildarea` for older interfaces).

@@ -904,7 +904,7 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns an error if the request fails or the response is not JSON.
+    /// Returns an error if the request fails, or the response is an error status or not JSON.
     pub fn get_interface_version(&self) -> Result<Option<String>, InterfaceError> {
         Ok(self
             .server_info()?
@@ -915,8 +915,14 @@ impl Client {
 
     /// `OPTIONS /`: the server's Minecraft, data and interface versions.
     fn server_info(&self) -> Result<Value, InterfaceError> {
-        self.request(Method::Options, "/", &Query::default(), None, &[])?
-            .json()
+        let response = self.request(Method::Options, "/", &Query::default(), None, &[])?;
+        if response.status >= 400 {
+            return Err(InterfaceError::InvalidResponse(format!(
+                "OPTIONS / returned status {}",
+                response.status
+            )));
+        }
+        response.json()
     }
 }
 

@@ -1258,9 +1258,9 @@ impl Editor {
         self.get_build_area()
     }
 
-    /// The build area command the server accepts, from its interface version, asked once. If the
-    /// server does not answer `OPTIONS /` (other than with a connection error), it gets the
-    /// current command.
+    /// The build area command the server accepts, from its interface version, asked until the
+    /// server answers. If it does not answer `OPTIONS /` (other than with a connection error), this
+    /// call gets the current command and the next one asks again.
     pub(crate) fn build_area_command(&mut self) -> Result<BuildAreaCommand, InterfaceError> {
         if let Some(command) = self.build_area_command {
             return Ok(command);
@@ -1273,7 +1273,7 @@ impl Editor {
                     "The server did not report its interface version ({error}); setting the \
                      build area with /buildarea set"
                 );
-                BuildAreaCommand::Set
+                return Ok(BuildAreaCommand::Set);
             }
         };
         self.build_area_command = Some(command);

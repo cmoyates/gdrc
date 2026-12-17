@@ -113,6 +113,54 @@ fn unanswered_options_falls_back_to_buildarea_set() {
 }
 
 #[test]
+fn json_error_status_is_not_an_old_interface() {
+    let mut server = Server::new();
+    let info = server
+        .mock("OPTIONS", "/")
+        .with_status(405)
+        .with_body(r#"{"message":"Method not allowed"}"#)
+        .expect(1)
+        .create();
+    let (command_mock, build_area) = expect_command(&mut server, "buildarea set 0 0 0 4 5 6", 1);
+    editor(&server)
+        .set_build_area(&Box::new(IVec3::ZERO, IVec3::new(4, 5, 6)))
+        .unwrap();
+    info.assert();
+    command_mock.assert();
+    build_area.assert();
+    drop(server);
+}
+
+#[test]
+fn failed_detection_is_retried() {
+    let mut server = Server::new();
+    let failure = server
+        .mock("OPTIONS", "/")
+        .with_status(500)
+        .expect(1)
+        .create();
+    let (first_command, first_build_area) =
+        expect_command(&mut server, "buildarea set 0 0 0 4 5 6", 1);
+    let mut editor = editor(&server);
+    let area = Box::new(IVec3::ZERO, IVec3::new(4, 5, 6));
+    editor.set_build_area(&area).unwrap();
+    failure.assert();
+    first_command.assert();
+    first_build_area.assert();
+    failure.remove();
+    let info = server
+        .mock("OPTIONS", "/")
+        .with_body(info(Some("1.7.0-1.21.4")))
+        .expect(1)
+        .create();
+    let (legacy_command, _build_area) = expect_command(&mut server, "setbuildarea 0 0 0 4 5 6", 1);
+    editor.set_build_area(&area).unwrap();
+    info.assert();
+    legacy_command.assert();
+    drop(server);
+}
+
+#[test]
 fn detection_runs_once_per_editor() {
     let mut server = Server::new();
     let info = server

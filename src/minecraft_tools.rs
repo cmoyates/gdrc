@@ -63,14 +63,61 @@ pub(crate) fn python_json_string(value: &str) -> String {
     out
 }
 
-/// `repr(json.dumps({"text": text}))`, the form GDPC uses for sign and book text.
-fn text_component(text: &str) -> String {
-    python_str_repr(&format!("{{\"text\": {}}}", python_json_string(text)))
+/// A double-quoted SNBT string (Minecraft 1.21.5+ escapes: `\\`, `\"`, `\n`, `\t`, `\r`, `\b`,
+/// `\f`, and `\uXXXX` for other control characters).
+fn snbt_string(value: &str) -> String {
+    let mut out = String::with_capacity(value.len().saturating_add(2));
+    out.push('"');
+    for c in value.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            c if c.is_control() => {
+                let _ = write!(out, "\\u{:04x}", u32::from(c));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// A plain text component in `format`: an SNBT string, or GDPC's
+/// `repr(json.dumps({"text": text}))`.
+fn text_component(text: &str, format: TextFormat) -> String {
+    match format {
+        TextFormat::Snbt => snbt_string(text),
+        TextFormat::Json => python_str_repr(&format!("{{\"text\": {}}}", python_json_string(text))),
+    }
 }
 
 // =================================================================================================
 // SNBT generation utilities
 // =================================================================================================
+
+/// The format of text in sign, book and lectern data.
+///
+/// Minecraft 1.21.5 changed text components in NBT from JSON strings to SNBT values: a JSON
+/// string is then shown as literal text, so signs and books written in the old format show raw
+/// JSON.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum TextFormat {
+    /// SNBT text components, for Minecraft 1.21.5 and later (GDRC's default). Also writes the
+    /// current field names: `color`, `has_glowing_text`, `minecraft:lore`, `count: 1`, and the
+    /// lectern's `Page` beside its `Book`.
+    #[default]
+    Snbt,
+    /// GDPC's output, for Minecraft 1.20.5 to 1.21.4: JSON text in SNBT strings, the pre-1.20
+    /// sign fields `Color` and `GlowingText` (ignored by current versions), `"lore"`,
+    /// `Count: 1b`, and the lectern's `Page` inside the book item.
+    Json,
+}
 
 /// The text on one side of a sign.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -92,16 +139,34 @@ pub struct SignData<'a> {
     pub back: SignSide<'a>,
     /// Whether the sign is waxed (cannot be edited).
     pub is_waxed: bool,
+    /// The text format (GDRC addition; GDPC always writes [`TextFormat::Json`]).
+    pub format: TextFormat,
 }
 
-fn sign_side_compound(side: &SignSide<'_>) -> String {
-    let messages: Vec<String> = side.lines.iter().map(|line| text_component(line)).collect();
+fn sign_side_compound(side: &SignSide<'_>, format: TextFormat) -> String {
+    let messages: Vec<String> = side
+        .lines
+        .iter()
+        .map(|line| text_component(line, format))
+        .collect();
     let mut fields = vec![format!("messages: [{}]", messages.join(","))];
-    if !side.color.is_empty() {
-        fields.push(format!("Color: {}", python_str_repr(side.color)));
-    }
-    if side.is_glowing {
-        fields.push("GlowingText: 1b".to_owned());
+    match format {
+        TextFormat::Snbt => {
+            if !side.color.is_empty() {
+                fields.push(format!("color: {}", snbt_string(side.color)));
+            }
+            if side.is_glowing {
+                fields.push("has_glowing_text: 1b".to_owned());
+            }
+        }
+        TextFormat::Json => {
+            if !side.color.is_empty() {
+                fields.push(format!("Color: {}", python_str_repr(side.color)));
+            }
+            if side.is_glowing {
+                fields.push("GlowingText: 1b".to_owned());
+            }
+        }
     }
     format!("{{{}}}", fields.join(","))
 }
@@ -110,8 +175,11 @@ fn sign_side_compound(side: &SignSide<'_>) -> String {
 #[must_use]
 pub fn sign_data(sign: &SignData<'_>) -> String {
     let mut fields = vec![
-        format!("front_text: {}", sign_side_compound(&sign.front)),
-        format!("back_text: {}", sign_side_compound(&sign.back)),
+        format!(
+            "front_text: {}",
+            sign_side_compound(&sign.front, sign.format)
+        ),
+        format!("back_text: {}", sign_side_compound(&sign.back, sign.format)),
     ];
     if sign.is_waxed {
         fields.push("is_waxed: 1b".to_owned());
@@ -127,15 +195,21 @@ pub struct LecternBook<'a> {
     pub data: &'a str,
     /// The page it is open at.
     pub page: i32,
+    /// The format of the item stack and page (GDRC addition; GDPC always writes
+    /// [`TextFormat::Json`]). Use the same format as `data`.
+    pub format: TextFormat,
 }
 
 /// Returns an SNBT string with lectern data, or `""` without a book.
 #[must_use]
 pub fn lectern_data(book: Option<LecternBook<'_>>) -> String {
-    book.map_or_else(String::new, |LecternBook { data, page }| {
-        format!(
+    book.map_or_else(String::new, |LecternBook { data, page, format }| match format {
+        TextFormat::Snbt => format!(
+            "{{Book: {{id: \"minecraft:written_book\", count: 1, components: {data}}}, Page: {page}}}"
+        ),
+        TextFormat::Json => format!(
             "{{Book: {{id: \"minecraft:written_book\", Count: 1b, components: {data}, Page: {page}}}}}"
-        )
+        ),
     })
 }
 
@@ -152,10 +226,13 @@ pub struct BookOptions<'a> {
     pub description_color: &'a str,
     /// Whether the description is italic.
     pub description_is_italic: bool,
+    /// The text format (GDRC addition; GDPC always writes [`TextFormat::Json`]).
+    pub format: TextFormat,
 }
 
 impl Default for BookOptions<'_> {
-    /// GDPC's defaults: "Chronicle" by "Anonymous", "I wonder what's inside?" in gold italics.
+    /// GDPC's defaults: "Chronicle" by "Anonymous", "I wonder what's inside?" in gold italics,
+    /// with GDRC's default [`TextFormat::Snbt`].
     fn default() -> Self {
         Self {
             title: "Chronicle",
@@ -163,6 +240,7 @@ impl Default for BookOptions<'_> {
             description: "I wonder what's inside?",
             description_color: "gold",
             description_is_italic: true,
+            format: TextFormat::default(),
         }
     }
 }
@@ -327,24 +405,41 @@ pub fn book_data(text: &str, options: &BookOptions<'_>) -> Result<String, Overfl
     }
     writer.pages.pop();
 
-    let lore = format!(
-        "{{\"text\": {}, \"color\": {}, \"italic\": {}}}",
-        python_json_string(options.description),
-        python_json_string(options.description_color),
-        options.description_is_italic,
-    );
     let pages: Vec<String> = writer
         .pages
         .iter()
-        .map(|page| text_component(page))
+        .map(|page| text_component(page, options.format))
         .collect();
-    Ok(format!(
-        "{{\"minecraft:written_book_content\": {{title: {}, author: {}, pages: [{}]}},\"lore\": [{}]}}",
-        python_str_repr(options.title),
-        python_str_repr(options.author),
-        pages.join(","),
-        python_str_repr(&lore),
-    ))
+    Ok(match options.format {
+        TextFormat::Snbt => format!(
+            "{{\"minecraft:written_book_content\": {{title: {}, author: {}, pages: [{}]}},\"minecraft:lore\": [{{text: {}, color: {}, italic: {}}}]}}",
+            snbt_string(options.title),
+            snbt_string(options.author),
+            pages.join(","),
+            snbt_string(options.description),
+            snbt_string(options.description_color),
+            if options.description_is_italic {
+                "1b"
+            } else {
+                "0b"
+            },
+        ),
+        TextFormat::Json => {
+            let lore = format!(
+                "{{\"text\": {}, \"color\": {}, \"italic\": {}}}",
+                python_json_string(options.description),
+                python_json_string(options.description_color),
+                options.description_is_italic,
+            );
+            format!(
+                "{{\"minecraft:written_book_content\": {{title: {}, author: {}, pages: [{}]}},\"lore\": [{}]}}",
+                python_str_repr(options.title),
+                python_str_repr(options.author),
+                pages.join(","),
+                python_str_repr(&lore),
+            )
+        }
+    })
 }
 
 // =================================================================================================

@@ -77,7 +77,7 @@ built, and every function taking it is infallible on that account:
 - Flag-plus-payload arguments become enums or optional structs, so an ignored argument can't be
   passed: `minecraft_tools::SignMount` (`Wall { facing }` or `Standing { rotation }`, replacing
   `wall` with both `facing` and `rotation`) for `sign_block`/`place_sign`, and
-  `Option<LecternBook { data, page }>` (the page only exists with a book) for
+  `Option<LecternBook { data, page, format }>` (the page only exists with a book) for
   `lectern_data`/`lectern_block`/`place_lectern`.
 - `true_mod_2d/3d` take a `NonZeroI32` modulus and are infallible (GDPC: `ZeroDivisionError` on
   0). `ellipsoid`'s zero-diameter error is the more specific `VectorToolsError::ZeroDiameter`.
@@ -311,16 +311,24 @@ with a `None` extension returns `VariateTypeError` (GDPC: `TypeError`).
 
 | GDPC | GDRC |
 |---|---|
-| `signData(frontLine1, ..., isWaxed)` (13 keyword args) | `sign_data(&SignData)`; `SignData { front: SignSide, back: SignSide, is_waxed }`, `SignSide { lines: [&str; 4], color, is_glowing }`, all `Default` |
-| `lecternData(bookData, page)` | `lectern_data(Option<LecternBook { data, page }>)` |
+| `signData(frontLine1, ..., isWaxed)` (13 keyword args) | `sign_data(&SignData)`; `SignData { front: SignSide, back: SignSide, is_waxed, format }`, `SignSide { lines: [&str; 4], color, is_glowing }`, all `Default` |
+| `lecternData(bookData, page)` | `lectern_data(Option<LecternBook { data, page, format }>)` |
 | `bookData(text, title, author, description, desccolor, descIsItalic)` | `book_data(text, &BookOptions)`; `BookOptions::default()` has GDPC's defaults |
 | `signBlock(wood, wall, facing, rotation: str \| int, <sign args>)` | `sign_block(wood, SignMount::Wall { facing } \| SignMount::Standing { rotation }, &SignData)` |
 | `lecternBlock(facing, bookData, page)` | `lectern_block(facing, Option<LecternBook>)` |
 | `positionToInventoryIndex` | `position_to_inventory_index(IVec2, IVec2) -> Result<i32, InventoryPositionError>` (outside the inventory, GDPC: `ValueError`) |
 | `getObtrusiveness` (`@deprecated`) | `get_obtrusiveness(&Block) -> u8` (`#[deprecated]`) |
 
-Tests: `test_fixtures_up_to_date` → 7 `fixture_*` tests (68 cases, including 24 book layouts);
-named tests map one-to-one.
+Tests: `test_fixtures_up_to_date` → 7 `fixture_*` tests (68 cases, including 24 book layouts),
+run with `TextFormat::Json`; named tests map one-to-one. `snbt_*` tests cover the SNBT format.
+
+Deliberate difference (GitHub issue #7): GDPC writes text in the pre-1.21.5 format, which
+Minecraft 1.21.5+ shows as raw JSON. `SignData`, `BookOptions` and `LecternBook` take a
+`format: TextFormat`: `Snbt` (the default) writes SNBT text components (`"line"`, lore as
+`{text: "d", color: "gold", italic: 1b}`) with the current field names (`color`,
+`has_glowing_text`, `"minecraft:lore"`, `count: 1`, lectern `Page` beside `Book`); `Json` is
+GDPC's output byte for byte (`Color`, `GlowingText`, `"lore"`, `Count: 1b`, `Page` inside the
+book item). Book page layout is the same in both.
 
 Python behaviour matched exactly: `json.dumps` with `ensure_ascii` (`\uXXXX`, surrogate pairs)
 inside Python `repr`; `str.split()` whitespace (Rust whitespace plus U+001C..U+001F); character

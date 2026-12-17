@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 use common::{check_cases, int, iv2, load_fixture};
 use gdrc::block::Block;
 use gdrc::minecraft_tools::{
-    BookOptions, LecternBook, SignData, SignMount, SignSide, book_data, lectern_block,
+    BookOptions, LecternBook, SignData, SignMount, SignSide, TextFormat, book_data, lectern_block,
     lectern_data, position_to_inventory_index, sign_block, sign_data,
 };
 use glam::IVec2;
@@ -35,6 +35,7 @@ fn sign_from(a: &Value) -> SignData<'_> {
         front: side("front"),
         back: side("back"),
         is_waxed: boolean(a, "isWaxed", false),
+        format: TextFormat::Json,
     }
 }
 
@@ -48,11 +49,13 @@ fn run_case(name: &str, a: &Value) -> Value {
         "signData" => json!(sign_data(&sign_from(a))),
         "lecternData" => {
             let page = int(&a["page"]);
-            json!(lectern_data(
-                a["bookData"]
-                    .as_str()
-                    .map(|data| LecternBook { data, page })
-            ))
+            json!(lectern_data(a["bookData"].as_str().map(|data| {
+                LecternBook {
+                    data,
+                    page,
+                    format: TextFormat::Json,
+                }
+            })))
         }
         "bookData" => {
             let defaults = BookOptions::default();
@@ -62,6 +65,7 @@ fn run_case(name: &str, a: &Value) -> Value {
                 description: string(a, "description", defaults.description),
                 description_color: string(a, "desccolor", defaults.description_color),
                 description_is_italic: boolean(a, "descIsItalic", true),
+                format: TextFormat::Json,
             };
             json!(book_data(string(a, "text", ""), &options).unwrap())
         }
@@ -87,7 +91,11 @@ fn run_case(name: &str, a: &Value) -> Value {
                 string(a, "facing", "north"),
                 a.get("bookData")
                     .and_then(Value::as_str)
-                    .map(|data| LecternBook { data, page }),
+                    .map(|data| LecternBook {
+                        data,
+                        page,
+                        format: TextFormat::Json,
+                    }),
             ))
         }
         "positionToInventoryIndex" => {
@@ -153,16 +161,23 @@ fn test_fixtures_up_to_date() {
     );
 }
 
+fn json_book() -> BookOptions<'static> {
+    BookOptions {
+        format: TextFormat::Json,
+        ..BookOptions::default()
+    }
+}
+
 #[test]
 fn test_book_page_limit_is_never_enforced() {
     let text = vec!["page"; 150].join("\u{c}");
-    let data = book_data(&text, &BookOptions::default()).unwrap();
+    let data = book_data(&text, &json_book()).unwrap();
     assert_eq!(data.matches("{\"text\": \"page").count(), 150);
 }
 
 #[test]
 fn test_aligned_lines_drop_their_last_character() {
-    let data = book_data("\\cTitle", &BookOptions::default()).unwrap();
+    let data = book_data("\\cTitle", &json_book()).unwrap();
     assert!(data.contains("Titl") && !data.contains("Title"));
 }
 
@@ -173,6 +188,7 @@ fn test_sign_lines_are_repr_of_json() {
             lines: ["it's", "", "", ""],
             ..SignSide::default()
         },
+        format: TextFormat::Json,
         ..SignData::default()
     };
     assert_eq!(
@@ -186,4 +202,94 @@ fn test_sign_lines_are_repr_of_json() {
 fn test_position_outside_inventory_raises() {
     let result = position_to_inventory_index(IVec2::new(9, 0), IVec2::new(9, 3));
     assert!(result.is_err(), "gdpc raises ValueError, got {result:?}");
+}
+
+// GDRC addition: the 1.21.5+ SNBT text format (GitHub issue #7).
+
+#[test]
+fn snbt_is_the_default_format() {
+    assert_eq!(TextFormat::default(), TextFormat::Snbt);
+    assert_eq!(SignData::default().format, TextFormat::Snbt);
+    assert_eq!(BookOptions::default().format, TextFormat::Snbt);
+}
+
+#[test]
+fn snbt_sign_data() {
+    let sign = SignData {
+        front: SignSide {
+            lines: ["", "Isaksen \"House\"", "a\\b", ""],
+            color: "red",
+            is_glowing: true,
+        },
+        is_waxed: true,
+        ..SignData::default()
+    };
+    assert_eq!(
+        sign_data(&sign),
+        "{front_text: {messages: [\"\",\"Isaksen \\\"House\\\"\",\"a\\\\b\",\"\"],color: \"red\",has_glowing_text: 1b},\
+         back_text: {messages: [\"\",\"\",\"\",\"\"]},is_waxed: 1b}"
+    );
+}
+
+#[test]
+fn snbt_book_data() {
+    let options = BookOptions {
+        title: "T",
+        author: "A",
+        description: "it's",
+        description_is_italic: false,
+        ..BookOptions::default()
+    };
+    assert_eq!(
+        book_data("line one\nline two\u{c}page two", &options).unwrap(),
+        "{\"minecraft:written_book_content\": {title: \"T\", author: \"A\", \
+         pages: [\"line one\\nline two\\n\",\"page two\\n\"]},\
+         \"minecraft:lore\": [{text: \"it's\", color: \"gold\", italic: 0b}]}"
+    );
+}
+
+#[test]
+fn snbt_and_json_books_have_the_same_layout() {
+    let text =
+        "\\cCentered\nSome words that wrap across more than one line of the page.\u{c}\\\\sraw";
+    let snbt = book_data(text, &BookOptions::default()).unwrap();
+    let json = book_data(text, &json_book()).unwrap();
+    // Each SNBT page string appears in the JSON page, whose `repr` doubles the backslashes.
+    let pages = snbt
+        .split_once("pages: [")
+        .unwrap()
+        .1
+        .split_once(']')
+        .unwrap()
+        .0;
+    for page in pages.split("\",\"") {
+        let page = page.trim_matches('"').replace('\\', "\\\\");
+        assert!(json.contains(&page), "{page:?} missing from {json}");
+    }
+}
+
+#[test]
+fn snbt_escapes_control_characters() {
+    let sign = SignData {
+        front: SignSide {
+            lines: ["\t\r\u{1}\u{7f}é", "", "", ""],
+            ..SignSide::default()
+        },
+        ..SignData::default()
+    };
+    assert!(sign_data(&sign).contains(r#""\t\r\u0001\u007fé""#));
+}
+
+#[test]
+fn snbt_lectern_data() {
+    let book = LecternBook {
+        data: "{}",
+        page: 2,
+        format: TextFormat::Snbt,
+    };
+    assert_eq!(
+        lectern_data(Some(book)),
+        "{Book: {id: \"minecraft:written_book\", count: 1, components: {}}, Page: 2}"
+    );
+    assert_eq!(lectern_data(None), "");
 }

@@ -15,8 +15,10 @@ the fast bulk flush (older versions still work, more slowly). Mark out where you
 game:
 
 ```text
-/setbuildarea ~0 0 ~0 ~128 255 ~128
+/buildarea set ~0 0 ~0 ~128 255 ~128
 ```
+
+(Before GDMC HTTP Interface 1.8 the command was `/setbuildarea`, with the same arguments.)
 
 Then depend on GDRC (`gdrc = { path = "..." }` or a git dependency) and `glam`, whose `IVec3`
 and friends GDRC uses for coordinates. Always build in release mode for real runs
@@ -265,5 +267,7 @@ before it are flushed (so a command can rely on them). Command failures are logg
   half with `half=upper`).
 - Forgetting that heightmaps and `get_build_area` are global/absolute while placement is local.
 - Not seeing errors: install a logger, and call `flush_buffer()` yourself before the end.
+- Running `/setbuildarea` on GDMC HTTP Interface 1.8+: it is `/buildarea set` now.
+  `set_build_area` picks the right one for the server.
 - `set_build_area` makes the area one block larger per axis than the box given (a GDPC quirk:
-  it sends the exclusive end as `/setbuildarea`'s inclusive one).
+  it sends the exclusive end as the command's inclusive one).

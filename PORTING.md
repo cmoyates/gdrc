@@ -357,6 +357,7 @@ them in a `Client` (`Client::new(host).with_retries(n).with_timeout(Some(d))`, `
 | `placeEntities`, `updateEntities`, `removeEntities`, `getEntities`, `getPlayers` | snake_case; JSON in/out as `serde_json::Value` |
 | `getVersion` | `get_version -> String` |
 | (none) | `get_data_version -> i32` (`OPTIONS /`, GDRC addition: the data version structure files need) |
+| (none) | `get_interface_version -> Option<String>` (`OPTIONS /`'s `interfaceVersion`, such as `"1.8.4-1.21.11"`; `None` on older interfaces that don't report it; GDRC addition, #30) |
 | `InterfaceConnectionError`, `InterfaceInternalError`, `BuildAreaNotSetError` | `InterfaceError::{Connection, Internal, BuildAreaNotSet}`; malformed responses (GDPC: `JSONDecodeError`/`KeyError`/`TypeError`) are `InvalidResponse`; other `requests` errors are `Http` |
 
 Tests: the fixture is recorded by running GDPC against a local HTTP server with canned responses
@@ -475,8 +476,16 @@ Preserved quirks:
 - Lookups check the cache before the buffer.
 - Re-placing a buffered position moves it to the end of the buffer. The buffer flushes when it is
   full *before* an insert.
-- `set_build_area` sends the box's exclusive end as `/setbuildarea`'s inclusive end, so a round
+- `set_build_area` sends the box's exclusive end as the command's inclusive end, so a round
   trip grows the area by one along each axis (`test_set_build_area_sends_exclusive_end`).
+- **Deliberate divergence (#30):** `set_build_area` and `editor_tools::center_build_area_on_player`
+  send `buildarea set`, which GDMC HTTP Interface 1.8 renamed `setbuildarea` to; GDPC always sends
+  `setbuildarea`, unknown on 1.8+. The editor asks `OPTIONS /` once, on first use: an
+  `interfaceVersion` below 1.8, or none, gets `setbuildarea`; 1.8+, an unparseable version or an
+  unanswered `OPTIONS /` (other than a connection error, which is returned) gets `buildarea set`.
+  The fixture harness serves a 1.8.4 `OPTIONS /` and maps GDPC's recorded `setbuildarea` to
+  `buildarea set` (`tests/build_area_command.rs` covers detection). The `BuildAreaNotSet` message
+  names `/buildarea set` (and `/setbuildarea` for older interfaces).
 - `place_blocks[_global]` turns buffering on through the setter. Restoring it to off flushes. After
   an error mid-way, buffering stays on.
 - Placing in a cached world slice's columns but outside its height: below, the decay index wraps
